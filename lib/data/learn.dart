@@ -2444,11 +2444,15 @@ class LearnStore extends ChangeNotifier {
       } on Object {
         featureSubs = [];
       }
+      // Separate, so a missing subscriptions table never empties the groups.
       try {
         chatGroups = await repo.allChatGroups();
-        groupSubs = await repo.groupSubscriptions(studentId: id);
       } on Object {
         chatGroups = [];
+      }
+      try {
+        groupSubs = await repo.groupSubscriptions(studentId: id);
+      } on Object {
         groupSubs = [];
       }
       try {

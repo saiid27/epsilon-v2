@@ -126,6 +126,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
       // The groups and the subscriptions, as they are now.
       final uid = learn.userId;
       if (uid != null) await learn.load(uid);
+      // The groups themselves, fetched here, so an error shows instead of an empty list.
+      learn.chatGroups = await learn.repo.allChatGroups();
       final visible = visibleChatGroups(learn, user?.role, user?.id);
       final openIds = [
         for (final g in visible)
