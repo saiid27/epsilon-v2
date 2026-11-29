@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'dart:async';
 
 import 'push.dart';
+import 'video_downloads.dart';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -2505,6 +2506,9 @@ class LearnStore extends ChangeNotifier {
       reminders = results[10]! as Set<String>;
       await FirebasePush.saveFor(id);
       _syncReminders();
+      // Drop offline videos whose access has ended (only when subscriptions loaded).
+      final subsLoaded = subscriptions.isNotEmpty || featureSubs.isNotEmpty;
+      unawaited(VideoDownloads.enforce(subsLoaded ? canWatch : null));
       quizzes = results[11]! as List<EpsQuiz>;
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
@@ -2675,6 +2679,34 @@ class LearnStore extends ChangeNotifier {
   /// Recorded videos: the full subject, or the section's videos feature.
   bool canWatch(String? subjectId) =>
       hasAccess(subjectId) || sectionFeatureFor(subjectId, 'videos');
+
+  /// The subject of a lesson, used to check access.
+  String? subjectIdOfLesson(String lessonId) =>
+      lessons.where((l) => l.id == lessonId).firstOrNull?.subjectId;
+
+  /// When the access that lets the student watch [subjectId] ends.
+  /// Null means it has no end date. Used for offline video expiry.
+  DateTime? videoAccessUntil(String? subjectId) {
+    final ends = <DateTime?>[];
+    for (final s in subscriptions) {
+      if (s.subjectId == subjectId && s.status == SubscriptionStatus.active) {
+        ends.add(s.expiresAt);
+      }
+    }
+    final course = courseOf(subjectId);
+    if (course != null) {
+      for (final f in featureSubs) {
+        final grantsVideos =
+            f.feature == 'videos' ||
+            (_packageFeatures[f.feature]?.contains('videos') ?? false);
+        if (f.courseId == course && f.isActive && grantsVideos) {
+          ends.add(f.expiresAt);
+        }
+      }
+    }
+    if (ends.isEmpty || ends.any((e) => e == null)) return null;
+    return ends.reduce((a, b) => a!.isAfter(b!) ? a : b);
+  }
 
   /// Live sessions: the full subject, or the section's live feature.
   bool canJoinLive(String? subjectId) =>

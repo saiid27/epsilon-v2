@@ -13046,22 +13046,26 @@ class _LessonDownloadButtonState extends State<LessonDownloadButton> {
   bool busy = false;
   double progress = 0;
 
-  bool get canDownload =>
-      !kIsWeb &&
-      widget.lesson.url.isNotEmpty &&
-      isDirectVideoUrl(widget.lesson.url);
+  /// Only students with access to the subject can download its videos.
+  bool canDownload(BuildContext context) {
+    if (kIsWeb || widget.lesson.url.isEmpty) return false;
+    if (!isDirectVideoUrl(widget.lesson.url)) return false;
+    final learn = LearnScope.of(context);
+    return learn.canWatch(learn.subjectIdOfLesson(widget.lesson.id));
+  }
 
   @override
   void initState() {
     super.initState();
-    if (canDownload) {
-      VideoDownloads.localPathFor(widget.lesson.id).then((path) {
-        if (mounted && path != null) setState(() => downloaded = true);
-      });
-    }
+    VideoDownloads.localPathFor(widget.lesson.id).then((path) {
+      if (mounted && path != null) setState(() => downloaded = true);
+    });
   }
 
   Future<void> _start() async {
+    final learn = LearnScope.read(context);
+    final subjectId = learn.subjectIdOfLesson(widget.lesson.id) ?? '';
+    final validUntil = learn.videoAccessUntil(subjectId);
     setState(() {
       busy = true;
       progress = 0;
@@ -13070,6 +13074,8 @@ class _LessonDownloadButtonState extends State<LessonDownloadButton> {
       await VideoDownloads.download(
         widget.lesson.id,
         widget.lesson.url,
+        subjectId: subjectId,
+        validUntil: validUntil,
         onProgress: (p) {
           if (mounted) setState(() => progress = p);
         },
@@ -13111,7 +13117,7 @@ class _LessonDownloadButtonState extends State<LessonDownloadButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (!canDownload) return const SizedBox.shrink();
+    if (!canDownload(context)) return const SizedBox.shrink();
 
     if (busy) {
       return SizedBox(
@@ -13179,9 +13185,28 @@ class SecureVideoPage extends StatefulWidget {
 }
 
 class _SecureVideoPageState extends State<SecureVideoPage> {
-  late final Future<String?> localFuture = kIsWeb
-      ? Future.value(null)
-      : VideoDownloads.localPathFor(widget.lesson.id);
+  late final Future<String?> localFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    localFuture = kIsWeb ? Future.value(null) : _playableLocal();
+  }
+
+  /// A saved copy plays only while the student still has access.
+  Future<String?> _playableLocal() async {
+    final learn = LearnScope.read(context);
+    final subjectId = learn.subjectIdOfLesson(widget.lesson.id);
+    final subsLoaded =
+        learn.subscriptions.isNotEmpty || learn.featureSubs.isNotEmpty;
+    final path = await VideoDownloads.localPathFor(widget.lesson.id);
+    if (path == null) return null;
+    if (subsLoaded && !learn.canWatch(subjectId)) {
+      await VideoDownloads.remove(widget.lesson.id);
+      return null;
+    }
+    return path;
+  }
 
   @override
   Widget build(BuildContext context) {
