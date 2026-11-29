@@ -1934,12 +1934,7 @@ class LearnRepository {
   }) async {
     final row = await client
         .from('chat_groups')
-        .insert({
-          'subject_id': subjectId,
-          'name': name.trim(),
-          'price': price,
-          'created_by': createdBy,
-        })
+        .insert({'subject_id': subjectId, 'name': name.trim(), 'price': price})
         .select()
         .single();
     return EpsChatGroup.fromRow(Map<String, dynamic>.from(row));
