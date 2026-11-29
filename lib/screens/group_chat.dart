@@ -62,6 +62,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   EpsChatMessage? replyingTo;
   bool loading = true;
   bool sending = false;
+  // A video being uploaded: it shows in the chat with its progress.
+  _PendingVideo? pendingVideo;
   // The staff writes the next message as the lesson topic.
   bool topicMode = false;
   String error = '';
@@ -283,22 +285,39 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       final ext = picked.name.contains('.')
           ? picked.name.split('.').last
           : 'mp4';
+      final pending = _PendingVideo(name: picked.name, total: bytes.length);
       setState(() {
         sending = true;
         error = '';
+        pendingVideo = pending;
       });
+      scrollToEnd();
+      final caption = input.text;
       await repo.sendChatVideo(
         groupId: g0.id,
         senderId: user.id,
         senderName: user.name,
         bytes: bytes,
         extension: ext,
-        caption: input.text,
+        caption: caption,
+        onProgress: (sent, total) {
+          if (mounted) setState(() => pending.sent = sent);
+        },
       );
       input.clear();
+      if (mounted) setState(() => pendingVideo = null);
       await refresh();
     } on Object catch (e) {
-      if (mounted) setState(() => error = friendlyApiError(e));
+      if (mounted) {
+        setState(() {
+          final p = pendingVideo;
+          if (p != null) {
+            p.error = friendlyApiError(e);
+          } else {
+            error = friendlyApiError(e);
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -1127,8 +1146,14 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 child: ListView.builder(
                   controller: scroll,
                   padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
-                  itemCount: rows.length,
+                  itemCount: rows.length + (pendingVideo == null ? 0 : 1),
                   itemBuilder: (context, i) {
+                    if (i >= rows.length) {
+                      return _PendingVideoBubble(
+                        pending: pendingVideo!,
+                        onDismiss: () => setState(() => pendingVideo = null),
+                      );
+                    }
                     final row = rows[i];
                     if (row is DateTime) {
                       return _DaySeparator(day: row);
@@ -2074,4 +2099,98 @@ class _LevelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LevelPainter old) => true;
+}
+
+/// A video being uploaded, with how much of it has been sent.
+class _PendingVideo {
+  _PendingVideo({required this.name, required this.total});
+
+  final String name;
+  final int total;
+  int sent = 0;
+  String error = '';
+}
+
+/// The uploading video, shown in the chat as an outgoing message.
+class _PendingVideoBubble extends StatelessWidget {
+  const _PendingVideoBubble({required this.pending, required this.onDismiss});
+
+  final _PendingVideo pending;
+  final VoidCallback onDismiss;
+
+  static String mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = pending.total == 0
+        ? 0.0
+        : (pending.sent / pending.total).clamp(0.0, 1.0);
+    final percent = (fraction * 100).round();
+    final failed = pending.error.isNotEmpty;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: GestureDetector(
+        onTap: failed ? onDismiss : null,
+        child: Container(
+          margin: EdgeInsets.only(bottom: 8, left: 40),
+          padding: EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: chatLook.value.outgoing,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: failed
+              ? Text(
+                  '${pending.error}\nاضغط للإغلاق',
+                  style: TextStyle(color: Colors.white, fontSize: 12),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: fraction,
+                            strokeWidth: 4,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                          ),
+                          Text(
+                            '$percent%',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'جاري إرسال الفيديو',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${mb(pending.sent)} / ${mb(pending.total)} ميغابايت',
+                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 }

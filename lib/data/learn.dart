@@ -10,8 +10,13 @@ import 'dart:async';
 import 'push.dart';
 import 'video_downloads.dart';
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../supabase_config.dart';
 
 // ---------------------------------------------------------------------------
 // Models
@@ -1695,6 +1700,52 @@ class LearnRepository {
     });
   }
 
+  /// Uploads bytes to a storage bucket and reports how many bytes were sent.
+  Future<void> uploadWithProgress({
+    required String bucket,
+    required String path,
+    required Uint8List bytes,
+    required String contentType,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    final token =
+        client.auth.currentSession?.accessToken ??
+        SupabaseConfig.publishableKey;
+    final request =
+        http.StreamedRequest(
+            'POST',
+            Uri.parse('${SupabaseConfig.url}/storage/v1/object/$bucket/$path'),
+          )
+          ..headers.addAll({
+            'Authorization': 'Bearer $token',
+            'apikey': SupabaseConfig.publishableKey,
+            'Content-Type': contentType,
+            'x-upsert': 'false',
+          })
+          ..contentLength = bytes.length;
+    final http.Client http0 = http.Client();
+    try {
+      final response = http0.send(request);
+      const chunk = 64 * 1024;
+      var sent = 0;
+      while (sent < bytes.length) {
+        final end = math.min(sent + chunk, bytes.length);
+        request.sink.add(bytes.sublist(sent, end));
+        sent = end;
+        onProgress?.call(sent, bytes.length);
+        await Future<void>.delayed(Duration.zero);
+      }
+      await request.sink.close();
+      final res = await response;
+      final body = await res.stream.bytesToString();
+      if (res.statusCode >= 300) {
+        throw Exception('فشل رفع الفيديو (${res.statusCode}) $body');
+      }
+    } finally {
+      http0.close();
+    }
+  }
+
   Future<void> sendChatVideo({
     required String groupId,
     required String senderId,
@@ -1702,6 +1753,7 @@ class LearnRepository {
     required Uint8List bytes,
     required String extension,
     String caption = '',
+    void Function(int sent, int total)? onProgress,
   }) async {
     final ext = extension.toLowerCase();
     final mime = switch (ext) {
@@ -1711,18 +1763,20 @@ class LearnRepository {
       _ => 'video/mp4',
     };
     final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}.$ext';
-    final bucket = client.storage.from('chat-videos');
-    await bucket.uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(contentType: mime, upsert: false),
+    await uploadWithProgress(
+      bucket: 'chat-videos',
+      path: path,
+      bytes: bytes,
+      contentType: mime,
+      onProgress: onProgress,
     );
+    final url = client.storage.from('chat-videos').getPublicUrl(path);
     await client.from('chat_messages').insert({
       'group_id': groupId,
       'sender_id': senderId,
       'sender_name': senderName,
       'body': caption.trim(),
-      'video_url': bucket.getPublicUrl(path),
+      'video_url': url,
     });
   }
 
