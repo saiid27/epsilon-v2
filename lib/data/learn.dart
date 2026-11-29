@@ -346,7 +346,8 @@ class EpsChatGroup {
       active = r['active'] != false,
       locked = _bool(r['locked']),
       starred = _bool(r['starred']),
-      pinnedId = r['pinned_message_id'] as String?;
+      pinnedId = r['pinned_message_id'] as String?,
+      description = _str(r['description']);
 
   final String id;
   final String subjectId;
@@ -358,6 +359,8 @@ class EpsChatGroup {
   final bool locked;
   final bool starred;
   final String? pinnedId;
+  // A short description written by the admin or the teacher.
+  final String description;
 }
 
 /// A student's subscription to one group.
@@ -413,7 +416,8 @@ class EpsChatMessage {
         for (final o in (r['poll_options'] as List? ?? const [])) '$o',
       ],
       replyTo = r['reply_to'] as String?,
-      createdAt = _date(r['created_at']) ?? DateTime.now().toUtc();
+      createdAt = _date(r['created_at']) ?? DateTime.now().toUtc(),
+      isTopic = r['is_topic'] == true;
 
   final String id;
   final String groupId;
@@ -430,6 +434,8 @@ class EpsChatMessage {
   final List<String> pollOptions;
   final String? replyTo;
   final DateTime createdAt;
+  // A lesson topic written by the teacher (highlighted for new subscribers).
+  final bool isTopic;
 }
 
 /// One emoji reaction on a chat message (one per user and message).
@@ -1628,6 +1634,7 @@ class LearnRepository {
     Uint8List? image,
     String? imageName,
     String? replyToId,
+    bool isTopic = false,
   }) async {
     var url = '';
     if (image != null) {
@@ -1654,6 +1661,8 @@ class LearnRepository {
       'body': body.trim(),
       'image_url': url,
       'reply_to': replyToId,
+      // Sent only when true, so the app still works before the migration.
+      if (isTopic) 'is_topic': true,
     });
   }
 
@@ -1814,6 +1823,31 @@ class LearnRepository {
 
   /// The students with an active subscription to a subject: the class of the
   /// group, shown to the members.
+  /// Students in the group: those with a group subscription, and those with a
+  /// subject subscription (the whole subject includes its groups).
+  Future<List<({String id, String name, String photo})>> groupMembers(
+    String groupId,
+    String subjectId,
+  ) async {
+    final subs = _list(
+      await client
+          .from('group_subscriptions')
+          .select('student_id, status, expires_at')
+          .eq('group_id', groupId),
+    ).map(EpsGroupSub.fromRow).where((g) => g.isActive).map((g) => g.studentId);
+    final ids = <String>{...subs};
+    for (final m in await subjectStudents(subjectId)) {
+      ids.add(m.id);
+    }
+    final info = await studentInfo(ids.toList());
+    final out = <({String id, String name, String photo})>[
+      for (final id in ids)
+        if (info[id] != null)
+          (id: id, name: info[id]!.name, photo: info[id]!.photo),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    return out;
+  }
+
   Future<List<({String id, String name, String photo})>> subjectStudents(
     String subjectId,
   ) async {
@@ -1942,9 +1976,15 @@ class LearnRepository {
   }
 
   /// The admin sets the price; the admin or the teacher sets the name.
-  Future<void> updateChatGroup(String id, {String? name, int? price}) => client
+  Future<void> updateChatGroup(
+    String id, {
+    String? name,
+    int? price,
+    String? description,
+  }) => client
       .from('chat_groups')
       .update({
+        if (description != null) 'description': description.trim(),
         if (name != null) 'name': name.trim(),
         if (price != null) 'price': price,
       })
@@ -2334,6 +2374,15 @@ class LearnRepository {
     return value.isEmpty ? fallback : value;
   }
 
+  /// Every app setting the admin edits from the app.
+  Future<Map<String, String>> allSettings() async {
+    final rows = _list(await client.from('app_settings').select('key,value'));
+    return {
+      for (final r in rows)
+        if (_str(r['key']).isNotEmpty) _str(r['key']): _str(r['value']),
+    };
+  }
+
   Future<void> saveSetting(String key, String value) =>
       client.from('app_settings').upsert({
         'key': key,
@@ -2434,6 +2483,15 @@ class LearnStore extends ChangeNotifier {
   final Map<String, List<EpsLiveMessage>> demoMessages = {};
   List<EpsLeader> demoLeaders = [];
 
+  /// Admin-editable app settings (links, contact numbers, texts).
+  Map<String, String> appSettings = {};
+
+  /// A setting from the admin's app settings, or [fallback] when empty.
+  String appSetting(String key, String fallback) {
+    final value = appSettings[key]?.trim() ?? '';
+    return value.isEmpty ? fallback : value;
+  }
+
   Future<void> load(String id) async {
     userId = id;
     if (!enabled) {
@@ -2513,6 +2571,11 @@ class LearnStore extends ChangeNotifier {
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
+      try {
+        appSettings = await repo.allSettings();
+      } on Object {
+        appSettings = {};
+      }
       universityResultsUrl = await repo.setting(
         'universityResultsUrl',
         fallback: defaultUniversityResultsUrl,

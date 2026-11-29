@@ -50,6 +50,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   Map<String, List<EpsChatReaction>> reactions = {};
   final recorder = AudioRecorder();
   final player = AudioPlayer();
+  // The voice note playing now, and the ones the student has opened.
+  String? playingVoice;
+  final openedVoices = <String>{};
+  StreamSubscription<PlayerState>? playerSub;
   bool recording = false;
   // sender id -> name and photo, for the avatars in the chat
   Map<String, ({String name, String photo})> people = {};
@@ -58,6 +62,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   EpsChatMessage? replyingTo;
   bool loading = true;
   bool sending = false;
+  // The staff writes the next message as the lesson topic.
+  bool topicMode = false;
   String error = '';
   Timer? poll;
   Timer? presence;
@@ -67,6 +73,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   void initState() {
     super.initState();
     loadChatLook();
+    playerSub = player.onPlayerStateChanged.listen((st) {
+      if (!mounted) return;
+      if (st == PlayerState.completed || st == PlayerState.stopped) {
+        setState(() => playingVoice = null);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await load();
       // New messages arrive every few seconds without leaving the screen.
@@ -92,6 +104,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   @override
   void dispose() {
+    playerSub?.cancel();
     presence?.cancel();
     poll?.cancel();
     recorder.dispose();
@@ -322,6 +335,23 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   /// The class: every student with an active subscription to this subject.
+  /// Opens the group info page (description, members, media, settings).
+  Future<void> openInfo() async {
+    final g = group;
+    if (g == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GroupInfoScreen(
+          group: g,
+          subjectName: widget.subjectName,
+          messages: messages,
+          isStaff: isStaff,
+        ),
+      ),
+    );
+    if (mounted) await load();
+  }
+
   Future<void> showMembers() async {
     final members = await repo.subjectStudents(widget.group.subjectId);
     if (!mounted) return;
@@ -383,7 +413,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           messages = cached;
           loading = false;
         });
-        scrollToEnd();
+        scrollToEnd(animated: false);
       }
     }
     try {
@@ -406,7 +436,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           loading = false;
           error = '';
         });
-        scrollToEnd();
+        scrollToEnd(animated: false);
       }
     } on Object catch (e) {
       if (mounted) {
@@ -856,22 +886,43 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   Future<void> playVoice(String url) async {
+    // Tapping the note that is playing stops it.
+    if (playingVoice == url) {
+      await player.stop();
+      if (mounted) setState(() => playingVoice = null);
+      return;
+    }
     try {
       await player.stop();
+      if (mounted) {
+        setState(() {
+          playingVoice = url;
+          openedVoices.add(url);
+        });
+      }
       await player.play(UrlSource(url));
     } on Object catch (e) {
-      if (mounted) setState(() => error = friendlyApiError(e));
+      if (mounted) {
+        setState(() {
+          playingVoice = null;
+          error = friendlyApiError(e);
+        });
+      }
     }
   }
 
-  void scrollToEnd() {
+  void scrollToEnd({bool animated = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scroll.hasClients) {
+      if (!scroll.hasClients) return;
+      final end = scroll.position.maxScrollExtent;
+      if (animated) {
         scroll.animateTo(
-          scroll.position.maxScrollExtent,
+          end,
           duration: Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
+      } else {
+        scroll.jumpTo(end);
       }
     });
   }
@@ -895,8 +946,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         image: image,
         imageName: imageName,
         replyToId: replyingTo?.id,
+        isTopic: topicMode && isStaff,
       );
       replyingTo = null;
+      topicMode = false;
       input.clear();
       await refresh();
     } on Object catch (e) {
@@ -1006,7 +1059,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      onTap: showMembers,
+                      onTap: openInfo,
                       behavior: HitTestBehavior.opaque,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1091,6 +1144,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     final who = people[m.senderId];
                     return _Bubble(
                       message: m,
+                      playingVoice: playingVoice,
+                      openedVoices: openedVoices,
                       avatarName: who?.name ?? m.senderName,
                       avatarPhoto: who?.photo ?? '',
                       mine: user != null && m.senderId == user.id,
@@ -1207,7 +1262,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               minLines: 1,
                               maxLines: 4,
                               onChanged: (_) => setState(() {}),
-                              style: TextStyle(color: Colors.white),
+                              style: TextStyle(color: chatLook.value.text),
                               decoration: InputDecoration(
                                 hintText: isStaff
                                     ? 'اكتب للمجموعة'
@@ -1218,6 +1273,18 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               ),
                             ),
                           ),
+                          if (isStaff)
+                            IconButton(
+                              tooltip: 'موضوع الحصة',
+                              icon: Icon(
+                                Icons.campaign_rounded,
+                                color: topicMode ? Color(0xFFF5B942) : _muted,
+                              ),
+                              onPressed: sending
+                                  ? null
+                                  : () =>
+                                        setState(() => topicMode = !topicMode),
+                            ),
                           IconButton(
                             tooltip: 'إرفاق',
                             icon: Icon(
@@ -1274,6 +1341,8 @@ class _Bubble extends StatelessWidget {
     required this.reactions,
     required this.onLongPress,
     required this.onPlay,
+    this.playingVoice,
+    this.openedVoices = const {},
     this.quoted,
     this.showName = true,
     this.avatarName = '',
@@ -1295,6 +1364,8 @@ class _Bubble extends StatelessWidget {
   final String avatarPhoto;
   final VoidCallback onLongPress;
   final void Function(String url) onPlay;
+  final String? playingVoice;
+  final Set<String> openedVoices;
 
   static const _nameColors = [
     Color(0xFF53BDEB),
@@ -1313,8 +1384,12 @@ class _Bubble extends StatelessWidget {
       counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
     }
     final time = message.createdAt.toLocal();
-    final timeText =
+    final now = DateTime.now();
+    final isToday =
+        time.year == now.year && time.month == now.month && time.day == now.day;
+    final hm =
         '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    final timeText = isToday ? hm : '${time.day}/${time.month} $hm';
     return Align(
       alignment: mine
           ? AlignmentDirectional.centerEnd
@@ -1423,6 +1498,8 @@ class _Bubble extends StatelessWidget {
                           _VoiceRow(
                             seed: message.id,
                             seconds: message.audioSeconds,
+                            playing: playingVoice == message.audioUrl,
+                            opened: openedVoices.contains(message.audioUrl),
                             onPlay: () => onPlay(message.audioUrl),
                           ),
                         if (message.fileUrl.isNotEmpty)
@@ -1488,11 +1565,25 @@ class _Bubble extends StatelessWidget {
                           ),
                         if (message.imageUrl.isNotEmpty)
                           GestureDetector(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (c) => Dialog(
-                                child: InteractiveViewer(
-                                  child: Image.network(message.imageUrl),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                fullscreenDialog: true,
+                                builder: (_) => Scaffold(
+                                  backgroundColor: Colors.black,
+                                  appBar: AppBar(
+                                    backgroundColor: Colors.black,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  body: Center(
+                                    child: InteractiveViewer(
+                                      minScale: 1,
+                                      maxScale: 5,
+                                      child: Image.network(
+                                        message.imageUrl,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1508,20 +1599,42 @@ class _Bubble extends StatelessWidget {
                         if (message.body.isNotEmpty)
                           Padding(
                             padding: EdgeInsets.only(top: 3),
-                            child: Text(
-                              message.body,
-                              style: TextStyle(
-                                fontSize: 15,
-                                height: 1.4,
-                                color: Color(0xFFE9EDEF),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (message.isTopic)
+                                  Text(
+                                    'موضوع الحصة',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFF5B942),
+                                    ),
+                                  ),
+                                Text(
+                                  message.body,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    height: 1.4,
+                                    fontWeight: message.isTopic
+                                        ? FontWeight.w800
+                                        : FontWeight.w400,
+                                    color: message.isTopic
+                                        ? Color(0xFFF5B942)
+                                        : Color(0xFFE9EDEF),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
                             timeText,
-                            style: TextStyle(fontSize: 10, color: _muted),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: mine ? Colors.white70 : _muted,
+                            ),
                           ),
                         ),
                       ],
@@ -1634,11 +1747,17 @@ class _VoiceRow extends StatelessWidget {
   const _VoiceRow({
     required this.seed,
     required this.seconds,
+    required this.playing,
+    required this.opened,
     required this.onPlay,
   });
 
   final String seed;
   final int seconds;
+  // True while this note is playing.
+  final bool playing;
+  // True once the student has opened (played) this note.
+  final bool opened;
   final VoidCallback onPlay;
 
   @override
@@ -1650,8 +1769,13 @@ class _VoiceRow extends StatelessWidget {
           onTap: onPlay,
           child: CircleAvatar(
             radius: 19,
-            backgroundColor: Color(0xFF00A884),
-            child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+            backgroundColor: playing
+                ? Color(0xFFF5B942)
+                : (opened ? Color(0xFF3B5B7A) : Color(0xFF00A884)),
+            child: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: Colors.white,
+            ),
           ),
         ),
         SizedBox(width: 6),
@@ -1661,6 +1785,17 @@ class _VoiceRow extends StatelessWidget {
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
           style: TextStyle(fontSize: 11, color: Color(0xFF8696A0)),
         ),
+        if (opened) ...[
+          SizedBox(width: 6),
+          Text(
+            playing ? 'يُشغَّل' : 'تم الفتح',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: playing ? Color(0xFFF5B942) : Color(0xFF8696A0),
+            ),
+          ),
+        ],
       ],
     );
   }

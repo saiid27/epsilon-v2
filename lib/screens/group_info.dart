@@ -1,0 +1,527 @@
+part of '../main.dart';
+
+/// The group's info page: description, members, shared media and settings.
+class GroupInfoScreen extends StatefulWidget {
+  const GroupInfoScreen({
+    required this.group,
+    required this.subjectName,
+    required this.messages,
+    required this.isStaff,
+    super.key,
+  });
+
+  final EpsChatGroup group;
+  final String subjectName;
+  final List<EpsChatMessage> messages;
+  final bool isStaff;
+
+  @override
+  State<GroupInfoScreen> createState() => _GroupInfoScreenState();
+}
+
+class _GroupInfoScreenState extends State<GroupInfoScreen> {
+  late EpsChatGroup group = widget.group;
+  List<({String id, String name, String photo})> members = [];
+  bool loading = true;
+  bool searching = false;
+  String messageQuery = '';
+  String memberQuery = '';
+  final messageSearch = TextEditingController();
+  final memberSearch = TextEditingController();
+
+  LearnStore get learn => LearnScope.read(context);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => loadMembers());
+  }
+
+  @override
+  void dispose() {
+    messageSearch.dispose();
+    memberSearch.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadMembers() async {
+    try {
+      members = await learn.repo.groupMembers(group.id, group.subjectId);
+    } on Object {
+      members = [];
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> refreshGroup() async {
+    try {
+      final g = await learn.repo.chatGroupById(group.id);
+      if (mounted) setState(() => group = g);
+    } on Object {
+      // Keep the last known values.
+    }
+  }
+
+  Future<void> editText({
+    required String title,
+    required String initial,
+    required Future<void> Function(String value) save,
+    int maxLines = 1,
+  }) async {
+    final controller = TextEditingController(text: initial);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          maxLines: maxLines,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await save(controller.text);
+      await refreshGroup();
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+      }
+    }
+  }
+
+  Future<void> toggleLocked() async {
+    await learn.repo.setChatLocked(group.id, !group.locked);
+    await refreshGroup();
+  }
+
+  Future<void> toggleHidden() async {
+    await learn.repo.setChatGroupActive(group.id, !group.active);
+    await refreshGroup();
+  }
+
+  void shareGroup() {
+    final text = group.description.isEmpty
+        ? group.name
+        : '${group.name}\n${group.description}';
+    share.SharePlus.instance.share(share.ShareParams(text: text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teacherId = learn.subjectById(group.subjectId)?.teacherId;
+    final teacher = learn.teachers.where((t) => t.id == teacherId).firstOrNull;
+    final media = widget.messages;
+    final images = media.where((m) => m.imageUrl.isNotEmpty).toList();
+    final files = media.where((m) => m.fileUrl.isNotEmpty).toList();
+    final voices = media.where((m) => m.audioUrl.isNotEmpty).toList();
+    final title = group.name.isNotEmpty ? group.name : widget.subjectName;
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        backgroundColor: _wall,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              Container(
+                color: _bar,
+                padding: const EdgeInsets.fromLTRB(4, 6, 8, 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              Center(
+                child: _GroupLogo(name: title, color: _accent),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: chatLook.value.text,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  group.active ? widget.subjectName : 'المجموعة مخفية',
+                  style: TextStyle(color: _muted, fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (group.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Text(
+                    group.description,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: chatLook.value.text, height: 1.5),
+                  ),
+                )
+              else if (widget.isStaff)
+                Center(
+                  child: TextButton(
+                    onPressed: () => editText(
+                      title: 'وصف المجموعة',
+                      initial: '',
+                      maxLines: 3,
+                      save: (v) =>
+                          learn.repo.updateChatGroup(group.id, description: v),
+                    ),
+                    child: Text(
+                      'إضافة وصف للمجموعة',
+                      style: TextStyle(
+                        color: _accent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _ActionCircle(
+                    icon: Icons.search_rounded,
+                    label: 'بحث',
+                    onTap: () => setState(() => searching = !searching),
+                  ),
+                  _ActionCircle(
+                    icon: Icons.share_rounded,
+                    label: 'مشاركة',
+                    onTap: shareGroup,
+                  ),
+                  if (widget.isStaff)
+                    _ActionCircle(
+                      icon: Icons.edit_rounded,
+                      label: 'تعديل الاسم',
+                      onTap: () => editText(
+                        title: 'اسم المجموعة',
+                        initial: group.name,
+                        save: (v) =>
+                            learn.repo.updateChatGroup(group.id, name: v),
+                      ),
+                    ),
+                ],
+              ),
+              if (searching) ...[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: messageSearch,
+                    onChanged: (v) => setState(() => messageQuery = v.trim()),
+                    decoration: const InputDecoration(
+                      hintText: 'ابحث في الرسائل',
+                      prefixIcon: Icon(Icons.search_rounded),
+                    ),
+                  ),
+                ),
+                if (messageQuery.isNotEmpty)
+                  for (final m
+                      in media
+                          .where((m) => m.body.contains(messageQuery))
+                          .take(30))
+                    ListTile(
+                      dense: true,
+                      title: Text(
+                        m.body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: chatLook.value.text),
+                      ),
+                      subtitle: Text(
+                        m.senderName,
+                        style: TextStyle(color: _muted, fontSize: 11),
+                      ),
+                    ),
+              ],
+              const SizedBox(height: 16),
+              TabBar(
+                labelColor: _accent,
+                unselectedLabelColor: _muted,
+                indicatorColor: _accent,
+                tabs: const [
+                  Tab(text: 'الأعضاء'),
+                  Tab(text: 'الوسائط'),
+                  Tab(text: 'الإعدادات'),
+                ],
+              ),
+              SizedBox(
+                height: 460,
+                child: TabBarView(
+                  children: [
+                    _membersTab(teacher?.id, teacher?.name),
+                    _mediaTab(images, files, voices),
+                    _settingsTab(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _membersTab(String? teacherId, String? teacherName) {
+    final q = memberQuery.trim();
+    final list = members
+        .where((m) => m.id != teacherId && (q.isEmpty || m.name.contains(q)))
+        .toList();
+    final showTeacher =
+        teacherId != null &&
+        (teacherName ?? '').isNotEmpty &&
+        (q.isEmpty || teacherName!.contains(q));
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: TextField(
+            controller: memberSearch,
+            onChanged: (v) => setState(() => memberQuery = v),
+            decoration: InputDecoration(
+              hintText:
+                  '${members.length + (teacherId == null ? 0 : 1)} عضوًا - ابحث',
+              prefixIcon: const Icon(Icons.search_rounded),
+            ),
+          ),
+        ),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (showTeacher)
+          ListTile(
+            leading: _Avatar(name: teacherName!, photo: '', radius: 20),
+            title: Text(
+              teacherName,
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCF8C6),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'مشرف المجموعة',
+                style: TextStyle(fontSize: 11, color: Color(0xFF1B5E20)),
+              ),
+            ),
+          ),
+        for (final m in list)
+          ListTile(
+            leading: _Avatar(name: m.name, photo: m.photo, radius: 20),
+            title: Text(m.name, style: TextStyle(color: chatLook.value.text)),
+          ),
+        if (!loading && list.isEmpty && !showTeacher)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text('لا يوجد أعضاء بعد.', style: TextStyle(color: _muted)),
+          ),
+      ],
+    );
+  }
+
+  Widget _mediaTab(
+    List<EpsChatMessage> images,
+    List<EpsChatMessage> files,
+    List<EpsChatMessage> voices,
+  ) {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Text(
+          'الصور (${images.length})',
+          style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final m in images)
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    fullscreenDialog: true,
+                    builder: (_) => Scaffold(
+                      backgroundColor: Colors.black,
+                      appBar: AppBar(
+                        backgroundColor: Colors.black,
+                        foregroundColor: Colors.white,
+                      ),
+                      body: Center(
+                        child: InteractiveViewer(
+                          child: Image.network(m.imageUrl, fit: BoxFit.contain),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(
+                    m.imageUrl,
+                    width: 96,
+                    height: 96,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'الملفات (${files.length})',
+          style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+        ),
+        for (final m in files)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.insert_drive_file_rounded, color: _accent),
+            title: Text(
+              m.fileName.isNotEmpty ? m.fileName : 'ملف',
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            onTap: () => launchUrl(
+              Uri.parse(m.fileUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+        const SizedBox(height: 16),
+        Text(
+          'التسجيلات الصوتية (${voices.length})',
+          style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+        ),
+      ],
+    );
+  }
+
+  Widget _settingsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.payments_rounded, color: _accent),
+          title: Text(
+            'سعر الاشتراك',
+            style: TextStyle(color: chatLook.value.text),
+          ),
+          trailing: Text(
+            'MRU ${group.price} / شهر',
+            style: TextStyle(color: _muted),
+          ),
+        ),
+        if (widget.isStaff) ...[
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            activeThumbColor: _accent,
+            title: Text(
+              'قفل المجموعة',
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            subtitle: Text(
+              'يمنع الطلاب من الكتابة',
+              style: TextStyle(color: _muted, fontSize: 11),
+            ),
+            value: group.locked,
+            onChanged: (_) => toggleLocked(),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            activeThumbColor: _accent,
+            title: Text(
+              'إظهار المجموعة للطلاب',
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            subtitle: Text(
+              'عند الإيقاف تختفي عن الطلاب',
+              style: TextStyle(color: _muted, fontSize: 11),
+            ),
+            value: group.active,
+            onChanged: (_) => toggleHidden(),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.notes_rounded, color: _accent),
+            title: Text(
+              'تعديل وصف المجموعة',
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            onTap: () => editText(
+              title: 'وصف المجموعة',
+              initial: group.description,
+              maxLines: 3,
+              save: (v) => learn.repo.updateChatGroup(group.id, description: v),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ActionCircle extends StatelessWidget {
+  const _ActionCircle({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(40),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 26,
+            backgroundColor: _bar,
+            child: Icon(icon, color: _accent),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: TextStyle(color: _muted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}

@@ -64,14 +64,27 @@ class ChatCache {
 List<EpsChatGroup> visibleChatGroups(
   LearnStore learn,
   UserRole? role,
-  String? userId,
-) {
+  String? userId, {
+  String? teacherSubject,
+  String? teacherCourseId,
+}) {
   if (role == UserRole.admin) return [...learn.chatGroups];
   // A hidden group (admin) is not shown to students or teachers.
   if (role == UserRole.teacher) {
+    final subjectName = (teacherSubject ?? '').trim();
+    bool isMySubject(EpsSubject subject) {
+      if (subject.teacherId == userId) return true;
+      // Teachers are linked to a subject by name inside their section.
+      if (subjectName.isEmpty || subject.name.trim() != subjectName) {
+        return false;
+      }
+      return teacherCourseId == null || subject.courseId == teacherCourseId;
+    }
+
     return [
       for (final g in learn.chatGroups)
-        if (learn.subjectById(g.subjectId)?.teacherId == userId) g,
+        if (learn.subjectById(g.subjectId) case final subject?)
+          if (isMySubject(subject)) g,
     ];
   }
   // A section counts for a student who has a subscription in it.
@@ -132,7 +145,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
       if (uid != null) await learn.load(uid);
       // The groups themselves, fetched here, so an error shows instead of an empty list.
       learn.chatGroups = await learn.repo.allChatGroups();
-      final visible = visibleChatGroups(learn, user?.role, user?.id);
+      final visible = visibleChatGroups(
+        learn,
+        user?.role,
+        user?.id,
+        teacherSubject: user?.subject,
+        teacherCourseId: user?.courseId,
+      );
       final openIds = [
         for (final g in visible)
           if (_staff || learn.canOpenGroup(g)) g.id,
