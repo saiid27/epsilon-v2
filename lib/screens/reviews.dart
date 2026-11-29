@@ -378,14 +378,9 @@ class _AdminReviewsState extends State<AdminReviews> {
   Widget build(BuildContext context) {
     return EpsPage(
       title: 'تقييمات الطلاب',
-      action: EpsIconButton(
-        icon: Icons.add_rounded,
-        tooltip: 'تقييم جديد',
-        onTap: () => edit(),
-      ),
       children: [
         const Text(
-          'تظهر التقييمات المفعّلة فقط في الشاشة الأولى قبل إنشاء الحساب.',
+          'الطلاب يرسلون تقييماتهم من صفحاتهم الشخصية. اقبل التقييم ليظهر للزوار، أو علّقه ليختفي.',
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
@@ -434,16 +429,21 @@ class _AdminReviewsState extends State<AdminReviews> {
                   ),
                   Row(
                     children: [
-                      TextButton(
-                        onPressed: () => edit(r),
-                        child: const Text('تعديل'),
+                      Text(
+                        r.userId.isNotEmpty ? 'من طالب' : 'تقييم',
+                        style: const TextStyle(fontSize: 10, color: Eps.blue),
                       ),
                       const Spacer(),
                       Text(
-                        r.visible ? 'ظاهر' : 'مخفي',
+                        r.visible
+                            ? 'ظاهر للزوار'
+                            : (r.userId.isNotEmpty
+                                  ? 'بانتظار القبول'
+                                  : 'معلّق'),
                         style: TextStyle(
                           fontSize: 10,
-                          color: r.visible ? Eps.green : Eps.muted,
+                          fontWeight: FontWeight.w800,
+                          color: r.visible ? Eps.green : Eps.orangeInk,
                         ),
                       ),
                     ],
