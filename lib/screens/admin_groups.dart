@@ -92,6 +92,30 @@ class _AdminGroupsState extends State<AdminGroups> {
     );
   }
 
+  Future<void> confirmDelete(EpsChatGroup g) async {
+    final learn = LearnScope.read(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف المجموعة؟'),
+        content: const Text(
+          'تُحذف رسائل هذه المجموعة واشتراكاتها نهائياً، ولا يمكن التراجع.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف', style: TextStyle(color: Eps.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await _run(() => learn.repo.deleteChatGroup(g.id));
+  }
+
   Future<void> editText(
     String title,
     String current,
@@ -228,6 +252,13 @@ class _AdminGroupsState extends State<AdminGroups> {
                               ),
                         child: Text(
                           g.active ? 'إخفاء عن الطلاب' : 'إظهار للطلاب',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: busy ? null : () => confirmDelete(g),
+                        child: const Text(
+                          'حذف',
+                          style: TextStyle(color: Eps.red),
                         ),
                       ),
                     ],
