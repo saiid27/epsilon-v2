@@ -128,6 +128,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final images = media.where((m) => m.imageUrl.isNotEmpty).toList();
     final files = media.where((m) => m.fileUrl.isNotEmpty).toList();
     final voices = media.where((m) => m.audioUrl.isNotEmpty).toList();
+    final videos = media.where((m) => m.videoUrl.isNotEmpty).toList();
     final title = group.name.isNotEmpty ? group.name : widget.subjectName;
 
     return DefaultTabController(
@@ -280,7 +281,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 child: TabBarView(
                   children: [
                     _membersTab(teacher?.id, teacher?.name),
-                    _mediaTab(images, files, voices),
+                    _mediaTab(images, files, voices, videos),
                     _settingsTab(),
                   ],
                 ),
@@ -358,10 +359,38 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     List<EpsChatMessage> images,
     List<EpsChatMessage> files,
     List<EpsChatMessage> voices,
+    List<EpsChatMessage> videos,
   ) {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        Text(
+          'الفيديوهات (${videos.length})',
+          style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
+        ),
+        for (final m in videos)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: CircleAvatar(
+              backgroundColor: _accent,
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+            ),
+            title: Text(
+              m.body.isNotEmpty ? m.body : 'فيديو',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: chatLook.value.text),
+            ),
+            subtitle: Text(
+              m.senderName,
+              style: TextStyle(color: _muted, fontSize: 11),
+            ),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (c) => _VideoDialog(url: m.videoUrl),
+            ),
+          ),
+        const SizedBox(height: 16),
         Text(
           'الصور (${images.length})',
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
