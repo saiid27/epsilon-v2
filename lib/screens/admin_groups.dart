@@ -33,11 +33,34 @@ class _AdminGroupsState extends State<AdminGroups> {
   Future<void> addGroup() async {
     final learn = LearnScope.read(context);
     final user = StoreScope.of(context).currentUser;
-    final subjects = learn.subjects;
-    if (subjects.isEmpty) return;
+    // The subjects may not be loaded yet for this screen: fetch them.
+    var subjects = learn.subjects;
+    if (subjects.isEmpty) {
+      try {
+        subjects = (await learn.repo.subjects())
+            .where((s) => s.isActive)
+            .toList();
+      } on Object catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+        }
+        return;
+      }
+    }
+    if (subjects.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لا توجد مواد بعد. أضف مادة أولاً')),
+        );
+      }
+      return;
+    }
     var subjectId = subjects.first.id;
     final name = TextEditingController();
     final price = TextEditingController(text: '0');
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => StatefulBuilder(
