@@ -30,55 +30,42 @@ class ChatLook {
   TextStyle get textStyle => GoogleFonts.getFont(font, color: text);
 
   /// A: dark and elegant, Tajawal for easy reading on dark screens.
-  static const dark = ChatLook(
-    id: 'dark',
-    title: 'ليلي أنيق (Tajawal)',
-    font: 'Tajawal',
-    wall: Color(0xFF0B141A),
-    bar: Color(0xFF1F2C34),
-    incoming: Color(0xFF1F2C34),
-    outgoing: Color(0xFF005C4B),
-    text: Color(0xFFE9EDEF),
-    muted: Color(0xFF8696A0),
-    accent: Color(0xFF00A884),
-  );
-
-  /// B: light and soft, Cairo with balanced weights.
-  static const day = ChatLook(
-    id: 'day',
-    title: 'نهاري ناعم (Cairo)',
+  /// Blue of the logo: the default look.
+  static const blue = ChatLook(
+    id: 'blue',
+    title: 'أزرق (ألوان الشعار)',
     font: 'Cairo',
-    wall: Color(0xFFEFEAE2),
-    bar: Color(0xFFFFFFFF),
+    wall: Color(0xFFEAF3FF),
+    bar: Color(0xFF2F5BD3),
     incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFD9FDD3),
-    text: Color(0xFF111B21),
-    muted: Color(0xFF667781),
-    accent: Color(0xFF00A884),
-  );
-
-  /// C: the pinned lesson style, Almarai for strong headings.
-  static const pinned = ChatLook(
-    id: 'pinned',
-    title: 'الدرس المثبت (Almarai)',
-    font: 'Almarai',
-    wall: Color(0xFFF4F7FB),
-    bar: Color(0xFF172D72),
-    incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFE3ECFF),
+    outgoing: Color(0xFFD6E4FF),
     text: Color(0xFF172039),
     muted: Color(0xFF6B7690),
     accent: Color(0xFF2F5BD3),
   );
 
-  static const all = [dark, day, pinned];
+  /// Yellow of the logo.
+  static const yellow = ChatLook(
+    id: 'yellow',
+    title: 'أصفر (ألوان الشعار)',
+    font: 'Cairo',
+    wall: Color(0xFFFFF7D9),
+    bar: Color(0xFFB96D00),
+    incoming: Color(0xFFFFFFFF),
+    outgoing: Color(0xFFFFEFB0),
+    text: Color(0xFF3A2A00),
+    muted: Color(0xFF7A6A3A),
+    accent: Color(0xFFF1B91C),
+  );
+
+  static const all = [blue, yellow];
 
   static ChatLook byId(String? id) =>
-      all.firstWhere((l) => l.id == id, orElse: () => dark);
+      all.firstWhere((l) => l.id == id, orElse: () => blue);
 }
 
 /// The look the chat uses now. Changed from the chat's settings sheet.
-final ValueNotifier<ChatLook> chatLook = ValueNotifier<ChatLook>(ChatLook.dark);
+final ValueNotifier<ChatLook> chatLook = ValueNotifier<ChatLook>(ChatLook.blue);
 
 /// Reads the chosen look from the phone (once, when the app starts a chat).
 Future<void> loadChatLook() async {

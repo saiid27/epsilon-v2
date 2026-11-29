@@ -352,7 +352,8 @@ class EpsChatGroup {
       locked = _bool(r['locked']),
       starred = _bool(r['starred']),
       pinnedId = r['pinned_message_id'] as String?,
-      description = _str(r['description']);
+      description = _str(r['description']),
+      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']);
 
   final String id;
   final String subjectId;
@@ -366,6 +367,8 @@ class EpsChatGroup {
   final String? pinnedId;
   // A short description written by the admin or the teacher.
   final String description;
+  // The color look of the chat, chosen by the teacher or the admin.
+  final String chatLook;
 }
 
 /// A student's subscription to one group.
@@ -527,7 +530,8 @@ class EpsStudentInfo {
       phone = _str(r['phone']),
       photo = _str(r['avatar_url']),
       gender = _str(r['gender']),
-      status = _str(r['status']);
+      status = _str(r['status']),
+      username = _str(r['username']);
 
   final String id;
   final String name;
@@ -537,6 +541,8 @@ class EpsStudentInfo {
   // 'male', 'female' or empty.
   final String gender;
   final String status;
+  // The name the student chose for the others to see.
+  final String username;
 }
 
 class EpsSectionFeatureSub {
@@ -1852,7 +1858,7 @@ class LearnRepository {
     final rows = _list(
       await client
           .from('users')
-          .select('id, name, phone, avatar_url, gender, status')
+          .select('id, name, phone, avatar_url, gender, status, username')
           .inFilter('id', ids.toSet().toList()),
     );
     return {for (final r in rows) _str(r['id']): EpsStudentInfo.fromRow(r)};
@@ -1879,10 +1885,8 @@ class LearnRepository {
   /// group, shown to the members.
   /// Students in the group: those with a group subscription, and those with a
   /// subject subscription (the whole subject includes its groups).
-  Future<List<({String id, String name, String photo})>> groupMembers(
-    String groupId,
-    String subjectId,
-  ) async {
+  Future<List<({String id, String name, String photo, String username})>>
+  groupMembers(String groupId, String subjectId) async {
     final subs = _list(
       await client
           .from('group_subscriptions')
@@ -1894,12 +1898,30 @@ class LearnRepository {
       ids.add(m.id);
     }
     final info = await studentInfo(ids.toList());
-    final out = <({String id, String name, String photo})>[
+    final out = <({String id, String name, String photo, String username})>[
       for (final id in ids)
         if (info[id] != null)
-          (id: id, name: info[id]!.name, photo: info[id]!.photo),
+          (
+            id: id,
+            name: info[id]!.name,
+            photo: info[id]!.photo,
+            username: info[id]!.username,
+          ),
     ]..sort((a, b) => a.name.compareTo(b.name));
     return out;
+  }
+
+  /// Who opened the group in the last two minutes.
+  Future<Set<String>> onlineUserIds(String groupId) async {
+    final since = DateTime.now().toUtc().subtract(const Duration(minutes: 2));
+    final rows = _list(
+      await client
+          .from('chat_presence')
+          .select('user_id')
+          .eq('group_id', groupId)
+          .gte('seen_at', since.toIso8601String()),
+    );
+    return {for (final r in rows) _str(r['user_id'])};
   }
 
   Future<List<({String id, String name, String photo})>> subjectStudents(
@@ -2035,9 +2057,11 @@ class LearnRepository {
     String? name,
     int? price,
     String? description,
+    String? chatLook,
   }) => client
       .from('chat_groups')
       .update({
+        'chat_look': ?chatLook,
         if (description != null) 'description': description.trim(),
         if (name != null) 'name': name.trim(),
         if (price != null) 'price': price,

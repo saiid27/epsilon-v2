@@ -324,7 +324,26 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   /// Choose the look of the chat: dark (Tajawal), day (Cairo), or pinned (Almarai).
+  /// The teacher or admin sets the look for everyone in the group.
+  Future<void> saveGroupLook(ChatLook look) async {
+    final g = group;
+    if (g == null) return;
+    try {
+      await repo.updateChatGroup(g.id, chatLook: look.id);
+      chatLook.value = look;
+      await load();
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
   void pickLook() {
+    if (!isStaff) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الأستاذ هو من يختار لون المحادثة.')),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       builder: (c) => SafeArea(
@@ -341,9 +360,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   trailing: current.id == look.id
                       ? const Icon(Icons.check_rounded, color: Eps.blue)
                       : null,
-                  onTap: () {
-                    saveChatLook(look);
+                  onTap: () async {
                     Navigator.pop(c);
+                    await saveGroupLook(look);
                   },
                 ),
             ],
@@ -445,6 +464,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       ]);
       await ChatCache.save(g.id, list);
       final who = await repo.usersById([for (final m in list) m.senderId]);
+      // The group's own color applies to everyone in it.
+      chatLook.value = ChatLook.byId(g.chatLook);
       if (mounted) {
         setState(() {
           people = who;
