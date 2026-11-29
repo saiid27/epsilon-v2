@@ -33,6 +33,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import 'data/learn.dart';
 import 'data/push.dart';
+import 'data/video_downloads.dart';
 import 'platform/web_tools.dart';
 import 'supabase_repository.dart';
 import 'supabase_config.dart';
@@ -13011,12 +13012,134 @@ class SecureLessonTile extends StatelessWidget {
         style: const TextStyle(fontWeight: FontWeight.w800),
       ),
       subtitle: Text(course?.title ?? 'درس فيديو'),
-      trailing: FilledButton(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => SecureVideoPage(lesson: lesson)),
-        ),
-        child: const Text('مشاهدة'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LessonDownloadButton(lesson: lesson),
+          const SizedBox(width: 6),
+          FilledButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SecureVideoPage(lesson: lesson),
+              ),
+            ),
+            child: const Text('مشاهدة'),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Download / progress / remove control for one lesson video.
+class LessonDownloadButton extends StatefulWidget {
+  const LessonDownloadButton({required this.lesson, super.key});
+
+  final Lesson lesson;
+
+  @override
+  State<LessonDownloadButton> createState() => _LessonDownloadButtonState();
+}
+
+class _LessonDownloadButtonState extends State<LessonDownloadButton> {
+  bool downloaded = false;
+  bool busy = false;
+  double progress = 0;
+
+  bool get canDownload =>
+      !kIsWeb &&
+      widget.lesson.url.isNotEmpty &&
+      isDirectVideoUrl(widget.lesson.url);
+
+  @override
+  void initState() {
+    super.initState();
+    if (canDownload) {
+      VideoDownloads.localPathFor(widget.lesson.id).then((path) {
+        if (mounted && path != null) setState(() => downloaded = true);
+      });
+    }
+  }
+
+  Future<void> _start() async {
+    setState(() {
+      busy = true;
+      progress = 0;
+    });
+    try {
+      await VideoDownloads.download(
+        widget.lesson.id,
+        widget.lesson.url,
+        onProgress: (p) {
+          if (mounted) setState(() => progress = p);
+        },
+      );
+      if (mounted) setState(() => downloaded = true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تحميل الفيديو، حاول مرة أخرى')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _confirmRemove() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الفيديو المحمّل؟'),
+        content: const Text('يمكنك تحميله مرة أخرى متى شئت.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await VideoDownloads.remove(widget.lesson.id);
+    if (mounted) setState(() => downloaded = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!canDownload) return const SizedBox.shrink();
+
+    if (busy) {
+      return SizedBox(
+        width: 40,
+        height: 40,
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              value: progress > 0 ? progress : null,
+            ),
+          ),
+        ),
+      );
+    }
+    if (downloaded) {
+      return IconButton(
+        tooltip: 'محمّل - اضغط للحذف',
+        onPressed: _confirmRemove,
+        icon: const Icon(Icons.download_done_rounded, color: Color(0xFF1E9E63)),
+      );
+    }
+    return IconButton(
+      tooltip: 'تحميل للمشاهدة بدون إنترنت',
+      onPressed: _start,
+      icon: const Icon(Icons.download_rounded, color: Color(0xFF2F5BEA)),
     );
   }
 }
@@ -13056,12 +13179,28 @@ class SecureVideoPage extends StatefulWidget {
 }
 
 class _SecureVideoPageState extends State<SecureVideoPage> {
+  late final Future<String?> localFuture = kIsWeb
+      ? Future.value(null)
+      : VideoDownloads.localPathFor(widget.lesson.id);
+
   @override
   Widget build(BuildContext context) {
-    return SecureContentViewerPage(
-      title: widget.lesson.title,
-      url: widget.lesson.url,
-      kind: SecureContentKind.video,
+    return FutureBuilder<String?>(
+      future: localFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            backgroundColor: Colors.black,
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return SecureContentViewerPage(
+          title: widget.lesson.title,
+          url: widget.lesson.url,
+          kind: SecureContentKind.video,
+          localPath: snapshot.data,
+        );
+      },
     );
   }
 }
@@ -13073,8 +13212,11 @@ class SecureContentViewerPage extends StatefulWidget {
     required this.title,
     required this.url,
     required this.kind,
+    this.localPath,
     super.key,
   });
+
+  final String? localPath;
 
   final String title;
   final String url;
@@ -13162,7 +13304,7 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
         ),
       ),
       body: useNativeVideo
-          ? NativeVideoPlayer(url: contentUrl)
+          ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
           : kIsWeb
           ? webIframe(contentUrl)
           : WebViewWidget(controller: controller!),
@@ -13171,9 +13313,10 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
 }
 
 class NativeVideoPlayer extends StatefulWidget {
-  const NativeVideoPlayer({required this.url, super.key});
+  const NativeVideoPlayer({required this.url, this.localPath, super.key});
 
   final String url;
+  final String? localPath;
 
   @override
   State<NativeVideoPlayer> createState() => _NativeVideoPlayerState();
@@ -13186,7 +13329,10 @@ class _NativeVideoPlayerState extends State<NativeVideoPlayer> {
   @override
   void initState() {
     super.initState();
-    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    final local = widget.localPath;
+    controller = local != null
+        ? VideoPlayerController.file(File(local))
+        : VideoPlayerController.networkUrl(Uri.parse(widget.url));
     initializeFuture = controller.initialize().then((_) {
       controller.play();
       if (mounted) {
