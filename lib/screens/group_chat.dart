@@ -1207,7 +1207,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               minLines: 1,
                               maxLines: 4,
                               onChanged: (_) => setState(() {}),
-                              style: TextStyle(color: Colors.white),
+                              style: TextStyle(color: chatLook.value.text),
                               decoration: InputDecoration(
                                 hintText: isStaff
                                     ? 'اكتب للمجموعة'
