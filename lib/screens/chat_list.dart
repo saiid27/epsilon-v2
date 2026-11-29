@@ -341,35 +341,57 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         store.courseById(entry.key!)?.title ??
                         'قسم'),
             ),
-            for (final g
-                in (entry.value..sort((a, b) => rank(b).compareTo(rank(a)))))
-              _ChatGroupRow(
-                group: g,
-                subject: learn.subjectById(g.subjectId),
-                last: latest[g.id],
-                timeText: timeText,
-                staff: staff,
-                locked: !staff && !learn.canOpenGroup(g),
-                onOpen: () {
-                  if (!staff && !learn.canOpenGroup(g)) {
-                    pushPage(context, GroupCheckoutScreen(group: g));
-                    return;
-                  }
-                  pushPage(
-                    context,
-                    GroupChatScreen(
-                      group: g,
-                      subjectName:
-                          learn.subjectById(g.subjectId)?.displayName ?? '',
-                    ),
-                  );
-                },
-                onRename: () => rename(g),
-                onStar: () async {
-                  await learn.repo.setChatStarred(g.id, !g.starred);
-                  await load();
-                },
+            for (final subjectId in {
+              for (final g in entry.value) g.subjectId,
+            }) ...[
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 4,
+                  top: 6,
+                  bottom: 4,
+                ),
+                child: Text(
+                  learn.subjectById(subjectId)?.displayName ?? 'مادة',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: Eps.blue,
+                  ),
+                ),
               ),
+              for (final g
+                  in (entry.value
+                      .where((x) => x.subjectId == subjectId)
+                      .toList()
+                    ..sort((a, b) => rank(b).compareTo(rank(a)))))
+                _ChatGroupRow(
+                  group: g,
+                  subject: learn.subjectById(g.subjectId),
+                  last: latest[g.id],
+                  timeText: timeText,
+                  staff: staff,
+                  locked: !staff && !learn.canOpenGroup(g),
+                  onOpen: () {
+                    if (!staff && !learn.canOpenGroup(g)) {
+                      pushPage(context, GroupCheckoutScreen(group: g));
+                      return;
+                    }
+                    pushPage(
+                      context,
+                      GroupChatScreen(
+                        group: g,
+                        subjectName:
+                            learn.subjectById(g.subjectId)?.displayName ?? '',
+                      ),
+                    );
+                  },
+                  onRename: () => rename(g),
+                  onStar: () async {
+                    await learn.repo.setChatStarred(g.id, !g.starred);
+                    await load();
+                  },
+                ),
+            ],
             const SizedBox(height: 8),
           ],
       ],

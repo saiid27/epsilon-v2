@@ -1917,6 +1917,10 @@ class LearnRepository {
     await client.from('chat_groups').select().order('created_at'),
   ).map(EpsChatGroup.fromRow).toList();
 
+  /// Deletes a group with its messages and subscriptions (the admin).
+  Future<void> deleteChatGroup(String id) =>
+      client.from('chat_groups').delete().eq('id', id);
+
   /// Shows or hides a group from the students (the admin).
   Future<void> setChatGroupActive(String id, bool active) =>
       client.from('chat_groups').update({'active': active}).eq('id', id);
