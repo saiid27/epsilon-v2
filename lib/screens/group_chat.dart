@@ -50,6 +50,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   Map<String, List<EpsChatReaction>> reactions = {};
   final recorder = AudioRecorder();
   final player = AudioPlayer();
+  // The voice note playing now, and the ones the student has opened.
+  String? playingVoice;
+  final openedVoices = <String>{};
+  StreamSubscription<PlayerState>? playerSub;
   bool recording = false;
   // sender id -> name and photo, for the avatars in the chat
   Map<String, ({String name, String photo})> people = {};
@@ -69,6 +73,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   void initState() {
     super.initState();
     loadChatLook();
+    playerSub = player.onPlayerStateChanged.listen((st) {
+      if (!mounted) return;
+      if (st == PlayerState.completed || st == PlayerState.stopped) {
+        setState(() => playingVoice = null);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await load();
       // New messages arrive every few seconds without leaving the screen.
@@ -94,6 +104,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   @override
   void dispose() {
+    playerSub?.cancel();
     presence?.cancel();
     poll?.cancel();
     recorder.dispose();
@@ -858,11 +869,28 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   Future<void> playVoice(String url) async {
+    // Tapping the note that is playing stops it.
+    if (playingVoice == url) {
+      await player.stop();
+      if (mounted) setState(() => playingVoice = null);
+      return;
+    }
     try {
       await player.stop();
+      if (mounted) {
+        setState(() {
+          playingVoice = url;
+          openedVoices.add(url);
+        });
+      }
       await player.play(UrlSource(url));
     } on Object catch (e) {
-      if (mounted) setState(() => error = friendlyApiError(e));
+      if (mounted) {
+        setState(() {
+          playingVoice = null;
+          error = friendlyApiError(e);
+        });
+      }
     }
   }
 
@@ -1099,6 +1127,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     final who = people[m.senderId];
                     return _Bubble(
                       message: m,
+                      playingVoice: playingVoice,
+                      openedVoices: openedVoices,
                       avatarName: who?.name ?? m.senderName,
                       avatarPhoto: who?.photo ?? '',
                       mine: user != null && m.senderId == user.id,
@@ -1294,6 +1324,8 @@ class _Bubble extends StatelessWidget {
     required this.reactions,
     required this.onLongPress,
     required this.onPlay,
+    this.playingVoice,
+    this.openedVoices = const {},
     this.quoted,
     this.showName = true,
     this.avatarName = '',
@@ -1315,6 +1347,8 @@ class _Bubble extends StatelessWidget {
   final String avatarPhoto;
   final VoidCallback onLongPress;
   final void Function(String url) onPlay;
+  final String? playingVoice;
+  final Set<String> openedVoices;
 
   static const _nameColors = [
     Color(0xFF53BDEB),
@@ -1447,6 +1481,8 @@ class _Bubble extends StatelessWidget {
                           _VoiceRow(
                             seed: message.id,
                             seconds: message.audioSeconds,
+                            playing: playingVoice == message.audioUrl,
+                            opened: openedVoices.contains(message.audioUrl),
                             onPlay: () => onPlay(message.audioUrl),
                           ),
                         if (message.fileUrl.isNotEmpty)
@@ -1694,11 +1730,17 @@ class _VoiceRow extends StatelessWidget {
   const _VoiceRow({
     required this.seed,
     required this.seconds,
+    required this.playing,
+    required this.opened,
     required this.onPlay,
   });
 
   final String seed;
   final int seconds;
+  // True while this note is playing.
+  final bool playing;
+  // True once the student has opened (played) this note.
+  final bool opened;
   final VoidCallback onPlay;
 
   @override
@@ -1710,8 +1752,13 @@ class _VoiceRow extends StatelessWidget {
           onTap: onPlay,
           child: CircleAvatar(
             radius: 19,
-            backgroundColor: Color(0xFF00A884),
-            child: Icon(Icons.play_arrow_rounded, color: Colors.white),
+            backgroundColor: playing
+                ? Color(0xFFF5B942)
+                : (opened ? Color(0xFF3B5B7A) : Color(0xFF00A884)),
+            child: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: Colors.white,
+            ),
           ),
         ),
         SizedBox(width: 6),
@@ -1721,6 +1768,17 @@ class _VoiceRow extends StatelessWidget {
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
           style: TextStyle(fontSize: 11, color: Color(0xFF8696A0)),
         ),
+        if (opened) ...[
+          SizedBox(width: 6),
+          Text(
+            playing ? 'يُشغَّل' : 'تم الفتح',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: playing ? Color(0xFFF5B942) : Color(0xFF8696A0),
+            ),
+          ),
+        ],
       ],
     );
   }
