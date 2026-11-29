@@ -2334,6 +2334,15 @@ class LearnRepository {
     return value.isEmpty ? fallback : value;
   }
 
+  /// Every app setting the admin edits from the app.
+  Future<Map<String, String>> allSettings() async {
+    final rows = _list(await client.from('app_settings').select('key,value'));
+    return {
+      for (final r in rows)
+        if (_str(r['key']).isNotEmpty) _str(r['key']): _str(r['value']),
+    };
+  }
+
   Future<void> saveSetting(String key, String value) =>
       client.from('app_settings').upsert({
         'key': key,
@@ -2434,6 +2443,15 @@ class LearnStore extends ChangeNotifier {
   final Map<String, List<EpsLiveMessage>> demoMessages = {};
   List<EpsLeader> demoLeaders = [];
 
+  /// Admin-editable app settings (links, contact numbers, texts).
+  Map<String, String> appSettings = {};
+
+  /// A setting from the admin's app settings, or [fallback] when empty.
+  String appSetting(String key, String fallback) {
+    final value = appSettings[key]?.trim() ?? '';
+    return value.isEmpty ? fallback : value;
+  }
+
   Future<void> load(String id) async {
     userId = id;
     if (!enabled) {
@@ -2513,6 +2531,11 @@ class LearnStore extends ChangeNotifier {
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
+      try {
+        appSettings = await repo.allSettings();
+      } on Object {
+        appSettings = {};
+      }
       universityResultsUrl = await repo.setting(
         'universityResultsUrl',
         fallback: defaultUniversityResultsUrl,

@@ -67,6 +67,7 @@ part 'screens/student_avatar.dart';
 part 'screens/feature_art.dart';
 part 'screens/reviews.dart';
 part 'screens/admin_groups.dart';
+part 'screens/admin_app_settings.dart';
 part 'screens/chat_list.dart';
 part 'screens/admin_sections.dart';
 part 'screens/chat_look.dart';
@@ -3225,11 +3226,19 @@ class AboutPage extends StatelessWidget {
 class PrivacyPolicyPage extends StatelessWidget {
   const PrivacyPolicyPage({super.key});
 
-  static final Uri privacyPolicyUrl = Uri.parse(
-    'https://epsilon-academy-said-42b07.web.app/privacy-policy/',
+  static const defaultPrivacyUrl =
+      'https://epsilon-academy-said-42b07.web.app/privacy-policy/';
+  static const defaultDeleteUrl =
+      'https://epsilon-academy-said-42b07.web.app/delete-account/';
+
+  Uri privacyUrl(BuildContext context) => Uri.parse(
+    LearnScope.read(
+      context,
+    ).appSetting('privacy_policy_url', defaultPrivacyUrl),
   );
-  static final Uri deleteAccountUrl = Uri.parse(
-    'https://epsilon-academy-said-42b07.web.app/delete-account/',
+
+  Uri deleteUrl(BuildContext context) => Uri.parse(
+    LearnScope.read(context).appSetting('delete_account_url', defaultDeleteUrl),
   );
 
   Future<void> openUrl(Uri url) async {
@@ -3286,15 +3295,15 @@ class PrivacyPolicyPage extends StatelessWidget {
                 _PolicyLinkButton(
                   icon: Icons.open_in_new_rounded,
                   title: 'رابط سياسة الخصوصية',
-                  subtitle: privacyPolicyUrl.toString(),
-                  onTap: () => openUrl(privacyPolicyUrl),
+                  subtitle: privacyUrl(context).toString(),
+                  onTap: () => openUrl(privacyUrl(context)),
                 ),
                 const SizedBox(height: 10),
                 _PolicyLinkButton(
                   icon: Icons.delete_outline_rounded,
                   title: 'رابط طلب حذف الحساب',
-                  subtitle: deleteAccountUrl.toString(),
-                  onTap: () => openUrl(deleteAccountUrl),
+                  subtitle: deleteUrl(context).toString(),
+                  onTap: () => openUrl(deleteUrl(context)),
                 ),
               ],
             ),
@@ -3369,9 +3378,13 @@ class _PolicyLinkButton extends StatelessWidget {
 class ContactUsPage extends StatelessWidget {
   const ContactUsPage({super.key});
 
-  Future<void> openWhatsApp() async {
+  Future<void> openWhatsApp(BuildContext context) async {
+    final learn = LearnScope.read(context);
+    final number = learn
+        .appSetting('support_whatsapp', '22249677414')
+        .replaceAll(RegExp(r'[^0-9]'), '');
     final uri = Uri.parse(
-      'https://wa.me/22249677414?text=${Uri.encodeComponent('السلام عليكم، أريد التواصل مع إدارة Epsilon Education')}',
+      'https://wa.me/$number?text=${Uri.encodeComponent('السلام عليكم، أريد التواصل مع إدارة Epsilon Education')}',
     );
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -3414,7 +3427,7 @@ class ContactUsPage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: openWhatsApp,
+                  onPressed: () => openWhatsApp(context),
                   icon: const Icon(Icons.chat_rounded),
                   label: const Text(
                     'التواصل عبر واتساب',
@@ -7008,11 +7021,18 @@ class AdminDashboard extends StatelessWidget {
           ),
         ],
       ),
-      if (store.currentAdminIsDeveloper)
-        _AdminActionGroup(
-          title: 'الإعدادات',
-          icon: Icons.settings_rounded,
-          actions: [
+      _AdminActionGroup(
+        title: 'الإعدادات',
+        icon: Icons.settings_rounded,
+        actions: [
+          AdminQuickActionData(
+            title: 'إعدادات التطبيق',
+            metric: '${learn.appSettings.length}',
+            icon: Icons.tune_rounded,
+            color: const Color(0xFF0E7490),
+            onTap: () => _open(context, const AdminAppSettings()),
+          ),
+          if (store.currentAdminIsDeveloper)
             AdminQuickActionData(
               title: 'صلاحيات الإدارة',
               metric: '${store.admins.length}',
@@ -7020,8 +7040,8 @@ class AdminDashboard extends StatelessWidget {
               color: const Color(0xFF334155),
               onTap: () => _open(context, const AdminAccessPage()),
             ),
-          ],
-        ),
+        ],
+      ),
     ];
 
     final total = groups.fold<int>(0, (sum, g) => sum + g.actions.length);
