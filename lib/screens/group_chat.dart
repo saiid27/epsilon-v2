@@ -58,6 +58,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   EpsChatMessage? replyingTo;
   bool loading = true;
   bool sending = false;
+  // The staff writes the next message as the lesson topic.
+  bool topicMode = false;
   String error = '';
   Timer? poll;
   Timer? presence;
@@ -383,7 +385,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           messages = cached;
           loading = false;
         });
-        scrollToEnd();
+        scrollToEnd(animated: false);
       }
     }
     try {
@@ -406,7 +408,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           loading = false;
           error = '';
         });
-        scrollToEnd();
+        scrollToEnd(animated: false);
       }
     } on Object catch (e) {
       if (mounted) {
@@ -864,14 +866,18 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
-  void scrollToEnd() {
+  void scrollToEnd({bool animated = true}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (scroll.hasClients) {
+      if (!scroll.hasClients) return;
+      final end = scroll.position.maxScrollExtent;
+      if (animated) {
         scroll.animateTo(
-          scroll.position.maxScrollExtent,
+          end,
           duration: Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
+      } else {
+        scroll.jumpTo(end);
       }
     });
   }
@@ -895,8 +901,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         image: image,
         imageName: imageName,
         replyToId: replyingTo?.id,
+        isTopic: topicMode && isStaff,
       );
       replyingTo = null;
+      topicMode = false;
       input.clear();
       await refresh();
     } on Object catch (e) {
@@ -1218,6 +1226,18 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               ),
                             ),
                           ),
+                          if (isStaff)
+                            IconButton(
+                              tooltip: 'موضوع الحصة',
+                              icon: Icon(
+                                Icons.campaign_rounded,
+                                color: topicMode ? Color(0xFFF5B942) : _muted,
+                              ),
+                              onPressed: sending
+                                  ? null
+                                  : () =>
+                                        setState(() => topicMode = !topicMode),
+                            ),
                           IconButton(
                             tooltip: 'إرفاق',
                             icon: Icon(
@@ -1313,8 +1333,12 @@ class _Bubble extends StatelessWidget {
       counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
     }
     final time = message.createdAt.toLocal();
-    final timeText =
+    final now = DateTime.now();
+    final isToday =
+        time.year == now.year && time.month == now.month && time.day == now.day;
+    final hm =
         '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    final timeText = isToday ? hm : '${time.day}/${time.month} $hm';
     return Align(
       alignment: mine
           ? AlignmentDirectional.centerEnd
@@ -1488,11 +1512,25 @@ class _Bubble extends StatelessWidget {
                           ),
                         if (message.imageUrl.isNotEmpty)
                           GestureDetector(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (c) => Dialog(
-                                child: InteractiveViewer(
-                                  child: Image.network(message.imageUrl),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                fullscreenDialog: true,
+                                builder: (_) => Scaffold(
+                                  backgroundColor: Colors.black,
+                                  appBar: AppBar(
+                                    backgroundColor: Colors.black,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  body: Center(
+                                    child: InteractiveViewer(
+                                      minScale: 1,
+                                      maxScale: 5,
+                                      child: Image.network(
+                                        message.imageUrl,
+                                        fit: BoxFit.contain,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1508,20 +1546,42 @@ class _Bubble extends StatelessWidget {
                         if (message.body.isNotEmpty)
                           Padding(
                             padding: EdgeInsets.only(top: 3),
-                            child: Text(
-                              message.body,
-                              style: TextStyle(
-                                fontSize: 15,
-                                height: 1.4,
-                                color: Color(0xFFE9EDEF),
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (message.isTopic)
+                                  Text(
+                                    'موضوع الحصة',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFFF5B942),
+                                    ),
+                                  ),
+                                Text(
+                                  message.body,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    height: 1.4,
+                                    fontWeight: message.isTopic
+                                        ? FontWeight.w800
+                                        : FontWeight.w400,
+                                    color: message.isTopic
+                                        ? Color(0xFFF5B942)
+                                        : Color(0xFFE9EDEF),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
                             timeText,
-                            style: TextStyle(fontSize: 10, color: _muted),
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: mine ? Colors.white70 : _muted,
+                            ),
                           ),
                         ),
                       ],

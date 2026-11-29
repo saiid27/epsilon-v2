@@ -413,7 +413,8 @@ class EpsChatMessage {
         for (final o in (r['poll_options'] as List? ?? const [])) '$o',
       ],
       replyTo = r['reply_to'] as String?,
-      createdAt = _date(r['created_at']) ?? DateTime.now().toUtc();
+      createdAt = _date(r['created_at']) ?? DateTime.now().toUtc(),
+      isTopic = r['is_topic'] == true;
 
   final String id;
   final String groupId;
@@ -430,6 +431,8 @@ class EpsChatMessage {
   final List<String> pollOptions;
   final String? replyTo;
   final DateTime createdAt;
+  // A lesson topic written by the teacher (highlighted for new subscribers).
+  final bool isTopic;
 }
 
 /// One emoji reaction on a chat message (one per user and message).
@@ -1628,6 +1631,7 @@ class LearnRepository {
     Uint8List? image,
     String? imageName,
     String? replyToId,
+    bool isTopic = false,
   }) async {
     var url = '';
     if (image != null) {
@@ -1654,6 +1658,8 @@ class LearnRepository {
       'body': body.trim(),
       'image_url': url,
       'reply_to': replyToId,
+      // Sent only when true, so the app still works before the migration.
+      if (isTopic) 'is_topic': true,
     });
   }
 
