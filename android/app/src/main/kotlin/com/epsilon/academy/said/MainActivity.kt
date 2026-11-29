@@ -63,7 +63,27 @@ class MainActivity : FlutterActivity() {
                     val type = call.argument<String>("type") ?: "image"
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        this.type = if (type == "excel") "*/*" else "image/*"
+                        this.type = when (type) {
+                            "excel", "document" -> "*/*"
+                            "pdf" -> "application/pdf"
+                            else -> "image/*"
+                        }
+                        if (type == "document") {
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    "application/pdf",
+                                    "application/msword",
+                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                    "application/vnd.ms-powerpoint",
+                                    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                    "application/vnd.ms-excel",
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    "text/plain",
+                                    "application/zip"
+                                )
+                            )
+                        }
                         if (type == "excel") {
                             putExtra(
                                 Intent.EXTRA_MIME_TYPES,
