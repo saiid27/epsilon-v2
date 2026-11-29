@@ -115,6 +115,55 @@ class _AdminGroupsState extends State<AdminGroups> {
     );
   }
 
+  /// Links the subject (and its groups) to the teacher who teaches it.
+  Future<void> linkTeacher(EpsSubject subject) async {
+    final learn = LearnScope.read(context);
+    final teachers = learn.teachers;
+    String? teacherId = subject.teacherId;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text('أستاذ ${subject.displayName}'),
+          content: DropdownButtonFormField<String?>(
+            initialValue: teachers.any((t) => t.id == teacherId)
+                ? teacherId
+                : null,
+            decoration: const InputDecoration(labelText: 'الأستاذ'),
+            items: [
+              const DropdownMenuItem<String?>(
+                value: null,
+                child: Text('بدون أستاذ'),
+              ),
+              for (final t in teachers)
+                DropdownMenuItem<String?>(value: t.id, child: Text(t.name)),
+            ],
+            onChanged: (v) => set(() => teacherId = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _run(
+      () => learn.repo.updateRowBy(
+        table: 'subjects',
+        column: 'id',
+        key: subject.id,
+        values: {'teacher_id': teacherId},
+      ),
+    );
+  }
+
   Future<void> confirmDelete(EpsChatGroup g) async {
     final learn = LearnScope.read(context);
     final ok = await showDialog<bool>(
@@ -196,12 +245,51 @@ class _AdminGroupsState extends State<AdminGroups> {
             style: TextStyle(fontSize: 10, color: Eps.muted),
           ),
         for (final entry in bySubject.entries) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 6),
-            child: Text(
-              learn.subjectById(entry.key)?.displayName ?? 'مادة',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
-            ),
+          Builder(
+            builder: (context) {
+              final subject = learn.subjectById(entry.key);
+              final teacherName = learn.teachers
+                  .where((t) => t.id == subject?.teacherId)
+                  .firstOrNull
+                  ?.name;
+              return Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subject?.displayName ?? 'مادة',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            'الأستاذ: ${teacherName ?? 'غير مربوط'}',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Eps.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (subject != null)
+                      TextButton.icon(
+                        onPressed: busy ? null : () => linkTeacher(subject),
+                        icon: const Icon(Icons.link_rounded, size: 16),
+                        label: const Text(
+                          'ربط الأستاذ',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
           for (final g in entry.value)
             Container(
