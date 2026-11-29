@@ -6881,139 +6881,149 @@ class StatusScreen extends StatelessWidget {
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
 
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final learn = LearnScope.of(context);
     final admin = store.currentUser;
-    final actions = [
-      AdminQuickActionData(
-        title: 'إدارة المجموعات',
-        metric: '${learn.chatGroups.length}',
-        icon: Icons.groups_2_rounded,
-        color: const Color(0xFF2860C8),
-        onTap: () => pushPage(context, const AdminGroups()),
-      ),
-      AdminQuickActionData(
-        title: 'تقييمات الطلاب',
-        metric: '',
-        icon: Icons.star_rounded,
-        color: const Color(0xFFF1B91C),
-        onTap: () => pushPage(context, const AdminReviews()),
-      ),
-      AdminQuickActionData(
-        title: 'نظرة عامة على المجموعات',
-        metric: '${learn.chatGroups.length}',
-        icon: Icons.forum_rounded,
-        color: const Color(0xFF2860C8),
-        onTap: () => pushPage(context, const ChatListScreen()),
-      ),
-      AdminQuickActionData(
-        title: 'طلبات المجموعات',
-        metric: '${learn.groupSubs.where((g) => g.isPending).length}',
-        icon: Icons.groups_rounded,
-        color: const Color(0xFF1E9E63),
-        onTap: () => pushPage(context, const AdminGroupRequests()),
-      ),
-      AdminQuickActionData(
-        title: 'طلبات الباقات',
-        metric: '${learn.featureSubs.where((f) => f.isPending).length}',
-        icon: Icons.inventory_2_rounded,
-        color: const Color(0xFFB07A12),
-        onTap: () => pushPage(context, const AdminFeatureRequests()),
-      ),
-      AdminQuickActionData(
-        title: 'الحسابات',
-        metric: '${store.visibleStudents.length}',
-        icon: Icons.manage_accounts_rounded,
-        color: const Color(0xFFB63B65),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminAccountsPage())),
-      ),
-      AdminQuickActionData(
-        title: 'طلبات الدفع',
-        metric: '${store.visiblePendingStudents.length}',
-        icon: Icons.fact_check_rounded,
-        color: const Color(0xFFF59E0B),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminPaymentRequestsPage()),
-        ),
-      ),
-      AdminQuickActionData(
-        title: 'كشف الطلاب',
-        metric: '${store.visibleStudents.length}',
-        icon: Icons.table_chart_rounded,
-        color: const Color(0xFF3F8069),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminStudentsReportPage()),
-        ),
-      ),
-      AdminQuickActionData(
-        title: 'المصاريف',
-        metric: '0',
+
+    final groups = <_AdminActionGroup>[
+      _AdminActionGroup(
+        title: 'الطلبات والمالية',
         icon: Icons.receipt_long_rounded,
-        color: const Color(0xFFF2A51A),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminExpensesPage())),
+        actions: [
+          AdminQuickActionData(
+            title: 'طلبات الدفع',
+            metric: '${store.visiblePendingStudents.length}',
+            icon: Icons.fact_check_rounded,
+            color: const Color(0xFFF59E0B),
+            onTap: () => _open(context, const AdminPaymentRequestsPage()),
+          ),
+          AdminQuickActionData(
+            title: 'طلبات المجموعات',
+            metric: '${learn.groupSubs.where((g) => g.isPending).length}',
+            icon: Icons.groups_rounded,
+            color: const Color(0xFF1E9E63),
+            onTap: () => _open(context, const AdminGroupRequests()),
+          ),
+          AdminQuickActionData(
+            title: 'طلبات الباقات',
+            metric: '${learn.featureSubs.where((f) => f.isPending).length}',
+            icon: Icons.inventory_2_rounded,
+            color: const Color(0xFFB07A12),
+            onTap: () => _open(context, const AdminFeatureRequests()),
+          ),
+          AdminQuickActionData(
+            title: 'طرق الدفع',
+            metric: '${store.paymentMethods.length}',
+            icon: Icons.account_balance_wallet_rounded,
+            color: const Color(0xFF2457E6),
+            onTap: () => _open(context, const AdminPaymentSettingsPage()),
+          ),
+          AdminQuickActionData(
+            title: 'المصاريف',
+            metric: '0',
+            icon: Icons.receipt_long_rounded,
+            color: const Color(0xFFF2A51A),
+            onTap: () => _open(context, const AdminExpensesPage()),
+          ),
+        ],
       ),
-      AdminQuickActionData(
-        title: 'طرق الدفع',
-        metric: '${store.paymentMethods.length}',
-        icon: Icons.account_balance_wallet_rounded,
-        color: const Color(0xFF2457E6),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminPaymentSettingsPage()),
-        ),
+      _AdminActionGroup(
+        title: 'المجموعات والتواصل',
+        icon: Icons.forum_rounded,
+        actions: [
+          AdminQuickActionData(
+            title: 'إدارة المجموعات',
+            metric: '${learn.chatGroups.length}',
+            icon: Icons.groups_2_rounded,
+            color: const Color(0xFF2860C8),
+            onTap: () => _open(context, const AdminGroups()),
+          ),
+          AdminQuickActionData(
+            title: 'نظرة عامة على المجموعات',
+            metric: '${learn.chatGroups.length}',
+            icon: Icons.forum_rounded,
+            color: const Color(0xFF2860C8),
+            onTap: () => _open(context, const ChatListScreen()),
+          ),
+          AdminQuickActionData(
+            title: 'تقييمات الطلاب',
+            metric: '',
+            icon: Icons.star_rounded,
+            color: const Color(0xFFF1B91C),
+            onTap: () => _open(context, const AdminReviews()),
+          ),
+        ],
       ),
-      AdminQuickActionData(
-        title: 'الأساتذة',
-        metric: '${store.teachers.length}',
-        icon: Icons.co_present_rounded,
-        color: const Color(0xFF1F2A44),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminTeachersPage())),
+      _AdminActionGroup(
+        title: 'الأشخاص',
+        icon: Icons.people_alt_rounded,
+        actions: [
+          AdminQuickActionData(
+            title: 'الحسابات',
+            metric: '${store.visibleStudents.length}',
+            icon: Icons.manage_accounts_rounded,
+            color: const Color(0xFFB63B65),
+            onTap: () => _open(context, const AdminAccountsPage()),
+          ),
+          AdminQuickActionData(
+            title: 'كشف الطلاب',
+            metric: '${store.visibleStudents.length}',
+            icon: Icons.table_chart_rounded,
+            color: const Color(0xFF3F8069),
+            onTap: () => _open(context, const AdminStudentsReportPage()),
+          ),
+          AdminQuickActionData(
+            title: 'الأساتذة',
+            metric: '${store.teachers.length}',
+            icon: Icons.co_present_rounded,
+            color: const Color(0xFF1F2A44),
+            onTap: () => _open(context, const AdminTeachersPage()),
+          ),
+        ],
       ),
-      AdminQuickActionData(
-        title: 'الأقسام',
-        metric: '${store.courses.length}',
+      _AdminActionGroup(
+        title: 'المحتوى الدراسي',
         icon: Icons.menu_book_rounded,
-        color: const Color(0xFFD9472F),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminCoursesPage())),
-      ),
-      AdminQuickActionData(
-        title: 'رفع درس',
-        metric: '${store.lessons.length}',
-        icon: Icons.cloud_upload_rounded,
-        color: const Color(0xFF6D38C9),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AdminUploadLessonPage()),
-        ),
-      ),
-      AdminQuickActionData(
-        title: 'إضافة أستاذ',
-        metric: 'جديد',
-        icon: Icons.person_add_alt_1_rounded,
-        color: const Color(0xFF0E8B8D),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const AdminAddTeacherPage())),
+        actions: [
+          AdminQuickActionData(
+            title: 'الأقسام',
+            metric: '${store.courses.length}',
+            icon: Icons.menu_book_rounded,
+            color: const Color(0xFFD9472F),
+            onTap: () => _open(context, const AdminCoursesPage()),
+          ),
+          AdminQuickActionData(
+            title: 'رفع درس',
+            metric: '${store.lessons.length}',
+            icon: Icons.cloud_upload_rounded,
+            color: const Color(0xFF6D38C9),
+            onTap: () => _open(context, const AdminUploadLessonPage()),
+          ),
+        ],
       ),
       if (store.currentAdminIsDeveloper)
-        AdminQuickActionData(
-          title: 'صلاحيات الإدارة',
-          metric: '${store.admins.length}',
-          icon: Icons.admin_panel_settings_rounded,
-          color: const Color(0xFF334155),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const AdminAccessPage())),
+        _AdminActionGroup(
+          title: 'الإعدادات',
+          icon: Icons.settings_rounded,
+          actions: [
+            AdminQuickActionData(
+              title: 'صلاحيات الإدارة',
+              metric: '${store.admins.length}',
+              icon: Icons.admin_panel_settings_rounded,
+              color: const Color(0xFF334155),
+              onTap: () => _open(context, const AdminAccessPage()),
+            ),
+          ],
         ),
     ];
+
+    final total = groups.fold<int>(0, (sum, g) => sum + g.actions.length);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF2F8F6),
@@ -7025,9 +7035,7 @@ class AdminDashboard extends StatelessWidget {
             adminName: admin?.name ?? 'الإدارة',
             totalAmount: '${formatBoxAmount(store.visibleBoxAmount)} أوقية',
             pendingCount: store.visiblePendingStudents.length,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AdminIncomeDetailsPage()),
-            ),
+            onTap: () => _open(context, const AdminIncomeDetailsPage()),
           ),
           const SizedBox(height: 22),
           Row(
@@ -7051,7 +7059,7 @@ class AdminDashboard extends StatelessWidget {
                   border: Border.all(color: const Color(0xFFDDEBE8)),
                 ),
                 child: Text(
-                  '${actions.length} أزرار',
+                  '$total أزرار',
                   style: const TextStyle(
                     color: Color(0xFF475569),
                     fontWeight: FontWeight.w800,
@@ -7061,32 +7069,61 @@ class AdminDashboard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth > 560 ? 4 : 3;
-              final spacing = constraints.maxWidth > 560 ? 14.0 : 12.0;
-              final width =
-                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          for (final group in groups) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Icon(group.icon, size: 18, color: const Color(0xFF475569)),
+                const SizedBox(width: 8),
+                Text(
+                  group.title,
+                  style: const TextStyle(
+                    color: Color(0xFF475569),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth > 560 ? 4 : 3;
+                final spacing = constraints.maxWidth > 560 ? 14.0 : 12.0;
+                final width =
+                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
-              return Wrap(
-                spacing: spacing,
-                runSpacing: 18,
-                children: actions
-                    .map(
-                      (action) => SizedBox(
-                        width: width,
-                        child: AdminQuickActionButton(action: action),
-                      ),
-                    )
-                    .toList(),
-              );
-            },
-          ),
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: 18,
+                  children: group.actions
+                      .map(
+                        (action) => SizedBox(
+                          width: width,
+                          child: AdminQuickActionButton(action: action),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+class _AdminActionGroup {
+  const _AdminActionGroup({
+    required this.title,
+    required this.icon,
+    required this.actions,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<AdminQuickActionData> actions;
 }
 
 class AdminQuickActionData {
