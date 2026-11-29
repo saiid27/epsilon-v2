@@ -346,7 +346,8 @@ class EpsChatGroup {
       active = r['active'] != false,
       locked = _bool(r['locked']),
       starred = _bool(r['starred']),
-      pinnedId = r['pinned_message_id'] as String?;
+      pinnedId = r['pinned_message_id'] as String?,
+      description = _str(r['description']);
 
   final String id;
   final String subjectId;
@@ -358,6 +359,8 @@ class EpsChatGroup {
   final bool locked;
   final bool starred;
   final String? pinnedId;
+  // A short description written by the admin or the teacher.
+  final String description;
 }
 
 /// A student's subscription to one group.
@@ -1820,6 +1823,31 @@ class LearnRepository {
 
   /// The students with an active subscription to a subject: the class of the
   /// group, shown to the members.
+  /// Students in the group: those with a group subscription, and those with a
+  /// subject subscription (the whole subject includes its groups).
+  Future<List<({String id, String name, String photo})>> groupMembers(
+    String groupId,
+    String subjectId,
+  ) async {
+    final subs = _list(
+      await client
+          .from('group_subscriptions')
+          .select('student_id, status, expires_at')
+          .eq('group_id', groupId),
+    ).map(EpsGroupSub.fromRow).where((g) => g.isActive).map((g) => g.studentId);
+    final ids = <String>{...subs};
+    for (final m in await subjectStudents(subjectId)) {
+      ids.add(m.id);
+    }
+    final info = await studentInfo(ids.toList());
+    final out = <({String id, String name, String photo})>[
+      for (final id in ids)
+        if (info[id] != null)
+          (id: id, name: info[id]!.name, photo: info[id]!.photo),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    return out;
+  }
+
   Future<List<({String id, String name, String photo})>> subjectStudents(
     String subjectId,
   ) async {
@@ -1948,9 +1976,15 @@ class LearnRepository {
   }
 
   /// The admin sets the price; the admin or the teacher sets the name.
-  Future<void> updateChatGroup(String id, {String? name, int? price}) => client
+  Future<void> updateChatGroup(
+    String id, {
+    String? name,
+    int? price,
+    String? description,
+  }) => client
       .from('chat_groups')
       .update({
+        if (description != null) 'description': description.trim(),
         if (name != null) 'name': name.trim(),
         if (price != null) 'price': price,
       })

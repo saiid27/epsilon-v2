@@ -335,6 +335,23 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   /// The class: every student with an active subscription to this subject.
+  /// Opens the group info page (description, members, media, settings).
+  Future<void> openInfo() async {
+    final g = group;
+    if (g == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => GroupInfoScreen(
+          group: g,
+          subjectName: widget.subjectName,
+          messages: messages,
+          isStaff: isStaff,
+        ),
+      ),
+    );
+    if (mounted) await load();
+  }
+
   Future<void> showMembers() async {
     final members = await repo.subjectStudents(widget.group.subjectId);
     if (!mounted) return;
@@ -1042,7 +1059,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      onTap: showMembers,
+                      onTap: openInfo,
                       behavior: HitTestBehavior.opaque,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
