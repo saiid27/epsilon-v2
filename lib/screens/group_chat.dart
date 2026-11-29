@@ -208,6 +208,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   showPollSheet();
                 },
               ),
+            ListTile(
+              leading: Icon(Icons.insert_drive_file_outlined, color: _accent),
+              title: Text(
+                'ملف (PDF أو Word أو عرض أو جدول)',
+                style: TextStyle(color: chatLook.value.text),
+              ),
+              onTap: () {
+                Navigator.pop(c);
+                pickDocument();
+              },
+            ),
             // Videos are the teacher's: the students send text, photos and voice.
             if (isStaff)
               ListTile(
@@ -897,6 +908,42 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  /// A document from the phone, sent with the caption typed in the box.
+  Future<void> pickDocument() async {
+    final g = group;
+    final user = me;
+    if (g == null || user == null) return;
+    final picked = await NativeFilePicker.pickDocument();
+    if (picked == null) return;
+    final bytes =
+        NativeFilePicker.webFiles[picked.path] ??
+        await File(picked.path).readAsBytes();
+    if (bytes.length > 25 * 1024 * 1024) {
+      setState(() => error = 'الملف أكبر من 25 ميغابايت.');
+      return;
+    }
+    setState(() {
+      sending = true;
+      error = '';
+    });
+    try {
+      await repo.sendChatFile(
+        groupId: g.id,
+        senderId: user.id,
+        senderName: user.name,
+        bytes: bytes,
+        fileName: picked.name,
+        caption: input.text,
+      );
+      input.clear();
+      await refresh();
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
   Future<void> pickImage() async {
     final picked = await NativeFilePicker.pickImage();
     if (picked == null) return;
@@ -1377,6 +1424,45 @@ class _Bubble extends StatelessWidget {
                             seed: message.id,
                             seconds: message.audioSeconds,
                             onPlay: () => onPlay(message.audioUrl),
+                          ),
+                        if (message.fileUrl.isNotEmpty)
+                          GestureDetector(
+                            onTap: () => launchUrl(
+                              Uri.parse(message.fileUrl),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            child: Container(
+                              margin: EdgeInsets.only(bottom: 4),
+                              padding: EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.insert_drive_file_rounded,
+                                    color: _accent,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      message.fileName.isEmpty
+                                          ? 'ملف'
+                                          : message.fileName,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: chatLook.value.text,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         if (message.videoUrl.isNotEmpty)
                           GestureDetector(

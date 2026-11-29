@@ -43,6 +43,8 @@ class ChatCache {
               'audio_url': m.audioUrl,
               'audio_seconds': m.audioSeconds,
               'video_url': m.videoUrl,
+              'file_url': m.fileUrl,
+              'file_name': m.fileName,
               'reply_to': m.replyTo,
               'poll_question': m.pollQuestion,
               'poll_options': m.pollOptions,
@@ -65,6 +67,7 @@ List<EpsChatGroup> visibleChatGroups(
   String? userId,
 ) {
   if (role == UserRole.admin) return [...learn.chatGroups];
+  // A hidden group (admin) is not shown to students or teachers.
   if (role == UserRole.teacher) {
     return [
       for (final g in learn.chatGroups)
@@ -82,7 +85,8 @@ List<EpsChatGroup> visibleChatGroups(
   final myFaculty = (learn.profile?.faculty ?? '').trim();
   return [
     for (final g in learn.chatGroups)
-      if (sections.contains(learn.courseOf(g.subjectId)) &&
+      if (g.active &&
+          sections.contains(learn.courseOf(g.subjectId)) &&
           (myFaculty.isEmpty ||
               (learn.subjectById(g.subjectId)?.faculty ?? '').trim() ==
                   myFaculty))

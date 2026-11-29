@@ -197,6 +197,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('طلبات الباقات', Icons.inventory_2_outlined),
     ('نظرة عامة على المجموعات', Icons.forum_outlined),
     ('تقييمات الطلاب', Icons.star_outline_rounded),
+    ('إدارة المجموعات', Icons.groups_2_rounded),
   ];
 
   LearnRepository get repo => LearnScope.read(context).repo;
@@ -477,6 +478,7 @@ class _AdminConsoleState extends State<AdminConsole> {
                       16 => [const AdminGroupRequests()],
                       17 => [const AdminFeatureRequests()],
                       19 => [const AdminReviews()],
+                      20 => [const AdminGroups()],
                       18 => [
                         EpsPrimaryButton(
                           label: 'نظرة عامة على المجموعات',

@@ -65,6 +65,7 @@ part 'screens/admin_feature_requests.dart';
 part 'screens/student_avatar.dart';
 part 'screens/feature_art.dart';
 part 'screens/reviews.dart';
+part 'screens/admin_groups.dart';
 part 'screens/chat_list.dart';
 part 'screens/admin_sections.dart';
 part 'screens/chat_look.dart';
@@ -102,6 +103,9 @@ class NativeFilePicker {
 
   static Future<PickedNativeFile?> pickPdf() => _pickFile('pdf');
 
+  /// A document: PDF, Word, PowerPoint, Excel, text or zip.
+  static Future<PickedNativeFile?> pickDocument() => _pickFile('document');
+
   /// Contents of files picked in the browser, keyed by their virtual path.
   static final Map<String, Uint8List> webFiles = {};
 
@@ -110,6 +114,7 @@ class NativeFilePicker {
       final picked = await pickWebFile(switch (type) {
         'image' => 'image/*',
         'pdf' => '.pdf,application/pdf',
+        'document' => '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip',
         _ => '.xlsx,.xls,.csv',
       });
       if (picked == null) {
@@ -6882,6 +6887,13 @@ class AdminDashboard extends StatelessWidget {
     final learn = LearnScope.of(context);
     final admin = store.currentUser;
     final actions = [
+      AdminQuickActionData(
+        title: 'إدارة المجموعات',
+        metric: '${learn.chatGroups.length}',
+        icon: Icons.groups_2_rounded,
+        color: const Color(0xFF2860C8),
+        onTap: () => pushPage(context, const AdminGroups()),
+      ),
       AdminQuickActionData(
         title: 'تقييمات الطلاب',
         metric: '',

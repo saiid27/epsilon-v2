@@ -405,6 +405,8 @@ class EpsChatMessage {
       audioUrl = _str(r['audio_url']),
       audioSeconds = (r['audio_seconds'] as num?)?.toInt() ?? 0,
       videoUrl = _str(r['video_url']),
+      fileUrl = _str(r['file_url']),
+      fileName = _str(r['file_name']),
       pollQuestion = _str(r['poll_question']),
       pollOptions = [
         for (final o in (r['poll_options'] as List? ?? const [])) '$o',
@@ -421,6 +423,8 @@ class EpsChatMessage {
   final String audioUrl;
   final int audioSeconds;
   final String videoUrl;
+  final String fileUrl;
+  final String fileName;
   final String pollQuestion;
   final List<String> pollOptions;
   final String? replyTo;
@@ -1653,6 +1657,34 @@ class LearnRepository {
   }
 
   /// A video (uploaded or recorded by the teacher), sent to the group.
+  /// A document in the group (PDF, Word, slides, sheets).
+  Future<void> sendChatFile({
+    required String groupId,
+    required String senderId,
+    required String senderName,
+    required Uint8List bytes,
+    required String fileName,
+    String caption = '',
+  }) async {
+    final dot = fileName.lastIndexOf('.');
+    final ext = dot >= 0 ? fileName.substring(dot + 1).toLowerCase() : 'bin';
+    final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final bucket = client.storage.from('chat-files');
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: const FileOptions(upsert: false),
+    );
+    await client.from('chat_messages').insert({
+      'group_id': groupId,
+      'sender_id': senderId,
+      'sender_name': senderName,
+      'body': caption.trim(),
+      'file_url': bucket.getPublicUrl(path),
+      'file_name': fileName,
+    });
+  }
+
   Future<void> sendChatVideo({
     required String groupId,
     required String senderId,
@@ -1884,6 +1916,10 @@ class LearnRepository {
   Future<List<EpsChatGroup>> allChatGroups() async => _list(
     await client.from('chat_groups').select().order('created_at'),
   ).map(EpsChatGroup.fromRow).toList();
+
+  /// Shows or hides a group from the students (the admin).
+  Future<void> setChatGroupActive(String id, bool active) =>
+      client.from('chat_groups').update({'active': active}).eq('id', id);
 
   /// The admin or the teacher adds a group to a subject.
   Future<EpsChatGroup> createChatGroup({
