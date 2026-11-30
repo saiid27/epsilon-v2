@@ -261,6 +261,49 @@ class EpsExercise {
   final bool isFree;
 }
 
+/// A student who registers at the center, with the payments made.
+class EpsCenterStudent {
+  EpsCenterStudent.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      name = _str(r['name']),
+      phone = _str(r['phone']),
+      courseId = r['course_id'] == null ? null : _str(r['course_id']),
+      totalDue = _int(r['total_due']),
+      notes = _str(r['notes']);
+
+  final String id;
+  final String name;
+  final String phone;
+  final String? courseId;
+  // The amount the student must pay in total.
+  final int totalDue;
+  final String notes;
+  List<EpsCenterPayment> payments = [];
+
+  int get paid => payments.fold(0, (sum, p) => sum + p.amount);
+  // What is still owed (never negative).
+  int get debt => (totalDue - paid).clamp(0, 1 << 31);
+  EpsCenterPayment? get lastPayment => payments.isEmpty ? null : payments.first;
+}
+
+class EpsCenterPayment {
+  EpsCenterPayment.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      studentId = _str(r['student_id']),
+      amount = _int(r['amount']),
+      paidAt = _date(r['paid_at']) ?? DateTime.now(),
+      renewsUntil = _date(r['renews_until']),
+      note = _str(r['note']);
+
+  final String id;
+  final String studentId;
+  final int amount;
+  final DateTime paidAt;
+  // When the subscription runs out after this payment.
+  final DateTime? renewsUntil;
+  final String note;
+}
+
 /// A faculty offered on upload. [label] is the full name shown to students.
 class EpsFaculty {
   EpsFaculty.fromRow(Map<String, dynamic> r)
@@ -2095,6 +2138,57 @@ class LearnRepository {
   Future<List<EpsChatGroup>> allChatGroups() async => _list(
     await client.from('chat_groups').select().order('created_at'),
   ).map(EpsChatGroup.fromRow).toList();
+
+  /// Center students with their payments, newest payment first.
+  Future<List<EpsCenterStudent>> centerStudents() async {
+    final students = _list(
+      await client.from('center_students').select().order('name'),
+    ).map(EpsCenterStudent.fromRow).toList();
+    final payments = _list(
+      await client
+          .from('center_payments')
+          .select()
+          .order('paid_at', ascending: false),
+    ).map(EpsCenterPayment.fromRow).toList();
+    for (final s in students) {
+      s.payments = [
+        for (final p in payments)
+          if (p.studentId == s.id) p,
+      ];
+    }
+    return students;
+  }
+
+  Future<void> addCenterStudent({
+    required String name,
+    required String phone,
+    required String? courseId,
+    required int totalDue,
+    required String notes,
+  }) => client.from('center_students').insert({
+    'name': name.trim(),
+    'phone': phone.trim(),
+    'course_id': courseId,
+    'total_due': totalDue,
+    'notes': notes.trim(),
+  });
+
+  Future<void> addCenterPayment({
+    required String studentId,
+    required int amount,
+    required DateTime paidAt,
+    required DateTime? renewsUntil,
+    required String note,
+  }) => client.from('center_payments').insert({
+    'student_id': studentId,
+    'amount': amount,
+    'paid_at': paidAt.toUtc().toIso8601String(),
+    'renews_until': renewsUntil?.toUtc().toIso8601String(),
+    'note': note.trim(),
+  });
+
+  Future<void> deleteCenterStudent(String id) =>
+      client.from('center_students').delete().eq('id', id);
 
   /// The sender edits the text of a message.
   Future<void> updateChatMessageBody(String messageId, String body) => client

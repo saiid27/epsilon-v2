@@ -70,6 +70,7 @@ part 'screens/admin_groups.dart';
 part 'screens/admin_app_settings.dart';
 part 'screens/group_info.dart';
 part 'screens/admin_registrations.dart';
+part 'screens/admin_center.dart';
 part 'screens/chat_list.dart';
 part 'screens/admin_sections.dart';
 part 'screens/chat_look.dart';
