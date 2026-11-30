@@ -45,21 +45,8 @@ class ChatLook {
     accent: Color(0xFF2F8FE8),
   );
 
-  /// Yellow of the logo.
-  static const yellow = ChatLook(
-    id: 'yellow',
-    title: 'أصفر (ألوان الشعار)',
-    font: 'Cairo',
-    wall: Color(0xFFFFF7D9),
-    bar: Color(0xFFB96D00),
-    incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFFFEFB0),
-    text: Color(0xFF3A2A00),
-    muted: Color(0xFF7A6A3A),
-    accent: Color(0xFFF1B91C),
-  );
-
-  static const all = [blue, yellow];
+  // One color for every chat.
+  static const all = [blue];
 
   static ChatLook byId(String? id) =>
       all.firstWhere((l) => l.id == id, orElse: () => blue);

@@ -338,6 +338,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   }
 
   void pickLook() {
+    if (ChatLook.all.length == 1) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('كل المحادثات بلون واحد.')));
+      return;
+    }
     if (!isStaff) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الأستاذ هو من يختار لون المحادثة.')),
