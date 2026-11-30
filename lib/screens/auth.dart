@@ -63,6 +63,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         key: ValueKey('register-free'),
                         free: true,
                       ),
+                      // Approved student reviews, right under the free signup.
+                      const StudentReviews(),
                     ] else if (registerMode)
                       const RegisterCard(key: ValueKey('register'))
                     else
@@ -79,8 +81,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (!registerMode) ...[
                       const SizedBox(height: 17),
                       AuthFreeCard(onCreate: () => setMode(true, free: true)),
+                      const StudentReviews(),
                     ],
-                    const StudentReviews(),
                   ],
                 ),
                 if (registerMode)
