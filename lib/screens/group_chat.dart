@@ -761,7 +761,70 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  /// The student edits or deletes the messages they sent; staff delete any.
+  Future<void> editMessage(EpsChatMessage m) async {
+    final controller = TextEditingController(text: m.body);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('تعديل الرسالة'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || controller.text.trim().isEmpty) return;
+    try {
+      await repo.updateChatMessageBody(m.id, controller.text);
+      await refresh();
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  Future<void> removeMessage(EpsChatMessage m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف الرسالة؟'),
+        content: const Text('ستُحذف للجميع ولا يمكن استرجاعها.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await repo.deleteChatMessage(m.id);
+      if (mounted) {
+        setState(() => messages = messages.where((x) => x.id != m.id).toList());
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
   void showReactions(EpsChatMessage m) {
+    final mine = me?.id == m.senderId;
     showModalBottomSheet<void>(
       context: context,
       builder: (c) => SafeArea(
@@ -772,6 +835,24 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             spacing: 14,
             runSpacing: 14,
             children: [
+              if (mine && m.body.isNotEmpty && m.imageUrl.isEmpty)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    editMessage(m);
+                  },
+                  icon: Icon(Icons.edit_outlined),
+                  label: Text('تعديل'),
+                ),
+              if (mine || isStaff)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    removeMessage(m);
+                  },
+                  icon: Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  label: Text('حذف', style: TextStyle(color: Colors.red)),
+                ),
               TextButton.icon(
                 onPressed: () {
                   Navigator.pop(c);

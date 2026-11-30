@@ -2093,6 +2093,16 @@ class LearnRepository {
     await client.from('chat_groups').select().order('created_at'),
   ).map(EpsChatGroup.fromRow).toList();
 
+  /// The sender edits the text of a message.
+  Future<void> updateChatMessageBody(String messageId, String body) => client
+      .from('chat_messages')
+      .update({'body': body.trim()})
+      .eq('id', messageId);
+
+  /// The sender (or staff) deletes a message from the group.
+  Future<void> deleteChatMessage(String messageId) =>
+      client.from('chat_messages').delete().eq('id', messageId);
+
   /// Deletes a group with its messages and subscriptions (the admin).
   Future<void> deleteChatGroup(String id) =>
       client.from('chat_groups').delete().eq('id', id);
