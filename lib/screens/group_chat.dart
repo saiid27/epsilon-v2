@@ -1279,6 +1279,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                           message: m,
                           playingVoice: playingVoice,
                           openedVoices: openedVoices,
+                          onReply: () => setState(() => replyingTo = m),
                           avatarName: who?.name ?? m.senderName,
                           avatarPhoto: who?.photo ?? '',
                           mine: user != null && m.senderId == user.id,
@@ -1481,6 +1482,7 @@ class _Bubble extends StatelessWidget {
     required this.onPlay,
     this.playingVoice,
     this.openedVoices = const {},
+    this.onReply,
     this.quoted,
     this.showName = true,
     this.avatarName = '',
@@ -1504,6 +1506,8 @@ class _Bubble extends StatelessWidget {
   final void Function(String url) onPlay;
   final String? playingVoice;
   final Set<String> openedVoices;
+  // Answers this message (a reply shows the message it answers).
+  final VoidCallback? onReply;
 
   static const _nameColors = [
     Color(0xFF53BDEB),
@@ -1639,6 +1643,7 @@ class _Bubble extends StatelessWidget {
                             playing: playingVoice == message.audioUrl,
                             opened: openedVoices.contains(message.audioUrl),
                             onPlay: () => onPlay(message.audioUrl),
+                            onReply: onReply,
                           ),
                         if (message.fileUrl.isNotEmpty)
                           GestureDetector(
@@ -1890,7 +1895,10 @@ class _VoiceRow extends StatelessWidget {
     required this.playing,
     required this.opened,
     required this.onPlay,
+    this.onReply,
   });
+
+  final VoidCallback? onReply;
 
   final String seed;
   final int seconds;
@@ -1925,6 +1933,13 @@ class _VoiceRow extends StatelessWidget {
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
           style: TextStyle(fontSize: 11, color: Color(0xFF8696A0)),
         ),
+        if (onReply != null)
+          IconButton(
+            tooltip: 'رد على الرسالة الصوتية',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.reply_rounded, size: 20, color: Color(0xFF8696A0)),
+            onPressed: onReply,
+          ),
         if (opened) ...[
           SizedBox(width: 6),
           Text(
