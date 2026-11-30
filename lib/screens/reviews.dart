@@ -460,6 +460,40 @@ class _AdminReviewsState extends State<AdminReviews> {
     await load();
   }
 
+  /// Deletes a review, so the student can send it again.
+  Future<void> remove(EpsReview r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف التقييم؟'),
+        content: const Text('سيُحذف نهائياً، ويستطيع الطالب إرساله من جديد.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف', style: TextStyle(color: Eps.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (!mounted) return;
+    final learn = LearnScope.read(context);
+    try {
+      await learn.repo.deleteReview(r.id);
+      await load();
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return EpsPage(
@@ -507,6 +541,14 @@ class _AdminReviewsState extends State<AdminReviews> {
                         ),
                       ),
                       Switch(value: r.visible, onChanged: (v) => toggle(r, v)),
+                      IconButton(
+                        tooltip: 'حذف التقييم',
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Eps.red,
+                        ),
+                        onPressed: () => remove(r),
+                      ),
                     ],
                   ),
                   Text(
