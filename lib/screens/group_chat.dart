@@ -341,6 +341,29 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  /// Shows a reminder when the monthly group subscription ends within 5 days.
+  Widget? renewBadge() {
+    if (isStaff) return null;
+    final days = LearnScope.of(context).groupRenewDaysLeft(widget.group.id);
+    if (days == null) return null;
+    return Container(
+      margin: EdgeInsets.only(top: 3),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: Color(0xFFF5B942),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        'متبقي $days ${days == 1 ? 'يوم' : 'أيام'} • جدّد اشتراكك لكي لا تفقد الخدمة',
+        style: TextStyle(
+          color: Color(0xFF3A2A00),
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
   void pickLook() {
     if (ChatLook.all.length == 1) {
       ScaffoldMessenger.of(
@@ -1198,6 +1221,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                             '${online > 0 ? '$online متصل • ' : ''}${locked ? 'مقفلة • الأستاذ يتكلم' : 'مفتوحة للأسئلة'}',
                             style: TextStyle(color: _muted, fontSize: 11),
                           ),
+                          ?renewBadge(),
                         ],
                       ),
                     ),

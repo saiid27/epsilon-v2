@@ -2786,6 +2786,18 @@ class LearnStore extends ChangeNotifier {
             s.subjectId == subjectId && s.status == SubscriptionStatus.active,
       );
 
+  /// Days left before the student's monthly group subscription ends, when it
+  /// is 5 days or less (null otherwise).
+  int? groupRenewDaysLeft(String groupId) {
+    final sub = groupSubs
+        .where((g) => g.groupId == groupId && g.isActive && g.expiresAt != null)
+        .firstOrNull;
+    if (sub == null) return null;
+    final left = sub.expiresAt!.difference(DateTime.now()).inHours / 24;
+    final days = left.ceil();
+    return days >= 1 && days <= 5 ? days : null;
+  }
+
   /// A group opens with the full subject or with its own subscription.
   bool canOpenGroup(EpsChatGroup group) =>
       hasAccess(group.subjectId) ||
