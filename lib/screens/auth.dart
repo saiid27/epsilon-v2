@@ -1055,7 +1055,7 @@ class _RegisterCardState extends State<RegisterCard> {
   }
 }
 
-/// "Try for free" card on auth screens (`.auth-free-card`).
+/// The free-signup button on the login page (the card itself is removed).
 class AuthFreeCard extends StatelessWidget {
   const AuthFreeCard({required this.onCreate, super.key});
 
@@ -1063,155 +1063,18 @@ class AuthFreeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const features = [
-      (Icons.sensors_rounded, 'بث مباشر', true),
-      (Icons.description_outlined, 'ملفات PDF', false),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF1F5FF), Colors.white],
-        ),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFCBD8F7)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C203C7D),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'جرّب مجاناً 🎁',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Eps.ink,
-                        height: 1.5,
-                      ),
-                    ),
-                    Text(
-                      'ابدأ التعلم الآن دون اشتراك',
-                      style: TextStyle(
-                        fontSize: 7,
-                        color: Eps.muted,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              EpsBadge('ضيف', tone: EpsTone.green),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (icon, label, live) in features) ...[
-                Expanded(
-                  child: Container(
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: const Color(0xFFE1E6F1)),
-                    ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon, color: Eps.blue, size: 16),
-                              const SizedBox(height: 4),
-                              Text(
-                                label,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 6,
-                                  height: 1.35,
-                                  color: Color(0xFF5D677A),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (live)
-                          Positioned(
-                            top: 4,
-                            left: 4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Eps.red,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: const Text(
-                                'LIVE',
-                                style: TextStyle(
-                                  fontFamily: Eps.fontNum,
-                                  color: Colors.white,
-                                  fontSize: 4,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (label != features.last.$2) const SizedBox(width: 5),
-              ],
-            ],
-          ),
-          const SizedBox(height: 9),
-          EpsPrimaryButton(
-            label: 'أنشئ حساباً مجانياً',
-            icon: Icons.chevron_right_rounded,
-            color: Eps.green,
-            height: 39,
-            radius: 11,
-            fontSize: 9,
-            onPressed: onCreate,
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'احفظ تقدمك وابدأ بالخطة المجانية تلقائياً',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 6,
-                color: Color(0xFF71809B),
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return EpsPrimaryButton(
+      label: 'أنشئ حساباً مجانياً',
+      icon: Icons.chevron_right_rounded,
+      color: Eps.green,
+      height: 39,
+      radius: 11,
+      fontSize: 9,
+      onPressed: onCreate,
     );
   }
 }
 
-/// Phone verification after signup (Figma: otp).
 class SignupOtpScreen extends StatefulWidget {
   const SignupOtpScreen({
     required this.phone,
