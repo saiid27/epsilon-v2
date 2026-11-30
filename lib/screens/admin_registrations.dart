@@ -161,3 +161,10 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
     messenger.showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
   }
 }
+
+/// The date and time of a request, in local time (for example 30/11/2026 14:05).
+String formatRequestDateTime(DateTime d) {
+  final t = d.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(t.day)}/${two(t.month)}/${t.year} ${two(t.hour)}:${two(t.minute)}';
+}

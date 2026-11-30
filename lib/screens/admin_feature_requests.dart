@@ -146,6 +146,10 @@ class _AdminFeatureRequestsState extends State<AdminFeatureRequests> {
                     style: const TextStyle(fontSize: 10, color: Eps.blue),
                   ),
                   const SizedBox(height: 8),
+                  Text(
+                    'وقت الطلب: ${formatRequestDateTime(s.createdAt)}',
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
                   StudentLine(info: people[s.studentId]),
                   const SizedBox(height: 4),
                   Text(

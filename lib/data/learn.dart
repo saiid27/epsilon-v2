@@ -601,7 +601,8 @@ class EpsSectionFeatureSub {
       amount = _int(r['amount']),
       receiptUrl = _str(r['receipt_url']),
       status = _str(r['status']),
-      expiresAt = _date(r['expires_at']);
+      expiresAt = _date(r['expires_at']),
+      createdAt = _date(r['created_at']) ?? DateTime.now();
 
   final String id;
   final String ref;
@@ -612,6 +613,8 @@ class EpsSectionFeatureSub {
   final String receiptUrl;
   final String status;
   final DateTime? expiresAt;
+  // When the student sent the request.
+  final DateTime createdAt;
 
   bool get isActive =>
       status == 'active' &&
