@@ -2588,6 +2588,16 @@ class LearnStore extends ChangeNotifier {
     return value.isEmpty ? fallback : value;
   }
 
+  /// Runs one optional request: a failure gives the fallback instead of
+  /// stopping the whole load.
+  Future<T> _optional<T>(Future<T> request, T fallback) async {
+    try {
+      return await request;
+    } on Object {
+      return fallback;
+    }
+  }
+
   Future<void> load(String id) async {
     userId = id;
     if (!enabled) {
@@ -2597,6 +2607,7 @@ class LearnStore extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      // Every request runs together: the student waits for one round trip only.
       final results = await Future.wait<Object?>([
         repo.profile(id),
         repo.subjects(),
@@ -2613,43 +2624,23 @@ class LearnStore extends ChangeNotifier {
         repo.attempts(id),
         repo.announcements(),
         repo.notices(id),
+        _optional(repo.sections(), <EpsSection>[]),
+        _optional(
+          repo.sectionFeatureSubscriptions(studentId: id),
+          <EpsSectionFeatureSub>[],
+        ),
+        _optional(repo.allChatGroups(), <EpsChatGroup>[]),
+        _optional(repo.groupSubscriptions(studentId: id), <EpsGroupSub>[]),
+        _optional(repo.assistantPackageRows(), <Map<String, dynamic>>[]),
+        _optional(repo.allSettings(), <String, String>{}),
       ]);
       profile = results[0] as EpsProfile?;
       subjects = (results[1]! as List<EpsSubject>)
           .where((s) => s.isActive)
           .toList();
-      try {
-        sections = await repo.sections();
-        sectionBundles = {for (final c in sections) c.id: c.bundlePrice};
-      } on Object {
-        sections = [];
-        sectionBundles = {};
-      }
       teachers = results[2]! as List<EpsTeacher>;
       _setPlans(results[3]! as List<EpsPlan>);
       subscriptions = results[4]! as List<EpsSubscription>;
-      // Kept apart: a missing table must not stop the rest of the app.
-      try {
-        featureSubs = await repo.sectionFeatureSubscriptions(studentId: id);
-      } on Object {
-        featureSubs = [];
-      }
-      // Separate, so a missing subscriptions table never empties the groups.
-      try {
-        chatGroups = await repo.allChatGroups();
-      } on Object {
-        chatGroups = [];
-      }
-      try {
-        groupSubs = await repo.groupSubscriptions(studentId: id);
-      } on Object {
-        groupSubs = [];
-      }
-      try {
-        packageRows = await repo.assistantPackageRows();
-      } on Object {
-        packageRows = [];
-      }
       lessons = (results[5]! as List<EpsLesson>)
           .where((l) => l.isPublished)
           .toList();
@@ -2658,24 +2649,27 @@ class LearnStore extends ChangeNotifier {
       pdfs = results[8]! as List<EpsPdf>;
       liveSessions = results[9]! as List<EpsLiveSession>;
       reminders = results[10]! as Set<String>;
-      await FirebasePush.saveFor(id);
-      _syncReminders();
-      // Drop offline videos whose access has ended (only when subscriptions loaded).
-      final subsLoaded = subscriptions.isNotEmpty || featureSubs.isNotEmpty;
-      unawaited(VideoDownloads.enforce(subsLoaded ? canWatch : null));
       quizzes = results[11]! as List<EpsQuiz>;
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
-      try {
-        appSettings = await repo.allSettings();
-      } on Object {
-        appSettings = {};
-      }
-      universityResultsUrl = await repo.setting(
-        'universityResultsUrl',
-        fallback: defaultUniversityResultsUrl,
-      );
+      sections = results[15]! as List<EpsSection>;
+      sectionBundles = {for (final c in sections) c.id: c.bundlePrice};
+      featureSubs = results[16]! as List<EpsSectionFeatureSub>;
+      chatGroups = results[17]! as List<EpsChatGroup>;
+      groupSubs = results[18]! as List<EpsGroupSub>;
+      packageRows = results[19]! as List<Map<String, dynamic>>;
+      appSettings = results[20]! as Map<String, String>;
+      universityResultsUrl =
+          appSettings['universityResultsUrl']?.trim().isNotEmpty == true
+          ? appSettings['universityResultsUrl']!.trim()
+          : defaultUniversityResultsUrl;
+      // Not needed to show the app: runs in the background.
+      unawaited(FirebasePush.saveFor(id));
+      _syncReminders();
+      // Drop offline videos whose access has ended (only when subscriptions loaded).
+      final subsLoaded = subscriptions.isNotEmpty || featureSubs.isNotEmpty;
+      unawaited(VideoDownloads.enforce(subsLoaded ? canWatch : null));
     } on Object catch (e) {
       error = '$e';
     } finally {
