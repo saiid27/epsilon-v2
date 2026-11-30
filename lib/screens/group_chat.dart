@@ -1426,7 +1426,11 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               onChanged: (_) => setState(() {}),
                               // The box sits on the look's bar color: light text.
                               style: TextStyle(color: Colors.white),
+                              cursorColor: Colors.white,
                               decoration: InputDecoration(
+                                // The app theme fills inputs with white: keep this one clear.
+                                filled: true,
+                                fillColor: Colors.transparent,
                                 hintText: isStaff
                                     ? 'اكتب للمجموعة'
                                     : 'اطرح سؤالك',
