@@ -581,8 +581,8 @@ class _ActionCircle extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundColor: _bar,
-            child: Icon(icon, color: _accent),
+            backgroundColor: chatLook.value.incoming,
+            child: Icon(icon, color: chatLook.value.text),
           ),
           const SizedBox(height: 6),
           Text(label, style: TextStyle(color: _muted, fontSize: 12)),
