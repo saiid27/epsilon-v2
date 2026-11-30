@@ -11,39 +11,125 @@ class StudentReviews extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    if (sample != null) return _list(sample!);
+    if (sample != null) return _list(context, sample!);
     return FutureBuilder<List<EpsReview>>(
       future: learn.repo.visibleReviews(),
-      builder: (context, snap) => _list(snap.data ?? const <EpsReview>[]),
+      builder: (context, snap) =>
+          _list(context, snap.data ?? const <EpsReview>[]),
     );
   }
 
-  Widget _list(List<EpsReview> list) {
+  Widget _list(BuildContext context, List<EpsReview> list) {
     if (list.isEmpty) return const SizedBox.shrink();
+    // Two or three reviews here; the "+" opens all of them.
+    final shown = list.take(3).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'ماذا يقول طلابنا',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color: Eps.ink,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'ماذا يقول طلابنا',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: Eps.ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    pushPage(context, AllStudentReviewsPage(reviews: list)),
+                child: const Text('+ عرض الكل'),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           SizedBox(
             height: 132,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: list.length,
+              itemCount: shown.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => _ReviewCard(review: list[i]),
+              itemBuilder: (context, i) => _ReviewCard(review: shown[i]),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Every approved review of the app.
+class AllStudentReviewsPage extends StatelessWidget {
+  const AllStudentReviewsPage({required this.reviews, super.key});
+
+  final List<EpsReview> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FF),
+      appBar: const EpsilonAppBar(title: 'تقييمات الطلاب', showLogout: false),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: reviews.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          final r = reviews[i];
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(Eps.radius),
+              boxShadow: Eps.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        r.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Eps.ink,
+                        ),
+                      ),
+                    ),
+                    for (var k = 0; k < 5; k++)
+                      Icon(
+                        k < r.rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 14,
+                        color: const Color(0xFFF1B91C),
+                      ),
+                  ],
+                ),
+                if (r.role.isNotEmpty)
+                  Text(
+                    r.role,
+                    style: const TextStyle(fontSize: 11, color: Eps.blue),
+                  ),
+                const SizedBox(height: 6),
+                Text(
+                  r.text,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Eps.muted,
+                    height: 1.6,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
