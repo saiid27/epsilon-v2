@@ -1816,18 +1816,23 @@ class LearnRepository {
       final response = http0.send(request);
       const chunk = 64 * 1024;
       var sent = 0;
-      while (sent < bytes.length) {
-        final end = math.min(sent + chunk, bytes.length);
-        request.sink.add(bytes.sublist(sent, end));
-        sent = end;
-        onProgress?.call(sent, bytes.length);
-        await Future<void>.delayed(Duration.zero);
+      try {
+        while (sent < bytes.length) {
+          final end = math.min(sent + chunk, bytes.length);
+          request.sink.add(bytes.sublist(sent, end));
+          sent = end;
+          onProgress?.call(sent, bytes.length);
+          await Future<void>.delayed(Duration.zero);
+        }
+        await request.sink.close();
+      } on StateError {
+        // The server answered before the whole file was sent (for example a
+        // refusal): the status below says why.
       }
-      await request.sink.close();
       final res = await response;
       final body = await res.stream.bytesToString();
       if (res.statusCode >= 300) {
-        throw Exception('فشل رفع الفيديو (${res.statusCode}) $body');
+        throw Exception('فشل الرفع (${res.statusCode}) $body');
       }
     } finally {
       http0.close();
