@@ -74,7 +74,6 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   @override
   void initState() {
     super.initState();
-    loadChatLook();
     playerSub = player.onPlayerStateChanged.listen((st) {
       if (!mounted) return;
       if (st == PlayerState.completed || st == PlayerState.stopped) {
@@ -1314,12 +1313,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               minLines: 1,
                               maxLines: 4,
                               onChanged: (_) => setState(() {}),
-                              style: TextStyle(color: chatLook.value.text),
+                              // The box sits on the look's bar color: light text.
+                              style: TextStyle(color: Colors.white),
                               decoration: InputDecoration(
                                 hintText: isStaff
                                     ? 'اكتب للمجموعة'
                                     : 'اطرح سؤالك',
-                                hintStyle: TextStyle(color: _muted),
+                                hintStyle: TextStyle(color: Colors.white70),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
