@@ -31,17 +31,18 @@ class ChatLook {
 
   /// A: dark and elegant, Tajawal for easy reading on dark screens.
   /// Blue of the logo: the default look.
+  /// Blue of the logo on a dark wallpaper: the default look.
   static const blue = ChatLook(
     id: 'blue',
     title: 'أزرق (ألوان الشعار)',
     font: 'Cairo',
-    wall: Color(0xFFEAF3FF),
+    wall: Color(0xFF0E1621),
     bar: Color(0xFF2F5BD3),
-    incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFD6E4FF),
-    text: Color(0xFF172039),
-    muted: Color(0xFF6B7690),
-    accent: Color(0xFF2F5BD3),
+    incoming: Color(0xFF182533),
+    outgoing: Color(0xFF2B5278),
+    text: Color(0xFFF2F5F8),
+    muted: Color(0xFF8D9AAE),
+    accent: Color(0xFF2F8FE8),
   );
 
   /// Yellow of the logo.

@@ -110,6 +110,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     poll?.cancel();
     recorder.dispose();
     player.dispose();
+    sendPlayer.dispose();
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -924,6 +925,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     );
   }
 
+  /// The short sound played when a message is sent.
+  final sendPlayer = AudioPlayer();
+
+  void playSendSound() {
+    try {
+      sendPlayer.play(AssetSource('sounds/send.wav'));
+    } on Object {
+      // Sound is optional.
+    }
+  }
+
   Future<void> playVoice(String url) async {
     // Tapping the note that is playing stops it.
     if (playingVoice == url) {
@@ -990,6 +1002,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       replyingTo = null;
       topicMode = false;
       input.clear();
+      playSendSound();
       await refresh();
     } on Object catch (e) {
       if (mounted) {
@@ -1169,54 +1182,65 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
               Expanded(child: Center(child: CircularProgressIndicator()))
             else
               Expanded(
-                child: ListView.builder(
-                  controller: scroll,
-                  padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
-                  itemCount: rows.length + (pendingVideo == null ? 0 : 1),
-                  itemBuilder: (context, i) {
-                    if (i >= rows.length) {
-                      return _PendingVideoBubble(
-                        pending: pendingVideo!,
-                        onDismiss: () => setState(() => pendingVideo = null),
-                      );
-                    }
-                    final row = rows[i];
-                    if (row is DateTime) {
-                      return _DaySeparator(day: row);
-                    }
-                    final m = row as EpsChatMessage;
-                    final idx = messages.indexOf(m);
-                    final prev = idx > 0 ? messages[idx - 1] : null;
-                    // Same sender within 5 minutes: no repeated name, like WhatsApp.
-                    final sameRun =
-                        prev != null &&
-                        prev.senderId == m.senderId &&
-                        m.createdAt.difference(prev.createdAt).inMinutes < 5;
-                    final who = people[m.senderId];
-                    return _Bubble(
-                      message: m,
-                      playingVoice: playingVoice,
-                      openedVoices: openedVoices,
-                      avatarName: who?.name ?? m.senderName,
-                      avatarPhoto: who?.photo ?? '',
-                      mine: user != null && m.senderId == user.id,
-                      reactions: reactions[m.id] ?? [],
-                      quoted: m.replyTo == null
-                          ? null
-                          : messages
-                                .where((x) => x.id == m.replyTo)
-                                .firstOrNull,
-                      showName: !sameRun,
-                      votes: pollVotes[m.id] ?? const [],
-                      myVote: pollVotes[m.id]
-                          ?.where((v) => v.userId == user?.id)
-                          .firstOrNull
-                          ?.option,
-                      onVote: m.pollQuestion.isEmpty ? null : (i) => vote(m, i),
-                      onLongPress: () => showReactions(m),
-                      onPlay: playVoice,
-                    );
-                  },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (chatLook.value.id == 'blue')
+                      CustomPaint(painter: _WallPatternPainter()),
+                    ListView.builder(
+                      controller: scroll,
+                      padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
+                      itemCount: rows.length + (pendingVideo == null ? 0 : 1),
+                      itemBuilder: (context, i) {
+                        if (i >= rows.length) {
+                          return _PendingVideoBubble(
+                            pending: pendingVideo!,
+                            onDismiss: () =>
+                                setState(() => pendingVideo = null),
+                          );
+                        }
+                        final row = rows[i];
+                        if (row is DateTime) {
+                          return _DaySeparator(day: row);
+                        }
+                        final m = row as EpsChatMessage;
+                        final idx = messages.indexOf(m);
+                        final prev = idx > 0 ? messages[idx - 1] : null;
+                        // Same sender within 5 minutes: no repeated name, like WhatsApp.
+                        final sameRun =
+                            prev != null &&
+                            prev.senderId == m.senderId &&
+                            m.createdAt.difference(prev.createdAt).inMinutes <
+                                5;
+                        final who = people[m.senderId];
+                        return _Bubble(
+                          message: m,
+                          playingVoice: playingVoice,
+                          openedVoices: openedVoices,
+                          avatarName: who?.name ?? m.senderName,
+                          avatarPhoto: who?.photo ?? '',
+                          mine: user != null && m.senderId == user.id,
+                          reactions: reactions[m.id] ?? [],
+                          quoted: m.replyTo == null
+                              ? null
+                              : messages
+                                    .where((x) => x.id == m.replyTo)
+                                    .firstOrNull,
+                          showName: !sameRun,
+                          votes: pollVotes[m.id] ?? const [],
+                          myVote: pollVotes[m.id]
+                              ?.where((v) => v.userId == user?.id)
+                              .firstOrNull
+                              ?.option,
+                          onVote: m.pollQuestion.isEmpty
+                              ? null
+                              : (i) => vote(m, i),
+                          onLongPress: () => showReactions(m),
+                          onPlay: playVoice,
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             if (replyingTo != null)
@@ -2220,4 +2244,25 @@ class _PendingVideoBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A faint dot pattern on the dark wallpaper (our own, not a copy).
+class _WallPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0x142F5BD3);
+    const step = 34.0;
+    for (var y = 12.0; y < size.height; y += step) {
+      for (
+        var x = ((y ~/ step) % 2 == 0 ? 12.0 : 29.0);
+        x < size.width;
+        x += step
+      ) {
+        canvas.drawCircle(Offset(x, y), 2.2, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WallPatternPainter old) => false;
 }
