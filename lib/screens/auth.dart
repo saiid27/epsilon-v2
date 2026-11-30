@@ -914,14 +914,15 @@ class _RegisterCardState extends State<RegisterCard> {
       if (!mounted) {
         return;
       }
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => SignupOtpScreen(
-            phone: phoneController.text.trim(),
-            password: passwordController.text,
+      // No code is sent: the administration approves the new account.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'تم تسجيل طلبك. ستفعّل الإدارة الحساب قريباً، ثم تستطيع الدخول.',
           ),
         ),
       );
+      Navigator.of(context).maybePop();
     } on Object catch (e) {
       setState(() => error = friendlyApiError(e));
     } finally {
