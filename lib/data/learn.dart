@@ -2053,6 +2053,35 @@ class LearnRepository {
     });
   }
 
+  /// The student's own review of the app, if any.
+  Future<EpsReview?> myAppReview(String userId) async {
+    final rows = _list(
+      await client
+          .from('app_reviews')
+          .select()
+          .eq('user_id', userId)
+          .order('created_at', ascending: false)
+          .limit(1),
+    );
+    return rows.isEmpty ? null : EpsReview.fromRow(rows.first);
+  }
+
+  /// The student edits the review; it waits for the admin again.
+  Future<void> updateAppReview({
+    required String id,
+    required String text,
+    required int rating,
+    required String role,
+  }) => client
+      .from('app_reviews')
+      .update({
+        'text': text.trim(),
+        'rating': rating.clamp(1, 5),
+        'role': role.trim(),
+        'is_visible': false,
+      })
+      .eq('id', id);
+
   Future<void> setReviewVisible(String id, bool visible) =>
       client.from('app_reviews').update({'is_visible': visible}).eq('id', id);
 

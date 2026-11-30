@@ -215,6 +215,30 @@ class _RateAppScreenState extends State<RateAppScreen> {
   bool sending = false;
   bool sent = false;
   String error = '';
+  // The student's review already sent: it is edited, not sent again.
+  EpsReview? mine;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final learn = LearnScope.read(context);
+      final uid = learn.userId;
+      if (uid == null) return;
+      try {
+        final r = await learn.repo.myAppReview(uid);
+        if (mounted && r != null) {
+          setState(() {
+            mine = r;
+            stars = r.rating;
+            text.text = r.text;
+          });
+        }
+      } on Object {
+        // Sends as a new review if the old one cannot be read.
+      }
+    });
+  }
 
   Future<void> send() async {
     final learn = LearnScope.read(context);
@@ -230,16 +254,27 @@ class _RateAppScreenState extends State<RateAppScreen> {
     });
     try {
       final p = learn.profile;
-      await learn.repo.submitAppReview(
-        userId: uid,
-        name: p?.name ?? 'طالب',
-        role: [
-          p?.faculty ?? '',
-          p?.level ?? '',
-        ].where((e) => e.isNotEmpty).join(' · '),
-        text: text.text,
-        rating: stars,
-      );
+      final role = [
+        p?.faculty ?? '',
+        p?.level ?? '',
+      ].where((e) => e.isNotEmpty).join(' · ');
+      final old = mine;
+      if (old != null) {
+        await learn.repo.updateAppReview(
+          id: old.id,
+          text: text.text,
+          rating: stars,
+          role: role,
+        );
+      } else {
+        await learn.repo.submitAppReview(
+          userId: uid,
+          name: p?.name ?? 'طالب',
+          role: role,
+          text: text.text,
+          rating: stars,
+        );
+      }
       if (mounted) setState(() => sent = true);
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
@@ -316,7 +351,9 @@ class _RateAppScreenState extends State<RateAppScreen> {
             ),
           const SizedBox(height: 12),
           EpsPrimaryButton(
-            label: sending ? 'جارٍ الإرسال' : 'إرسال التقييم',
+            label: sending
+                ? 'جارٍ الإرسال'
+                : (mine != null ? 'تعديل التقييم' : 'إرسال التقييم'),
             icon: Icons.send_rounded,
             onPressed: sending ? null : send,
           ),
