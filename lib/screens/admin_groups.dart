@@ -284,6 +284,12 @@ class _AdminGroupsState extends State<AdminGroups> {
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
+        EpsPrimaryButton(
+          label: '+ إضافة مجموعة جديدة',
+          icon: Icons.add_rounded,
+          onPressed: busy ? null : addGroup,
+        ),
+        const SizedBox(height: 12),
         if (groups.isEmpty)
           const Text(
             'لا توجد مجموعات بعد. اضغط (+) لإضافة أول مجموعة.',
@@ -419,7 +425,7 @@ class _AdminGroupsState extends State<AdminGroups> {
                                 ),
                               ),
                         child: Text(
-                          g.active ? 'إخفاء عن الطلاب' : 'إظهار للطلاب',
+                          g.active ? 'تعليق المجموعة' : 'إلغاء التعليق',
                         ),
                       ),
                       TextButton(
