@@ -10017,21 +10017,36 @@ class _EditGuestContentDialogState extends State<EditGuestContentDialog> {
   }
 }
 
-class TeacherDashboard extends StatelessWidget {
+class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
+
+  @override
+  State<TeacherDashboard> createState() => _TeacherDashboardState();
+}
+
+class _TeacherDashboardState extends State<TeacherDashboard> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The subjects and groups come from the learning data: load it for teachers.
+    final user = StoreScope.of(context).currentUser;
+    final learn = LearnScope.read(context);
+    if (user != null && learn.userId != user.id) {
+      learn.load(user.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    final learn = LearnScope.of(context);
     final teacher = store.currentUser!;
     final teacherSection = store.courseById(teacher.courseId);
-    final teacherSections = store.courses
-        .where(
-          (course) =>
-              course.id == teacher.courseId &&
-              course.subjects.contains(teacher.subject),
-        )
-        .toList();
+    final mySubjects = [
+      for (final s in learn.subjects)
+        if (isTeacherSubject(s, teacher.id, teacher.subject, teacher.courseId))
+          s,
+    ];
     final teacherLessons =
         store.lessons.where((lesson) => lesson.teacherId == teacher.id).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -10045,7 +10060,7 @@ class TeacherDashboard extends StatelessWidget {
           HeaderPanel(
             title: 'مرحبًا ${teacher.name}',
             subtitle:
-                '${teacher.subject ?? 'مادة عامة'} - ${teacherSection?.title ?? 'بدون قسم'}',
+                '${mySubjects.isEmpty ? (teacher.subject ?? 'مادة عامة') : mySubjects.map((s) => s.displayName).join('، ')} - ${teacherSection?.title ?? 'بدون قسم'}',
             icon: Icons.co_present_rounded,
           ),
           const SizedBox(height: 16),
@@ -10082,26 +10097,30 @@ class TeacherDashboard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionCard(
-            title: 'مادتي داخل القسم',
+            title: 'موادي',
             icon: Icons.subject_rounded,
-            child: teacherSections.isEmpty
-                ? const EmptyState(text: 'لا يوجد قسم مرتبط بمادتك حاليا.')
+            child: mySubjects.isEmpty
+                ? const EmptyState(
+                    text:
+                        'لا توجد مادة مرتبطة بحسابك. اطلب من الإدارة ربطها بك.',
+                  )
                 : Column(
-                    children: teacherSections
-                        .map(
-                          (course) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              courseIcon(course.title),
-                              color: courseAccent(course.title),
-                            ),
-                            title: Text(course.title),
-                            subtitle: Text(
-                              'المادة: ${teacher.subject ?? 'مادة عامة'}',
-                            ),
+                    children: [
+                      for (final subject in mySubjects)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: SubjectMark(
+                            subject: subject,
+                            size: 40,
+                            fontSize: 16,
                           ),
-                        )
-                        .toList(),
+                          title: Text(subject.displayName),
+                          subtitle: Text(
+                            store.courseById(subject.courseId)?.title ??
+                                'بدون قسم',
+                          ),
+                        ),
+                    ],
                   ),
           ),
           const SizedBox(height: 16),

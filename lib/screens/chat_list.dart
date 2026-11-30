@@ -72,20 +72,8 @@ List<EpsChatGroup> visibleChatGroups(
   // A hidden group (admin) is not shown to students or teachers.
   if (role == UserRole.teacher) {
     final subjectName = (teacherSubject ?? '').trim();
-    bool isMySubject(EpsSubject subject) {
-      if (subject.teacherId == userId) return true;
-      // Teachers are linked to a subject by its name inside their section.
-      if (subjectName.isEmpty) return false;
-      final names = {
-        subject.name.trim(),
-        subject.nameFr.trim(),
-        subject.displayName.trim(),
-      };
-      if (!names.contains(subjectName)) return false;
-      return teacherCourseId == null ||
-          subject.courseId == null ||
-          subject.courseId == teacherCourseId;
-    }
+    bool isMySubject(EpsSubject subject) =>
+        isTeacherSubject(subject, userId, subjectName, teacherCourseId);
 
     return [
       for (final g in learn.chatGroups)
@@ -566,4 +554,26 @@ class _ChatGroupRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether a subject belongs to a teacher: linked by the admin, or the same
+/// subject name (any of its names) in the teacher's section.
+bool isTeacherSubject(
+  EpsSubject subject,
+  String? userId,
+  String? subjectName,
+  String? courseId,
+) {
+  if (userId != null && subject.teacherId == userId) return true;
+  final name = (subjectName ?? '').trim();
+  if (name.isEmpty) return false;
+  final names = {
+    subject.name.trim(),
+    subject.nameFr.trim(),
+    subject.displayName.trim(),
+  };
+  if (!names.contains(name)) return false;
+  return courseId == null ||
+      subject.courseId == null ||
+      subject.courseId == courseId;
 }
