@@ -1941,7 +1941,21 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   }
 
   Future<void> pick() async {
-    final picked = await NativeFilePicker.pickImage();
+    PickedNativeFile? picked;
+    if (kIsWeb) {
+      picked = await NativeFilePicker.pickImage();
+    } else {
+      // A phone photo is large: resize and compress it so the upload is small.
+      final shot = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 70,
+      );
+      if (shot != null) {
+        picked = PickedNativeFile(path: shot.path, name: 'receipt.jpg');
+      }
+    }
     if (picked != null && mounted) {
       setState(() => file = picked);
     }
