@@ -1744,21 +1744,6 @@ class _Sidebar extends StatelessWidget {
               side: const BorderSide(color: Color(0x40FFFFFF)),
               minimumSize: const Size.fromHeight(40),
             ),
-            onPressed: () => pushPage(context, const AdminDashboard()),
-            icon: const Icon(Icons.tune_rounded, size: 17),
-            label: const Text(
-              'أدوات الإدارة الأخرى',
-              style: TextStyle(fontSize: 10),
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Color(0x40FFFFFF)),
-              minimumSize: const Size.fromHeight(40),
-            ),
             onPressed: () => StoreScope.of(context).logout(),
             icon: const Icon(Icons.logout_rounded, size: 17),
             label: const Text('تسجيل الخروج', style: TextStyle(fontSize: 10)),
