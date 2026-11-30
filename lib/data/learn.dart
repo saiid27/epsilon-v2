@@ -425,7 +425,8 @@ class EpsChatMessage {
       ],
       replyTo = r['reply_to'] as String?,
       createdAt = _date(r['created_at']) ?? DateTime.now().toUtc(),
-      isTopic = r['is_topic'] == true;
+      isTopic = r['is_topic'] == true,
+      edited = r['edited_at'] != null;
 
   final String id;
   final String groupId;
@@ -444,6 +445,8 @@ class EpsChatMessage {
   final DateTime createdAt;
   // A lesson topic written by the teacher (highlighted for new subscribers).
   final bool isTopic;
+  // True once the sender has edited the text.
+  final bool edited;
 }
 
 /// One emoji reaction on a chat message (one per user and message).
@@ -2096,7 +2099,10 @@ class LearnRepository {
   /// The sender edits the text of a message.
   Future<void> updateChatMessageBody(String messageId, String body) => client
       .from('chat_messages')
-      .update({'body': body.trim()})
+      .update({
+        'body': body.trim(),
+        'edited_at': DateTime.now().toUtc().toIso8601String(),
+      })
       .eq('id', messageId);
 
   /// The sender (or staff) deletes a message from the group.

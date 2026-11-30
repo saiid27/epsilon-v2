@@ -1864,7 +1864,7 @@ class _Bubble extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
-                            timeText,
+                            message.edited ? 'معدّلة • $timeText' : timeText,
                             style: TextStyle(
                               fontSize: 10,
                               color: mine ? Colors.white70 : _muted,
