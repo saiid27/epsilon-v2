@@ -1616,7 +1616,20 @@ class LearnRepository {
   Future<List<EpsChatMessage>> chatMessages(
     String groupId, {
     DateTime? after,
+    // The newest [limit] messages (oldest first), or the ones before [before].
+    int? limit,
+    DateTime? before,
   }) async {
+    if (limit != null) {
+      var q = client.from('chat_messages').select().eq('group_id', groupId);
+      if (before != null) {
+        q = q.lt('created_at', before.toUtc().toIso8601String());
+      }
+      final rows = _list(
+        await q.order('created_at', ascending: false).limit(limit),
+      );
+      return rows.map(EpsChatMessage.fromRow).toList().reversed.toList();
+    }
     // The whole history, oldest first, in pages: a new subscriber must see
     // everything the teacher posted, including the voice notes and images.
     const page = 500;

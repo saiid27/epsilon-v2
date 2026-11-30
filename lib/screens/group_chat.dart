@@ -74,6 +74,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   @override
   void initState() {
     super.initState();
+    scroll.addListener(() {
+      // Near the top: load the older messages.
+      if (scroll.hasClients && scroll.position.pixels < 240) {
+        loadOlder();
+      }
+    });
     playerSub = player.onPlayerStateChanged.listen((st) {
       if (!mounted) return;
       if (st == PlayerState.completed || st == PlayerState.stopped) {
@@ -462,27 +468,31 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
     try {
       final g = await repo.chatGroupById(widget.group.id);
-      final list = await repo.chatMessages(g.id);
+      // Only the newest messages: the rest load when the student scrolls up.
+      final wasShowing = messages.isNotEmpty;
+      final list = await repo.chatMessages(g.id, limit: 80);
+      final merged = mergeMessages(messages, list);
       final r = await repo.chatReactions([for (final m in list) m.id]);
       final pv = await repo.pollVotes([
         for (final m in list)
           if (m.pollQuestion.isNotEmpty) m.id,
       ]);
-      await ChatCache.save(g.id, list);
-      final who = await repo.usersById([for (final m in list) m.senderId]);
+      await ChatCache.save(g.id, merged);
+      final who = await repo.usersById([for (final m in merged) m.senderId]);
       // The group's own color applies to everyone in it.
       chatLook.value = ChatLook.byId(g.chatLook);
       if (mounted) {
         setState(() {
           people = who;
           group = g;
-          messages = list;
+          // Merge instead of replacing: what is shown stays on screen.
+          messages = merged;
           reactions = groupReactions(r);
           pollVotes = groupPollVotes(pv);
           loading = false;
           error = '';
         });
-        scrollToEnd(animated: false);
+        if (!wasShowing) scrollToEnd(animated: false);
       }
     } on Object catch (e) {
       if (mounted) {
@@ -491,6 +501,36 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           error = 'تعذر فتح المجموعة: ${friendlyApiError(e)}';
         });
       }
+    }
+  }
+
+  bool loadingOlder = false;
+  bool hasOlder = true;
+
+  /// Older messages, a page at a time, when the student scrolls to the top.
+  Future<void> loadOlder() async {
+    final g = group;
+    if (g == null || loadingOlder || !hasOlder || messages.isEmpty) return;
+    loadingOlder = true;
+    final before = messages.first.createdAt;
+    final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0;
+    try {
+      final older = await repo.chatMessages(g.id, limit: 40, before: before);
+      if (older.isEmpty) hasOlder = false;
+      if (mounted && older.isNotEmpty) {
+        setState(() => messages = mergeMessages(older, messages));
+        // Keep the reading position where it was.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (scroll.hasClients) {
+            final added = scroll.position.maxScrollExtent - oldExtent;
+            scroll.jumpTo(scroll.position.pixels + added);
+          }
+        });
+      }
+    } on Object {
+      // Try again on the next scroll.
+    } finally {
+      loadingOlder = false;
     }
   }
 
@@ -509,6 +549,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     try {
       final last = messages.isEmpty ? null : messages.last.createdAt;
       final fresh = await repo.chatMessages(g.id, after: last);
+      final merged = mergeMessages(messages, fresh);
       final lockNow = await repo.chatGroupById(widget.group.id);
       final r = await repo.chatReactions([for (final m in messages) m.id]);
       final pv = await repo.pollVotes([
@@ -521,7 +562,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       if (mounted) {
         setState(() {
           people = {...people, ...newPeople};
-          messages = [...messages, ...fresh];
+          messages = merged;
           group = lockNow;
           reactions = groupReactions(r);
           pollVotes = groupPollVotes(pv);
@@ -2271,4 +2312,17 @@ class _WallPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _WallPatternPainter old) => false;
+}
+
+/// Joins two lists of messages without duplicates, oldest first.
+List<EpsChatMessage> mergeMessages(
+  List<EpsChatMessage> current,
+  List<EpsChatMessage> incoming,
+) {
+  final byId = <String, EpsChatMessage>{
+    for (final m in current) m.id: m,
+    for (final m in incoming) m.id: m,
+  };
+  return byId.values.toList()
+    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 }
