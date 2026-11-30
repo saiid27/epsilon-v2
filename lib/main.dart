@@ -827,12 +827,25 @@ class SchoolStore extends ChangeNotifier {
     }
   }
 
+  // When the public data was last loaded: a sign-in right after startup
+  // should not load it a second time.
+  DateTime? _publicLoadedAt;
+
   Future<void> _loadPublicApiData() async {
     final repository = _repository as SupabaseRepository;
-    final settingsData = await repository.settings();
+    // The five requests are independent: run them together, not one by one.
+    final results = await Future.wait<Map<String, dynamic>>([
+      repository.settings(),
+      repository.get('/api/classes'),
+      repository.get('/api/courses'),
+      repository.get('/api/guest-videos'),
+      repository.get('/api/archive-files'),
+    ]);
+    _publicLoadedAt = DateTime.now();
+    final settingsData = results[0];
     _applySettingsFromApi(settingsData['settings']);
 
-    final classesData = await repository.get('/api/classes');
+    final classesData = results[1];
     classes
       ..clear()
       ..addAll(
@@ -841,7 +854,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final coursesData = await repository.get('/api/courses');
+    final coursesData = results[2];
     courses
       ..clear()
       ..addAll(
@@ -850,7 +863,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final guestData = await repository.get('/api/guest-videos');
+    final guestData = results[3];
     guestVideos
       ..clear()
       ..addAll(
@@ -859,7 +872,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final archiveData = await repository.get('/api/archive-files');
+    final archiveData = results[4];
     archiveFiles
       ..clear()
       ..addAll(
@@ -1118,7 +1131,11 @@ class SchoolStore extends ChangeNotifier {
       return;
     }
 
-    await _loadPublicApiData();
+    final loadedAt = _publicLoadedAt;
+    if (loadedAt == null ||
+        DateTime.now().difference(loadedAt) > const Duration(seconds: 60)) {
+      await _loadPublicApiData();
+    }
 
     if (user.role == UserRole.admin) {
       final usersData = await repository.get('/api/users');
