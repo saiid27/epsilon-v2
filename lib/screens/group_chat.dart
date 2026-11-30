@@ -240,31 +240,29 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 pickDocument();
               },
             ),
-            // Videos are the teacher's: the students send text, photos and voice.
-            if (isStaff)
-              ListTile(
-                leading: Icon(Icons.video_library_outlined, color: _accent),
-                title: Text(
-                  'فيديو من المعرض',
-                  style: TextStyle(color: chatLook.value.text),
-                ),
-                onTap: () {
-                  Navigator.pop(c);
-                  pickVideo(ImageSource.gallery);
-                },
+            // Everyone in the group can send a video (up to 50 MB).
+            ListTile(
+              leading: Icon(Icons.video_library_outlined, color: _accent),
+              title: Text(
+                'فيديو من المعرض',
+                style: TextStyle(color: chatLook.value.text),
               ),
-            if (isStaff)
-              ListTile(
-                leading: Icon(Icons.videocam_outlined, color: _accent),
-                title: Text(
-                  'تسجيل فيديو الآن',
-                  style: TextStyle(color: chatLook.value.text),
-                ),
-                onTap: () {
-                  Navigator.pop(c);
-                  pickVideo(ImageSource.camera);
-                },
+              onTap: () {
+                Navigator.pop(c);
+                pickVideo(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.videocam_outlined, color: _accent),
+              title: Text(
+                'تسجيل فيديو الآن',
+                style: TextStyle(color: chatLook.value.text),
               ),
+              onTap: () {
+                Navigator.pop(c);
+                pickVideo(ImageSource.camera);
+              },
+            ),
           ],
         ),
       ),
