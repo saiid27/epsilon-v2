@@ -1978,7 +1978,16 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           NativeFilePicker.webFiles[picked.path] ??
           await File(picked.path).readAsBytes();
       final extension = picked.name.split('.').last;
-      final dataUri = await learn.repo.uploadPaymentReceipt(bytes, extension);
+      String dataUri;
+      try {
+        dataUri = await learn.repo.uploadPaymentReceipt(bytes, extension);
+      } on Object {
+        // If the file storage is not ready, send the (already small) photo inline.
+        final mime = extension.toLowerCase() == 'png'
+            ? 'image/png'
+            : 'image/jpeg';
+        dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
+      }
       final featureOrder = widget.featureOrder;
       if (featureOrder != null) {
         final userId = learn.userId;
