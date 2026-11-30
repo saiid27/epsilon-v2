@@ -914,15 +914,14 @@ class _RegisterCardState extends State<RegisterCard> {
       if (!mounted) {
         return;
       }
-      // No code is sent: the administration approves the new account.
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'تم تسجيل طلبك. ستفعّل الإدارة الحساب قريباً، ثم تستطيع الدخول.',
-          ),
-        ),
+      // A free account is active at once: sign in and enter the app.
+      final signedIn = await store.login(
+        phoneController.text.trim(),
+        passwordController.text,
       );
-      Navigator.of(context).maybePop();
+      if (signedIn && mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     } on Object catch (e) {
       setState(() => error = friendlyApiError(e));
     } finally {

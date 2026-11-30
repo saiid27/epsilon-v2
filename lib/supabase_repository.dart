@@ -183,11 +183,11 @@ class SupabaseRepository {
             .update({
               'name': name.trim(),
               'password': password,
+              'status': 'active',
               if (referral.trim().isNotEmpty)
                 'referred_by': referral.trim().toUpperCase(),
             })
             .eq('id', row['id'] as Object);
-        await requestOtp(phone: phone, purpose: 'signup');
         return;
       }
       throw const SupabaseAppException('رقم الهاتف مسجل مسبقاً.');
@@ -197,11 +197,10 @@ class SupabaseRepository {
       'phone': phone.trim(),
       'password': password,
       'role': 'student',
-      'status': 'pending',
+      'status': 'active',
       if (referral.trim().isNotEmpty)
         'referred_by': referral.trim().toUpperCase(),
     });
-    await requestOtp(phone: phone, purpose: 'signup');
   }
 
   Future<void> requestOtp({
