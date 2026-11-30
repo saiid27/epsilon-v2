@@ -67,6 +67,7 @@ List<EpsChatGroup> visibleChatGroups(
   String? userId, {
   String? teacherSubject,
   String? teacherCourseId,
+  String? studentCourseId,
 }) {
   if (role == UserRole.admin) return [...learn.chatGroups];
   // A hidden group (admin) is not shown to students or teachers.
@@ -83,6 +84,8 @@ List<EpsChatGroup> visibleChatGroups(
   }
   // A section counts for a student who has a subscription in it.
   final sections = <String?>{
+    // Every group of the student's own section shows (locked when not paid).
+    if (studentCourseId != null && studentCourseId.isNotEmpty) studentCourseId,
     for (final g in learn.chatGroups)
       if (learn.canOpenGroup(g)) learn.courseOf(g.subjectId),
     for (final s in learn.subjects)
@@ -145,6 +148,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         user?.id,
         teacherSubject: user?.subject,
         teacherCourseId: user?.courseId,
+        studentCourseId: user?.courseId,
       );
       final openIds = [
         for (final g in visible)

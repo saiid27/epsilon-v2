@@ -1696,6 +1696,8 @@ class SchoolStore extends ChangeNotifier {
     required String phone,
     required String password,
     String referral = '',
+    String faculty = '',
+    String courseId = '',
   }) async {
     if (backendEnabled) {
       await (_repository as SupabaseRepository).registerFreeStudent(
@@ -1703,6 +1705,8 @@ class SchoolStore extends ChangeNotifier {
         phone: phone,
         password: password,
         referral: referral,
+        faculty: faculty,
+        courseId: courseId,
       );
       return;
     }

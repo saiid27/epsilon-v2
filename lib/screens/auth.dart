@@ -825,10 +825,25 @@ class _RegisterCardState extends State<RegisterCard> {
   bool phoneTaken = false;
   String checkedPhone = '';
 
+  // Free accounts choose their faculty and section: they see only those.
+  List<EpsFaculty> faculties = [];
+  String? facultyName;
+  String? courseId;
+
   @override
   void initState() {
     super.initState();
     phoneController.addListener(checkPhone);
+    if (widget.free) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          final list = await LearnScope.read(context).repo.approvedFaculties();
+          if (mounted) setState(() => faculties = list);
+        } on Object {
+          // The list stays empty: the student sees a message.
+        }
+      });
+    }
   }
 
   Future<void> checkPhone() async {
@@ -880,6 +895,10 @@ class _RegisterCardState extends State<RegisterCard> {
     if (nameInvalid || phoneInvalid || passwordInvalid || confirmInvalid) {
       return;
     }
+    if (widget.free && (facultyName == null || courseId == null)) {
+      setState(() => error = 'اختر الكلية والقسم أولاً.');
+      return;
+    }
     setState(() => sending = true);
     try {
       final phone = phoneController.text.trim();
@@ -910,6 +929,8 @@ class _RegisterCardState extends State<RegisterCard> {
         phone: phoneController.text.trim(),
         password: passwordController.text,
         referral: referralController.text.trim(),
+        faculty: facultyName ?? '',
+        courseId: courseId ?? '',
       );
       if (!mounted) {
         return;
@@ -984,6 +1005,29 @@ class _RegisterCardState extends State<RegisterCard> {
               ? 'كلمتا المرور غير متطابقتين'
               : null,
         ),
+        // Optional: a friend's code gives them and you a reward later.
+        if (widget.free) ...[
+          const AuthLabel('الكلية', top: 7),
+          DropdownButtonFormField<String>(
+            initialValue: facultyName,
+            decoration: const InputDecoration(hintText: 'اختر الكلية'),
+            items: [
+              for (final f in faculties)
+                DropdownMenuItem(value: f.name, child: Text(f.label)),
+            ],
+            onChanged: (v) => setState(() => facultyName = v),
+          ),
+          const AuthLabel('القسم', top: 7),
+          DropdownButtonFormField<String>(
+            initialValue: courseId,
+            decoration: const InputDecoration(hintText: 'اختر القسم'),
+            items: [
+              for (final c in StoreScope.of(context).courses)
+                DropdownMenuItem(value: c.id, child: Text(c.title)),
+            ],
+            onChanged: (v) => setState(() => courseId = v),
+          ),
+        ],
         // Optional: a friend's code gives them and you a reward later.
         const AuthLabel('كود الدعوة (اختياري)', top: 7),
         AuthField(

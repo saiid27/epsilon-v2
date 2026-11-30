@@ -166,6 +166,8 @@ class SupabaseRepository {
     required String phone,
     required String password,
     String referral = '',
+    String faculty = '',
+    String courseId = '',
   }) async {
     final existing = _list(
       await client
@@ -184,6 +186,9 @@ class SupabaseRepository {
               'name': name.trim(),
               'password': password,
               'status': 'active',
+              'faculty': faculty,
+              'course_id': courseId.isEmpty ? null : courseId,
+              'profile_completed': true,
               if (referral.trim().isNotEmpty)
                 'referred_by': referral.trim().toUpperCase(),
             })
@@ -198,6 +203,9 @@ class SupabaseRepository {
       'password': password,
       'role': 'student',
       'status': 'active',
+      'faculty': faculty,
+      'course_id': courseId.isEmpty ? null : courseId,
+      'profile_completed': true,
       if (referral.trim().isNotEmpty)
         'referred_by': referral.trim().toUpperCase(),
     });
