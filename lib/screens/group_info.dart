@@ -111,7 +111,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Future<void> toggleLocked() async {
-    await learn.repo.setChatLocked(group.id, !group.locked);
+    final user = StoreScope.of(context).currentUser;
+    await learn.repo.setChatLockedAnnounced(
+      groupId: group.id,
+      senderId: user?.id ?? '',
+      senderName: user?.name ?? '',
+      locked: !group.locked,
+    );
     await refreshGroup();
   }
 

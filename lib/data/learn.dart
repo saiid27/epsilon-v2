@@ -2246,6 +2246,24 @@ class LearnRepository {
         .eq('id', groupId);
   }
 
+  /// Locks or opens the group and tells the students in the chat.
+  Future<void> setChatLockedAnnounced({
+    required String groupId,
+    required String senderId,
+    required String senderName,
+    required bool locked,
+  }) async {
+    await setChatLocked(groupId, locked);
+    await sendChatMessage(
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName,
+      body: locked
+          ? '🔒 قفلت الإدارة المجموعة، لا يمكن الكتابة فيها الآن'
+          : '🔓 فُتحت المجموعة، يمكنكم الكتابة فيها الآن',
+    );
+  }
+
   Future<void> deleteTimetableItem(String id) async {
     await client.from('student_timetable').delete().eq('id', id);
   }

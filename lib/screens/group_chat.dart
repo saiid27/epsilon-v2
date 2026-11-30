@@ -1054,7 +1054,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final g = group;
     if (g == null) return;
     try {
-      await repo.setChatLocked(g.id, !g.locked);
+      final user = me;
+      await repo.setChatLockedAnnounced(
+        groupId: g.id,
+        senderId: user?.id ?? '',
+        senderName: user?.name ?? '',
+        locked: !g.locked,
+      );
       await load();
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
