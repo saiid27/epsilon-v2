@@ -472,13 +472,51 @@ class _AdminConsoleState extends State<AdminConsole> {
                       10 => studentFilesReview(),
                       // Same order as the sidebar labels above.
                       11 => plans(),
-                      12 => [const AssistantRequestsAdmin()],
-                      13 => [const AdminAttachments()],
-                      14 => [const AdminAiOps()],
-                      15 => [const AdminSections()],
-                      16 => [const AdminAllPrices()],
-                      17 => [const AdminGroupRequests()],
-                      18 => [const AdminFeatureRequests()],
+                      12 => [
+                        _openPage(
+                          context,
+                          'اشتراكات المساعد',
+                          const AssistantRequestsAdmin(),
+                        ),
+                      ],
+                      13 => [
+                        _openPage(
+                          context,
+                          'المرفقات',
+                          const AdminAttachments(),
+                        ),
+                      ],
+                      14 => [
+                        _openPage(
+                          context,
+                          'الذكاء الاصطناعي',
+                          const AdminAiOps(),
+                        ),
+                      ],
+                      15 => [
+                        _openPage(context, 'الأقسام', const AdminSections()),
+                      ],
+                      16 => [
+                        _openPage(
+                          context,
+                          'كل الأسعار',
+                          const AdminAllPrices(),
+                        ),
+                      ],
+                      17 => [
+                        _openPage(
+                          context,
+                          'طلبات المجموعات',
+                          const AdminGroupRequests(),
+                        ),
+                      ],
+                      18 => [
+                        _openPage(
+                          context,
+                          'طلبات الباقات',
+                          const AdminFeatureRequests(),
+                        ),
+                      ],
                       19 => [
                         EpsPrimaryButton(
                           label: 'مجموعات الدردشة',
@@ -487,8 +525,20 @@ class _AdminConsoleState extends State<AdminConsole> {
                               pushPage(context, const ChatListScreen()),
                         ),
                       ],
-                      20 => [const AdminReviews()],
-                      21 => [const AdminGroups()],
+                      20 => [
+                        _openPage(
+                          context,
+                          'تقييمات الطلاب',
+                          const AdminReviews(),
+                        ),
+                      ],
+                      21 => [
+                        _openPage(
+                          context,
+                          'إدارة المجموعات',
+                          const AdminGroups(),
+                        ),
+                      ],
                       _ => plans(),
                     },
                   ),
@@ -2046,4 +2096,13 @@ class _QuestionsAdminState extends State<_QuestionsAdmin> {
       ],
     );
   }
+}
+
+/// A full admin screen opened from the console's list (it cannot be embedded).
+Widget _openPage(BuildContext context, String label, Widget page) {
+  return EpsPrimaryButton(
+    label: label,
+    icon: Icons.open_in_new_rounded,
+    onPressed: () => pushPage(context, page),
+  );
 }
