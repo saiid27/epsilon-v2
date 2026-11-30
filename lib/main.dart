@@ -6955,7 +6955,7 @@ List<Widget> adminToolWidgets(BuildContext context) {
         ),
         AdminQuickActionData(
           title: 'المصاريف',
-          metric: '0',
+          metric: '',
           icon: Icons.receipt_long_rounded,
           color: const Color(0xFFF2A51A),
           onTap: () => _openAdminPage(context, const AdminExpensesPage()),
