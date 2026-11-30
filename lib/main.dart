@@ -4977,7 +4977,7 @@ class _GuestContentPageState extends State<GuestContentPage> {
           const SizedBox(height: 14),
           if (items.isEmpty)
             EmptyState(text: widget.emptyText)
-          else
+          else if (selectedCourseId != null)
             for (final item in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -4987,7 +4987,49 @@ class _GuestContentPageState extends State<GuestContentPage> {
                   viewerKind: widget.viewerKind,
                   courseTitle: store.courseById(item.courseId)?.title ?? '',
                 ),
+              )
+          else
+            // "الكل": grouped by section, the files without a section last.
+            for (final group in [
+              for (final c in courses)
+                (
+                  title: c.title,
+                  items: widget.items.where((i) => i.courseId == c.id).toList(),
+                ),
+              (
+                title: 'عام',
+                items: widget.items
+                    .where(
+                      (i) =>
+                          i.courseId == null ||
+                          courses.every((c) => c.id != i.courseId),
+                    )
+                    .toList(),
               ),
+            ])
+              if (group.items.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Text(
+                    group.title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF172039),
+                    ),
+                  ),
+                ),
+                for (final item in group.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: GuestContentTile(
+                      item: item,
+                      icon: widget.icon,
+                      viewerKind: widget.viewerKind,
+                      courseTitle: group.title,
+                    ),
+                  ),
+              ],
         ],
       ),
     );
