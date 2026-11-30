@@ -87,7 +87,9 @@ class VideoDownloads {
       for (final id in index.keys.toList()) {
         final entry = index[id]!;
         final subjectId = entry['subjectId'] as String? ?? '';
-        final revoked = canWatch != null && !canWatch(subjectId);
+        // Group videos keep the group's access end date, not the subject check.
+        final revoked =
+            canWatch != null && entry['kind'] != 'chat' && !canWatch(subjectId);
         if (_expired(entry, now) || revoked) {
           _deleteFile(entry['path'] as String);
           index.remove(id);
@@ -105,6 +107,7 @@ class VideoDownloads {
     String url, {
     required String subjectId,
     required DateTime? validUntil,
+    String kind = 'lesson',
     void Function(double progress)? onProgress,
   }) async {
     final dir = await getApplicationSupportDirectory();
@@ -139,6 +142,7 @@ class VideoDownloads {
     index[lessonId] = {
       'path': file.path,
       'subjectId': subjectId,
+      'kind': kind,
       'validUntil': validUntil?.toIso8601String(),
     };
     await _saveIndex(index);

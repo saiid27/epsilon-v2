@@ -1685,27 +1685,7 @@ class _Bubble extends StatelessWidget {
                             ),
                           ),
                         if (message.videoUrl.isNotEmpty)
-                          GestureDetector(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (c) =>
-                                  _VideoDialog(url: message.videoUrl),
-                            ),
-                            child: Container(
-                              width: 220,
-                              height: 130,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(7),
-                              ),
-                              child: const Icon(
-                                Icons.play_circle_fill_rounded,
-                                color: Colors.white,
-                                size: 52,
-                              ),
-                            ),
-                          ),
+                          _ChatVideoDownload(message: message),
                         if (message.imageUrl.isNotEmpty)
                           GestureDetector(
                             onTap: () => Navigator.of(context).push(
@@ -1989,9 +1969,11 @@ class _WavePainter extends CustomPainter {
 
 /// Plays a chat video in a dialog.
 class _VideoDialog extends StatefulWidget {
-  const _VideoDialog({required this.url});
+  const _VideoDialog({required this.url, this.localPath});
 
   final String url;
+  // A saved copy on the phone, played without internet.
+  final String? localPath;
 
   @override
   State<_VideoDialog> createState() => _VideoDialogState();
@@ -1999,7 +1981,9 @@ class _VideoDialog extends StatefulWidget {
 
 class _VideoDialogState extends State<_VideoDialog> {
   late final VideoPlayerController controller =
-      VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      (widget.localPath != null
+            ? VideoPlayerController.file(File(widget.localPath!))
+            : VideoPlayerController.networkUrl(Uri.parse(widget.url)))
         ..initialize().then((_) {
           if (mounted) setState(() {});
           controller.play();
@@ -2357,4 +2341,118 @@ List<EpsChatMessage> mergeMessages(
   };
   return byId.values.toList()
     ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+}
+
+/// A chat video with a download button: it plays later without internet.
+class _ChatVideoDownload extends StatefulWidget {
+  const _ChatVideoDownload({required this.message});
+
+  final EpsChatMessage message;
+
+  @override
+  State<_ChatVideoDownload> createState() => _ChatVideoDownloadState();
+}
+
+class _ChatVideoDownloadState extends State<_ChatVideoDownload> {
+  String get key => 'chat_${widget.message.id}';
+  String? localPath;
+  bool busy = false;
+  double progress = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    VideoDownloads.localPathFor(key).then((p) {
+      if (mounted) setState(() => localPath = p);
+    });
+  }
+
+  Future<void> download() async {
+    final learn = LearnScope.read(context);
+    final groupId = widget.message.groupId;
+    final subjectId =
+        learn.chatGroups.where((g) => g.id == groupId).firstOrNull?.subjectId ??
+        '';
+    // The group's access end date (null for staff or no end date).
+    final sub = learn.groupSubs
+        .where((g) => g.groupId == groupId && g.isActive)
+        .firstOrNull;
+    setState(() {
+      busy = true;
+      progress = 0;
+    });
+    try {
+      await VideoDownloads.download(
+        key,
+        widget.message.videoUrl,
+        subjectId: subjectId,
+        validUntil: sub?.expiresAt,
+        kind: 'chat',
+        onProgress: (p) {
+          if (mounted) setState(() => progress = p);
+        },
+      );
+      localPath = await VideoDownloads.localPathFor(key);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('تعذر تحميل الفيديو')));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = GestureDetector(
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (c) =>
+            _VideoDialog(url: widget.message.videoUrl, localPath: localPath),
+      ),
+      child: Container(
+        width: 220,
+        height: 130,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: const Icon(
+          Icons.play_circle_fill_rounded,
+          color: Colors.white,
+          size: 52,
+        ),
+      ),
+    );
+    final trailing = busy
+        ? SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              value: progress > 0 ? progress : null,
+            ),
+          )
+        : IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: localPath != null ? 'محمّل للمشاهدة بدون إنترنت' : 'تحميل',
+            onPressed: localPath != null ? null : download,
+            icon: Icon(
+              localPath != null
+                  ? Icons.download_done_rounded
+                  : Icons.download_rounded,
+              color: localPath != null ? Color(0xFF1E9E63) : _accent,
+            ),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        video,
+        Row(mainAxisSize: MainAxisSize.min, children: [trailing]),
+      ],
+    );
+  }
 }
