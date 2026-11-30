@@ -681,6 +681,9 @@ class _AdminConsoleState extends State<AdminConsole> {
           ],
         ),
       ),
+      // The other admin tools, grouped, on the first screen.
+      const SizedBox(height: 22),
+      ...adminToolWidgets(context),
     ];
   }
 
