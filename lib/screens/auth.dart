@@ -919,8 +919,17 @@ class _RegisterCardState extends State<RegisterCard> {
         phoneController.text.trim(),
         passwordController.text,
       );
-      if (signedIn && mounted) {
+      if (!mounted) {
+        return;
+      }
+      if (signedIn) {
         Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        setState(
+          () => error =
+              store.lastError ??
+              'تم إنشاء الحساب، لكن تعذر الدخول. جرّب تسجيل الدخول بالرقم وكلمة المرور.',
+        );
       }
     } on Object catch (e) {
       setState(() => error = friendlyApiError(e));
