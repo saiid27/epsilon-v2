@@ -504,8 +504,14 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  int pollTick = 0;
   bool loadingOlder = false;
   bool hasOlder = true;
+
+  /// True when the list is at (or very near) its newest message.
+  bool get nearBottom =>
+      !scroll.hasClients ||
+      scroll.position.maxScrollExtent - scroll.position.pixels < 160;
 
   /// Older messages, a page at a time, when the student scrolls to the top.
   Future<void> loadOlder() async {
@@ -549,8 +555,18 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     try {
       final last = messages.isEmpty ? null : messages.last.createdAt;
       final fresh = await repo.chatMessages(g.id, after: last);
-      final merged = mergeMessages(messages, fresh);
       final lockNow = await repo.chatGroupById(widget.group.id);
+      // Nothing new: do not rebuild the screen (it must stay still).
+      final changed =
+          fresh.isNotEmpty ||
+          lockNow.locked != g.locked ||
+          lockNow.active != g.active ||
+          lockNow.name != g.name ||
+          lockNow.description != g.description;
+      // Reactions and poll votes refresh about every 30 seconds when nothing new arrives.
+      pollTick++;
+      if (!changed && pollTick % 8 != 0) return;
+      final merged = mergeMessages(messages, fresh);
       final r = await repo.chatReactions([for (final m in messages) m.id]);
       final pv = await repo.pollVotes([
         for (final m in [...messages, ...fresh])
@@ -567,7 +583,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           reactions = groupReactions(r);
           pollVotes = groupPollVotes(pv);
         });
-        if (fresh.isNotEmpty) scrollToEnd();
+        // Follow the newest message only when the student is already at the bottom.
+        if (fresh.isNotEmpty && nearBottom) scrollToEnd();
       }
     } on Object {
       // A missed poll is retried in a few seconds.
@@ -1716,6 +1733,8 @@ class _Bubble extends StatelessWidget {
                                 message.imageUrl,
                                 fit: BoxFit.cover,
                                 width: 230,
+                                // A fixed height so the bubble does not jump when the image loads.
+                                height: 230,
                               ),
                             ),
                           ),
