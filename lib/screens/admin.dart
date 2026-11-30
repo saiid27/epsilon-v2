@@ -198,6 +198,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('مجموعات الدردشة', Icons.forum_outlined),
     ('تقييمات الطلاب', Icons.star_outline_rounded),
     ('إدارة المجموعات', Icons.groups_2_rounded),
+    ('تسجيل الطلاب', Icons.how_to_reg_rounded),
   ];
 
   LearnRepository get repo => LearnScope.read(context).repo;
@@ -537,6 +538,13 @@ class _AdminConsoleState extends State<AdminConsole> {
                           context,
                           'إدارة المجموعات',
                           const AdminGroups(),
+                        ),
+                      ],
+                      22 => [
+                        _openPage(
+                          context,
+                          'تسجيل الطلاب',
+                          const AdminRegistrationsPage(),
                         ),
                       ],
                       _ => plans(),
