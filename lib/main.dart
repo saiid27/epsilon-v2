@@ -12556,6 +12556,19 @@ class AccountActionButton extends StatelessWidget {
       runSpacing: 8,
       alignment: WrapAlignment.start,
       children: [
+        OutlinedButton.icon(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => AccountInfoDialog(user: user),
+          ),
+          icon: const Icon(Icons.info_outline_rounded),
+          label: const Text('معلومات'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => signOutAccount(context, user),
+          icon: const Icon(Icons.logout_rounded),
+          label: const Text('خروج من الجلسة'),
+        ),
         if (user.role == UserRole.student &&
             user.status == AccountStatus.active)
           OutlinedButton.icon(
@@ -12583,6 +12596,105 @@ class AccountActionButton extends StatelessWidget {
           ),
           icon: const Icon(Icons.delete_outline_rounded),
           label: const Text('حذف'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ends the account's signed-in session on every device.
+Future<void> signOutAccount(BuildContext context, AppUser user) async {
+  final learn = LearnScope.read(context);
+  try {
+    await learn.repo.updateRowBy(
+      table: 'users',
+      column: 'id',
+      key: user.id,
+      values: {'active_device_id': null},
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('تم إنهاء جلسة ${user.name}')));
+    }
+  } on Object catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+    }
+  }
+}
+
+/// The account's details and its subscriptions, for the admin.
+class AccountInfoDialog extends StatelessWidget {
+  const AccountInfoDialog({required this.user, super.key});
+
+  final AppUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final learn = LearnScope.read(context);
+    String roleText() => switch (user.role) {
+      UserRole.student => 'طالب',
+      UserRole.teacher => 'أستاذ',
+      UserRole.admin => 'إدارة',
+    };
+    return AlertDialog(
+      title: Text(user.name),
+      content: FutureBuilder<List<Object>>(
+        future: Future.wait<Object>([
+          learn.repo.subscriptions(studentId: user.id),
+          learn.repo.groupSubscriptions(studentId: user.id),
+        ]),
+        builder: (context, snap) {
+          final body = <Widget>[
+            Text('الهاتف: ${user.phone}'),
+            Text('الدور: ${roleText()}'),
+            Text(
+              'الحالة: ${user.status == AccountStatus.active
+                  ? 'مفعّل'
+                  : user.status == AccountStatus.blocked
+                  ? 'مجمّد'
+                  : 'بانتظار'}',
+            ),
+            Text(
+              'الجلسة: ${(user.activeDeviceId ?? '').isEmpty ? 'غير مسجّل دخول' : 'مسجّل دخول على جهاز'}',
+            ),
+          ];
+          if (snap.connectionState != ConnectionState.done) {
+            body.add(
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            );
+          } else if (snap.hasData) {
+            final subs = snap.data![0] as List<EpsSubscription>;
+            final groups = snap.data![1] as List<EpsGroupSub>;
+            body.add(const SizedBox(height: 10));
+            body.add(
+              Text(
+                'اشتراكات المواد: ${subs.where((s) => s.status == SubscriptionStatus.active).length} فعّال',
+              ),
+            );
+            body.add(
+              Text(
+                'اشتراكات المجموعات: ${groups.where((g) => g.isActive).length} فعّال',
+              ),
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: body,
+          );
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إغلاق'),
         ),
       ],
     );
