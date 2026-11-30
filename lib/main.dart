@@ -6981,7 +6981,7 @@ class AdminDashboard extends StatelessWidget {
             onTap: () => _open(context, const AdminGroups()),
           ),
           AdminQuickActionData(
-            title: 'نظرة عامة على المجموعات',
+            title: 'مجموعات الدردشة',
             metric: '${learn.chatGroups.length}',
             icon: Icons.forum_rounded,
             color: const Color(0xFF2860C8),

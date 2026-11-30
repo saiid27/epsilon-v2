@@ -195,7 +195,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('كل الأسعار', Icons.price_change_outlined),
     ('طلبات المجموعات', Icons.groups_outlined),
     ('طلبات الباقات', Icons.inventory_2_outlined),
-    ('نظرة عامة على المجموعات', Icons.forum_outlined),
+    ('مجموعات الدردشة', Icons.forum_outlined),
     ('تقييمات الطلاب', Icons.star_outline_rounded),
     ('إدارة المجموعات', Icons.groups_2_rounded),
   ];
@@ -481,7 +481,7 @@ class _AdminConsoleState extends State<AdminConsole> {
                       18 => [const AdminFeatureRequests()],
                       19 => [
                         EpsPrimaryButton(
-                          label: 'نظرة عامة على المجموعات',
+                          label: 'مجموعات الدردشة',
                           icon: Icons.forum_rounded,
                           onPressed: () =>
                               pushPage(context, const ChatListScreen()),

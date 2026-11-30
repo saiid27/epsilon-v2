@@ -323,7 +323,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
     final isAdmin = StoreScope.of(context).currentUser?.role == UserRole.admin;
     return EpsPage(
-      title: isAdmin ? 'نظرة عامة على المجموعات' : 'المجموعات',
+      title: isAdmin ? 'مجموعات الدردشة' : 'المجموعات',
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
