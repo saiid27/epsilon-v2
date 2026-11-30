@@ -88,6 +88,8 @@ class _AdminFeatureRequestsState extends State<AdminFeatureRequests> {
       builder: (c) => AlertDialog(
         content: data.startsWith('data:')
             ? Image.memory(base64Decode(data.split(',').last))
+            : data.startsWith('http')
+            ? Image.network(data)
             : Text(data.isEmpty ? 'لا يوجد وصل' : data),
       ),
     );

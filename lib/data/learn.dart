@@ -1706,6 +1706,29 @@ class LearnRepository {
     });
   }
 
+  /// Uploads a payment receipt as a file and returns its public address.
+  Future<String> uploadPaymentReceipt(Uint8List bytes, String extension) async {
+    final ext = extension.toLowerCase() == 'png'
+        ? 'png'
+        : extension.toLowerCase() == 'webp'
+        ? 'webp'
+        : 'jpg';
+    final mime = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path = 'receipts/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await client.storage
+        .from('payment-receipts')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: mime, upsert: false),
+        );
+    return client.storage.from('payment-receipts').getPublicUrl(path);
+  }
+
   /// Uploads bytes to a storage bucket and reports how many bytes were sent.
   Future<void> uploadWithProgress({
     required String bucket,
