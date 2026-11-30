@@ -77,6 +77,31 @@ class SectionScreen extends StatelessWidget {
         FlatCard(
           onTap: () => pushPage(
             context,
+            SectionPdfsPage(courseId: courseId, sectionTitle: title),
+          ),
+          padding: const EdgeInsets.all(13),
+          child: Row(
+            children: [
+              const Icon(Icons.picture_as_pdf_rounded, color: Eps.blue),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'ملفات PDF للقسم',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: Eps.ink,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, color: Eps.muted),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        FlatCard(
+          onTap: () => pushPage(
+            context,
             CatalogScreen(courseId: courseId, title: title),
           ),
           padding: const EdgeInsets.all(13),
@@ -469,6 +494,52 @@ class _SectionFeatureCheckoutScreenState
               onTap: () => setState(() => methodId = m.id),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The PDF files of every subject in a section, grouped by subject.
+class SectionPdfsPage extends StatelessWidget {
+  const SectionPdfsPage({
+    required this.courseId,
+    required this.sectionTitle,
+    super.key,
+  });
+
+  final String courseId;
+  final String sectionTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final learn = LearnScope.of(context);
+    final subjects = [
+      for (final s in learn.subjects)
+        if (s.courseId == courseId && learn.pdfsFor(s.id).isNotEmpty) s,
+    ];
+    return EpsPage(
+      title: 'ملفات PDF - $sectionTitle',
+      children: [
+        if (subjects.isEmpty)
+          const _EmptyNote('لا توجد ملفات PDF لمواد هذا القسم بعد'),
+        for (final subject in subjects) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 6),
+            child: Text(
+              subject.displayName,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Eps.ink,
+              ),
+            ),
+          ),
+          for (final pdf in learn.pdfsFor(subject.id))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: PdfRow(pdf: pdf),
+            ),
+        ],
       ],
     );
   }
