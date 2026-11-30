@@ -930,7 +930,8 @@ class _RegisterCardState extends State<RegisterCard> {
         password: passwordController.text,
         referral: referralController.text.trim(),
         faculty: facultyName ?? '',
-        courseId: courseId ?? '',
+        // 'أخرى' keeps the student on the whole app, locked until paid.
+        courseId: courseId == 'other' ? '' : (courseId ?? ''),
       );
       if (!mounted) {
         return;
@@ -1014,6 +1015,7 @@ class _RegisterCardState extends State<RegisterCard> {
             items: [
               for (final f in faculties)
                 DropdownMenuItem(value: f.name, child: Text(f.label)),
+              const DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
             ],
             onChanged: (v) => setState(() => facultyName = v),
           ),
@@ -1024,6 +1026,7 @@ class _RegisterCardState extends State<RegisterCard> {
             items: [
               for (final c in StoreScope.of(context).courses)
                 DropdownMenuItem(value: c.id, child: Text(c.title)),
+              const DropdownMenuItem(value: 'other', child: Text('أخرى')),
             ],
             onChanged: (v) => setState(() => courseId = v),
           ),

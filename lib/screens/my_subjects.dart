@@ -65,11 +65,13 @@ class MySubjectsTab extends StatelessWidget {
     final learn = LearnScope.of(context);
     // The subjects of the student's section (locked until paid), plus any paid one.
     final studentCourse = StoreScope.of(context).currentUser?.courseId;
+    // 'أخرى' (no section or faculty found): every subject, locked until paid.
+    final showAll =
+        (learn.profile?.faculty ?? '').trim() == 'أخرى' ||
+        (studentCourse == null || studentCourse.isEmpty);
     final active = [
       for (final s in learn.subjects)
-        if (learn.hasAccess(s.id) ||
-            (studentCourse != null && s.courseId == studentCourse))
-          s,
+        if (showAll || learn.hasAccess(s.id) || s.courseId == studentCourse) s,
     ];
     void openCatalog() => pushPage(context, const SectionsScreen());
     return SafeArea(

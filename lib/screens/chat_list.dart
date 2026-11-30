@@ -93,6 +93,13 @@ List<EpsChatGroup> visibleChatGroups(
   };
   // A student belongs to one faculty: only the groups of that faculty.
   final myFaculty = (learn.profile?.faculty ?? '').trim();
+  // 'أخرى': the student sees every group (locked until paid).
+  if (myFaculty == 'أخرى') {
+    return [
+      for (final g in learn.chatGroups)
+        if (g.active) g,
+    ];
+  }
   return [
     for (final g in learn.chatGroups)
       if (g.active &&
