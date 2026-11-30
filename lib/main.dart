@@ -13057,6 +13057,9 @@ class SecureLessonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final course = store.courseById(lesson.courseId);
+    final learn = LearnScope.of(context);
+    // Only students with access to the subject watch its videos.
+    final watchable = learn.canWatch(learn.subjectIdOfLesson(lesson.id));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -13072,15 +13075,17 @@ class SecureLessonTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LessonDownloadButton(lesson: lesson),
-          const SizedBox(width: 6),
+          if (watchable) LessonDownloadButton(lesson: lesson),
+          if (watchable) const SizedBox(width: 6),
           FilledButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SecureVideoPage(lesson: lesson),
-              ),
-            ),
-            child: const Text('مشاهدة'),
+            onPressed: () => watchable
+                ? Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SecureVideoPage(lesson: lesson),
+                    ),
+                  )
+                : pushPage(context, const UpgradeScreen()),
+            child: Text(watchable ? 'مشاهدة' : 'اشترك'),
           ),
         ],
       ),
@@ -13274,6 +13279,35 @@ class _SecureVideoPageState extends State<SecureVideoPage> {
           return const Scaffold(
             backgroundColor: Colors.black,
             body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final learn = LearnScope.of(context);
+        final watchable = learn.canWatch(
+          learn.subjectIdOfLesson(widget.lesson.id),
+        );
+        // A saved copy plays offline; streaming needs access to the subject.
+        if (snapshot.data == null && !watchable) {
+          return Scaffold(
+            appBar: AppBar(title: Text(widget.lesson.title)),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'هذا الفيديو للمشتركين في المادة فقط.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => pushPage(context, const UpgradeScreen()),
+                      child: const Text('الاشتراك'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         }
         return SecureContentViewerPage(
