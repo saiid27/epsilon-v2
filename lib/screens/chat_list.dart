@@ -74,11 +74,17 @@ List<EpsChatGroup> visibleChatGroups(
     final subjectName = (teacherSubject ?? '').trim();
     bool isMySubject(EpsSubject subject) {
       if (subject.teacherId == userId) return true;
-      // Teachers are linked to a subject by name inside their section.
-      if (subjectName.isEmpty || subject.name.trim() != subjectName) {
-        return false;
-      }
-      return teacherCourseId == null || subject.courseId == teacherCourseId;
+      // Teachers are linked to a subject by its name inside their section.
+      if (subjectName.isEmpty) return false;
+      final names = {
+        subject.name.trim(),
+        subject.nameFr.trim(),
+        subject.displayName.trim(),
+      };
+      if (!names.contains(subjectName)) return false;
+      return teacherCourseId == null ||
+          subject.courseId == null ||
+          subject.courseId == teacherCourseId;
     }
 
     return [
