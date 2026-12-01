@@ -528,6 +528,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   int pollTick = 0;
   bool loadingOlder = false;
   bool hasOlder = true;
+  // Marks the "load older" row at the top of the list.
+  final Object _olderRow = Object();
 
   /// True when the list is at (or very near) its newest message.
   bool get nearBottom =>
@@ -543,7 +545,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0;
     try {
       final older = await repo.chatMessages(g.id, limit: 40, before: before);
-      if (older.isEmpty) hasOlder = false;
+      if (older.isEmpty) {
+        hasOlder = false;
+      }
       if (mounted && older.isNotEmpty) {
         setState(() => messages = mergeMessages(older, messages));
         // Keep the reading position where it was.
@@ -554,8 +558,11 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           }
         });
       }
-    } on Object {
-      // Try again on the next scroll.
+    } on Object catch (e) {
+      if (mounted)
+        setState(
+          () => error = 'تعذر تحميل الرسائل الأقدم: ${friendlyApiError(e)}',
+        );
     } finally {
       loadingOlder = false;
     }
@@ -1254,6 +1261,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final typing = input.text.trim().isNotEmpty;
     // The list: a date line before the first message of each day.
     final rows = <Object>[];
+    // The first row loads the older messages (no reliance on scrolling alone).
+    if (hasOlder && messages.isNotEmpty) rows.add(_olderRow);
     DateTime? lastDay;
     for (final m in messages) {
       final d = m.createdAt.toLocal();
@@ -1367,6 +1376,31 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                           );
                         }
                         final row = rows[i];
+                        if (identical(row, _olderRow)) {
+                          return Center(
+                            child: TextButton.icon(
+                              onPressed: loadingOlder ? null : loadOlder,
+                              icon: loadingOlder
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.expand_less_rounded,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                loadingOlder
+                                    ? 'جارٍ التحميل...'
+                                    : 'تحميل رسائل أقدم',
+                                style: TextStyle(fontSize: 11, color: _accent),
+                              ),
+                            ),
+                          );
+                        }
                         if (row is DateTime) {
                           return _DaySeparator(day: row);
                         }
