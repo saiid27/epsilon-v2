@@ -511,7 +511,12 @@ class _CatalogCard extends StatelessWidget {
             sub.status == SubscriptionStatus.expired ||
             sub.status == SubscriptionStatus.rejected);
     return GestureDetector(
+      // Tapping the subject selects it; a subject already paid for opens its details.
       onTap: () {
+        if (canSelect) {
+          learn.toggleCart(subject.id);
+          return;
+        }
         learn.openSubject(subject.id);
         pushPage(context, SubjectDetailScreen(subjectId: subject.id));
       },
@@ -2112,7 +2117,10 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         );
       }
     } on Object catch (e) {
-      setState(() => error = 'تعذر إرسال الوصل: ${friendlyApiError(e)}\n(التفاصيل: $e)');
+      setState(
+        () =>
+            error = 'تعذر إرسال الوصل: ${friendlyApiError(e)}\n(التفاصيل: $e)',
+      );
     } finally {
       if (mounted) {
         setState(() => sending = false);
