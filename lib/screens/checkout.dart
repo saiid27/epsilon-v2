@@ -2082,27 +2082,30 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         final methodId = widget.paymentMethodId ?? fallbackMethod;
         final ref = refController.text.trim();
         final cart = {...learn.cart};
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SignupOtpScreen(
-              phone: draft.phone,
-              password: draft.password,
-              afterLogin: () async {
-                final user = store.currentUser!;
-                await learn.load(user.id);
-                learn.cart
-                  ..clear()
-                  ..addAll(cart);
-                await learn.submitPayment(
-                  paymentMethodId: methodId,
-                  receiptUrl: dataUri,
-                  transactionRef: ref,
-                );
-                learn.signupDraft = null;
-              },
-            ),
-          ),
+        // The account is active at once (no SMS code): sign in and send the request.
+        final signedIn = await store.login(draft.phone, draft.password);
+        if (!signedIn) {
+          throw StateError(store.lastError ?? 'تعذر الدخول إلى الحساب.');
+        }
+        final user = store.currentUser!;
+        await learn.load(user.id);
+        learn.cart
+          ..clear()
+          ..addAll(cart);
+        await learn.submitPayment(
+          paymentMethodId: methodId,
+          receiptUrl: dataUri,
+          transactionRef: ref,
         );
+        learn.signupDraft = null;
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => const PaymentConfirmationScreen(),
+            ),
+            (route) => route.isFirst,
+          );
+        }
         return;
       }
       await learn.submitPayment(
