@@ -1,22 +1,28 @@
-name: Deploy web preview
+name: Deploy web app (admin panel)
+
+# Builds the Flutter web version of the app and publishes it to the
+# gh-pages branch. The admin panel is part of the app: sign in with an
+# admin account to open it. Runs on pushes to main or from the Actions tab.
+#
+# Pages must be set to: Settings -> Pages -> Source "Deploy from a branch",
+# branch "gh-pages", folder "/ (root)".
 
 on:
   workflow_dispatch:
   push:
-    branches: [ccr-3e135276-npbq5o]
+    branches: [main]
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: web-deploy
   cancel-in-progress: true
 
 jobs:
-  build:
+  web:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -24,20 +30,17 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.50.0'
+          cache: true
 
       - name: Build web
-        run: flutter build web --release --no-web-resources-cdn --base-href /epsilon-v2/
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --base-href /epsilon-v2/
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: build/web
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./build/web
+          force_orphan: true
