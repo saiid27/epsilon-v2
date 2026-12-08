@@ -126,16 +126,6 @@ class SectionScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          _PlanTile(
-            icon: Icons.library_books_rounded,
-            title: 'المواد والاشتراك الكامل',
-            subtitle: 'اشترك في المواد التي تحتاجها',
-            onTap: () => pushPage(
-              context,
-              CatalogScreen(courseId: courseId, title: title),
-            ),
-          ),
         ],
       ),
     );
