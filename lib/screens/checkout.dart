@@ -1296,10 +1296,6 @@ class PlansScreen extends StatelessWidget {
                         onTap: () => learn.selectPlan(plan.code),
                       ),
                     ),
-                // The assistant has its own packages, bought apart from subjects.
-                _AssistantSubscriptionEntry(
-                  onTap: () => pushPage(context, const AssistantPlansScreen()),
-                ),
               ],
             ),
             Positioned(
