@@ -1025,7 +1025,7 @@ class LearnRepository {
                     ? subject.groupPrice
                     : subject.monthlyPrice),
           ),
-          'payment_method_id': paymentMethodId,
+          'payment_method_id': uuidOrNull(paymentMethodId),
           'receipt_url': receiptUrl,
           'transaction_ref': transactionRef,
           'status': 'pending',
@@ -1105,7 +1105,7 @@ class LearnRepository {
       'course_id': courseId,
       'feature': feature,
       'amount': amount,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef,
       'status': 'pending',
@@ -1553,7 +1553,7 @@ class LearnRepository {
       'tier': tier,
       'period': period,
       'amount': amount,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef.trim(),
       'status': 'pending',
@@ -2279,7 +2279,7 @@ class LearnRepository {
       'student_id': studentId,
       'group_id': group.id,
       'amount': group.price,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef,
       'status': 'pending',
@@ -3353,4 +3353,14 @@ class LearnScope extends InheritedNotifier<LearnStore> {
 
   static LearnStore read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<LearnScope>()!.notifier!;
+}
+
+/// A payment method id must be a real database id; a placeholder ('default')
+/// becomes null so the request still goes through.
+String? uuidOrNull(String? value) {
+  final v = value?.trim() ?? '';
+  final isUuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  ).hasMatch(v);
+  return isUuid ? v : null;
 }
