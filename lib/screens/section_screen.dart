@@ -38,67 +38,188 @@ class SectionScreen extends StatelessWidget {
           final bo = learn.canOpenGroup(b) ? 0 : 1;
           return ao.compareTo(bo);
         });
-    return EpsPage(
-      title: title,
-      children: [
-        if ((section?.description ?? '').isNotEmpty)
-          Text(
-            section!.description,
-            style: const TextStyle(fontSize: 11, color: Eps.muted),
-          ),
-        const SizedBox(height: 12),
-        _SectionPackageCard(
-          courseId: courseId,
-          sectionTitle: title,
-          feature: 'pkg_groups',
-          name: 'المجموعات',
-          items: const [
-            'PDF المواد',
-            'البث المباشر والحصص المجدولة',
-            'مجموعات المواد مع الأساتذة',
-          ],
-          icon: Icons.groups_rounded,
-          tint: const Color(0xFFEAF0FD),
-          price: prices['pkg_groups'] ?? 0,
-          extra: _GroupsList(groups: groups, subjects: subjects),
-        ),
-        const SizedBox(height: 10),
-        _SectionPackageCard(
-          courseId: courseId,
-          sectionTitle: title,
-          feature: 'pkg_videos',
-          name: 'الاشتراك',
-          items: const ['الفيديوهات المسجلة', 'PDF المواد'],
-          icon: Icons.play_circle_rounded,
-          tint: const Color(0xFFFFF1E6),
-          price: prices['pkg_videos'] ?? 0,
-        ),
-        const SizedBox(height: 10),
-        FlatCard(
-          onTap: () => pushPage(
-            context,
-            CatalogScreen(courseId: courseId, title: title),
-          ),
-          padding: const EdgeInsets.all(13),
-          child: Row(
+    return Scaffold(
+      backgroundColor: const Color(0xFFEEF2FD),
+      appBar: EpsilonAppBar(title: title, showLogout: false),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+        children: [
+          // Header: the choice of the plan, as in the design.
+          Row(
             children: [
-              const Icon(Icons.library_books_rounded, color: Eps.blue),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'المواد والاشتراك الكامل',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: Eps.ink,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'اختيار الخطة',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0B1F6B),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      section?.description.isNotEmpty == true
+                          ? section!.description
+                          : 'اختر الخطة المناسبة لك للاستفادة من محتوى القسم',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.6,
+                        color: Color(0xFF4A5A8A),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Icon(Icons.chevron_left_rounded, color: Eps.muted),
+              const SizedBox(width: 10),
+              Image.asset('assets/home/graduation.png', width: 110),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _PlanTile(
+            icon: Icons.groups_rounded,
+            title: 'المجموعات',
+            subtitle: 'مجموعات الأساتذة والطلاب',
+            onTap: () => pushPage(
+              context,
+              SectionPackagePage(
+                title: 'المجموعات',
+                child: _SectionPackageCard(
+                  courseId: courseId,
+                  sectionTitle: title,
+                  feature: 'pkg_groups',
+                  name: 'المجموعات',
+                  items: const [
+                    'PDF المواد',
+                    'البث المباشر والحصص المجدولة',
+                    'مجموعات المواد مع الأساتذة',
+                  ],
+                  icon: Icons.groups_rounded,
+                  tint: const Color(0xFFDCE6FF),
+                  price: prices['pkg_groups'] ?? 0,
+                  extra: _GroupsList(groups: groups, subjects: subjects),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _PlanTile(
+            icon: Icons.play_arrow_rounded,
+            title: 'المحاضرات والدروس',
+            subtitle: 'اختر المواد التي تريد مشاهدة دروسها',
+            // The subjects of the section, to choose from.
+            onTap: () => pushPage(
+              context,
+              CatalogScreen(courseId: courseId, title: title),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One choice of the plan: a tinted icon, a title, a subtitle and an arrow.
+class _PlanTile extends StatelessWidget {
+  const _PlanTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      elevation: 0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1A1F3C88),
+                blurRadius: 18,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCE6FF),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(icon, color: const Color(0xFF1747D6), size: 34),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0B1F6B),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF6B7AA3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, color: Color(0xFF1747D6)),
             ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+/// The details of one plan (what it includes, its price and the subscribe button).
+class SectionPackagePage extends StatelessWidget {
+  const SectionPackagePage({
+    required this.title,
+    required this.child,
+    super.key,
+  });
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFEEF2FD),
+      appBar: EpsilonAppBar(title: title, showLogout: false),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [child],
+      ),
     );
   }
 }
@@ -469,6 +590,52 @@ class _SectionFeatureCheckoutScreenState
               onTap: () => setState(() => methodId = m.id),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The PDF files of every subject in a section, grouped by subject.
+class SectionPdfsPage extends StatelessWidget {
+  const SectionPdfsPage({
+    required this.courseId,
+    required this.sectionTitle,
+    super.key,
+  });
+
+  final String courseId;
+  final String sectionTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final learn = LearnScope.of(context);
+    final subjects = [
+      for (final s in learn.subjects)
+        if (s.courseId == courseId && learn.pdfsFor(s.id).isNotEmpty) s,
+    ];
+    return EpsPage(
+      title: 'ملفات PDF - $sectionTitle',
+      children: [
+        if (subjects.isEmpty)
+          const _EmptyNote('لا توجد ملفات PDF لمواد هذا القسم بعد'),
+        for (final subject in subjects) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 6),
+            child: Text(
+              subject.displayName,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Eps.ink,
+              ),
+            ),
+          ),
+          for (final pdf in learn.pdfsFor(subject.id))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: PdfRow(pdf: pdf),
+            ),
+        ],
       ],
     );
   }

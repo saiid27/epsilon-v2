@@ -63,7 +63,16 @@ class MySubjectsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    final active = learn.activeSubjects;
+    // The subjects of the student's section (locked until paid), plus any paid one.
+    final studentCourse = StoreScope.of(context).currentUser?.courseId;
+    // 'أخرى' (no section or faculty found): every subject, locked until paid.
+    final showAll =
+        (learn.profile?.faculty ?? '').trim() == 'أخرى' ||
+        (studentCourse == null || studentCourse.isEmpty);
+    final active = [
+      for (final s in learn.subjects)
+        if (showAll || learn.hasAccess(s.id) || s.courseId == studentCourse) s,
+    ];
     void openCatalog() => pushPage(context, const SectionsScreen());
     return SafeArea(
       bottom: false,
@@ -380,16 +389,29 @@ class _ActiveSubjectTile extends StatelessWidget {
     final learn = LearnScope.of(context);
     final progress = learn.progressFor(subject.id);
     final teacher = learn.teacherById(subject.teacherId);
+    final locked = !learn.canWatch(subject.id);
     return FlatCard(
       radius: 16,
       onTap: () {
+        // A locked subject opens the subscription choices.
+        if (locked) {
+          pushPage(context, const SectionsScreen());
+          return;
+        }
         learn.openSubject(subject.id);
         pushPage(context, CourseScreen(subjectId: subject.id));
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SubjectMark(subject: subject, size: 44),
+          Row(
+            children: [
+              SubjectMark(subject: subject, size: 44),
+              const Spacer(),
+              if (locked)
+                const Icon(Icons.lock_rounded, size: 18, color: Eps.muted),
+            ],
+          ),
           const Spacer(),
           Text(
             subject.name,

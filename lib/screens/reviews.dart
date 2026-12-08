@@ -11,39 +11,125 @@ class StudentReviews extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    if (sample != null) return _list(sample!);
+    if (sample != null) return _list(context, sample!);
     return FutureBuilder<List<EpsReview>>(
       future: learn.repo.visibleReviews(),
-      builder: (context, snap) => _list(snap.data ?? const <EpsReview>[]),
+      builder: (context, snap) =>
+          _list(context, snap.data ?? const <EpsReview>[]),
     );
   }
 
-  Widget _list(List<EpsReview> list) {
+  Widget _list(BuildContext context, List<EpsReview> list) {
     if (list.isEmpty) return const SizedBox.shrink();
+    // Two or three reviews here; the "+" opens all of them.
+    final shown = list.take(3).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'ماذا يقول طلابنا',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-              color: Eps.ink,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'ماذا يقول طلابنا',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: Eps.ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    pushPage(context, AllStudentReviewsPage(reviews: list)),
+                child: const Text('+ عرض الكل'),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           SizedBox(
             height: 132,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: list.length,
+              itemCount: shown.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, i) => _ReviewCard(review: list[i]),
+              itemBuilder: (context, i) => _ReviewCard(review: shown[i]),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Every approved review of the app.
+class AllStudentReviewsPage extends StatelessWidget {
+  const AllStudentReviewsPage({required this.reviews, super.key});
+
+  final List<EpsReview> reviews;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FF),
+      appBar: const EpsilonAppBar(title: 'تقييمات الطلاب', showLogout: false),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: reviews.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          final r = reviews[i];
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(Eps.radius),
+              boxShadow: Eps.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        r.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: Eps.ink,
+                        ),
+                      ),
+                    ),
+                    for (var k = 0; k < 5; k++)
+                      Icon(
+                        k < r.rating
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 14,
+                        color: const Color(0xFFF1B91C),
+                      ),
+                  ],
+                ),
+                if (r.role.isNotEmpty)
+                  Text(
+                    r.role,
+                    style: const TextStyle(fontSize: 11, color: Eps.blue),
+                  ),
+                const SizedBox(height: 6),
+                Text(
+                  r.text,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Eps.muted,
+                    height: 1.6,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -129,6 +215,30 @@ class _RateAppScreenState extends State<RateAppScreen> {
   bool sending = false;
   bool sent = false;
   String error = '';
+  // The student's review already sent: it is edited, not sent again.
+  EpsReview? mine;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final learn = LearnScope.read(context);
+      final uid = learn.userId;
+      if (uid == null) return;
+      try {
+        final r = await learn.repo.myAppReview(uid);
+        if (mounted && r != null) {
+          setState(() {
+            mine = r;
+            stars = r.rating;
+            text.text = r.text;
+          });
+        }
+      } on Object {
+        // Sends as a new review if the old one cannot be read.
+      }
+    });
+  }
 
   Future<void> send() async {
     final learn = LearnScope.read(context);
@@ -144,16 +254,27 @@ class _RateAppScreenState extends State<RateAppScreen> {
     });
     try {
       final p = learn.profile;
-      await learn.repo.submitAppReview(
-        userId: uid,
-        name: p?.name ?? 'طالب',
-        role: [
-          p?.faculty ?? '',
-          p?.level ?? '',
-        ].where((e) => e.isNotEmpty).join(' · '),
-        text: text.text,
-        rating: stars,
-      );
+      final role = [
+        p?.faculty ?? '',
+        p?.level ?? '',
+      ].where((e) => e.isNotEmpty).join(' · ');
+      final old = mine;
+      if (old != null) {
+        await learn.repo.updateAppReview(
+          id: old.id,
+          text: text.text,
+          rating: stars,
+          role: role,
+        );
+      } else {
+        await learn.repo.submitAppReview(
+          userId: uid,
+          name: p?.name ?? 'طالب',
+          role: role,
+          text: text.text,
+          rating: stars,
+        );
+      }
       if (mounted) setState(() => sent = true);
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
@@ -230,7 +351,9 @@ class _RateAppScreenState extends State<RateAppScreen> {
             ),
           const SizedBox(height: 12),
           EpsPrimaryButton(
-            label: sending ? 'جارٍ الإرسال' : 'إرسال التقييم',
+            label: sending
+                ? 'جارٍ الإرسال'
+                : (mine != null ? 'تعديل التقييم' : 'إرسال التقييم'),
             icon: Icons.send_rounded,
             onPressed: sending ? null : send,
           ),
@@ -374,6 +497,40 @@ class _AdminReviewsState extends State<AdminReviews> {
     await load();
   }
 
+  /// Deletes a review, so the student can send it again.
+  Future<void> remove(EpsReview r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف التقييم؟'),
+        content: const Text('سيُحذف نهائياً، ويستطيع الطالب إرساله من جديد.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف', style: TextStyle(color: Eps.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (!mounted) return;
+    final learn = LearnScope.read(context);
+    try {
+      await learn.repo.deleteReview(r.id);
+      await load();
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return EpsPage(
@@ -421,6 +578,14 @@ class _AdminReviewsState extends State<AdminReviews> {
                         ),
                       ),
                       Switch(value: r.visible, onChanged: (v) => toggle(r, v)),
+                      IconButton(
+                        tooltip: 'حذف التقييم',
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: Eps.red,
+                        ),
+                        onPressed: () => remove(r),
+                      ),
                     ],
                   ),
                   Text(

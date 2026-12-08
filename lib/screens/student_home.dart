@@ -436,6 +436,31 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               onBell: () => pushPage(context, const StudentNotificationsPage()),
             ),
             const HomeBanner(),
+            // Rate the app: visible on the main screen.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: FlatCard(
+                radius: 16,
+                onTap: () => pushPage(context, const RateAppScreen()),
+                child: const Row(
+                  children: [
+                    Icon(Icons.star_rounded, color: Color(0xFFF1B91C)),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'قيّم التطبيق',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Eps.ink,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.chevron_left_rounded, color: Eps.muted),
+                  ],
+                ),
+              ),
+            ),
             if (!learn.isSubscribed) ...[
               _UpgradeCard(
                 onTap: () => pushPage(context, const UpgradeScreen()),

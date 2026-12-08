@@ -62,6 +62,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   EpsChatMessage? replyingTo;
   bool loading = true;
   bool sending = false;
+  // A video being uploaded: it shows in the chat with its progress.
+  _PendingVideo? pendingVideo;
   // The staff writes the next message as the lesson topic.
   bool topicMode = false;
   String error = '';
@@ -72,7 +74,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   @override
   void initState() {
     super.initState();
-    loadChatLook();
+    scroll.addListener(() {
+      // Near the top: load the older messages.
+      if (scroll.hasClients && scroll.position.pixels < 240) {
+        loadOlder();
+      }
+    });
     playerSub = player.onPlayerStateChanged.listen((st) {
       if (!mounted) return;
       if (st == PlayerState.completed || st == PlayerState.stopped) {
@@ -109,6 +116,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     poll?.cancel();
     recorder.dispose();
     player.dispose();
+    sendPlayer.dispose();
     input.dispose();
     scroll.dispose();
     super.dispose();
@@ -232,31 +240,29 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 pickDocument();
               },
             ),
-            // Videos are the teacher's: the students send text, photos and voice.
-            if (isStaff)
-              ListTile(
-                leading: Icon(Icons.video_library_outlined, color: _accent),
-                title: Text(
-                  'فيديو من المعرض',
-                  style: TextStyle(color: chatLook.value.text),
-                ),
-                onTap: () {
-                  Navigator.pop(c);
-                  pickVideo(ImageSource.gallery);
-                },
+            // Everyone in the group can send a video (up to 50 MB).
+            ListTile(
+              leading: Icon(Icons.video_library_outlined, color: _accent),
+              title: Text(
+                'فيديو من المعرض',
+                style: TextStyle(color: chatLook.value.text),
               ),
-            if (isStaff)
-              ListTile(
-                leading: Icon(Icons.videocam_outlined, color: _accent),
-                title: Text(
-                  'تسجيل فيديو الآن',
-                  style: TextStyle(color: chatLook.value.text),
-                ),
-                onTap: () {
-                  Navigator.pop(c);
-                  pickVideo(ImageSource.camera);
-                },
+              onTap: () {
+                Navigator.pop(c);
+                pickVideo(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.videocam_outlined, color: _accent),
+              title: Text(
+                'تسجيل فيديو الآن',
+                style: TextStyle(color: chatLook.value.text),
               ),
+              onTap: () {
+                Navigator.pop(c);
+                pickVideo(ImageSource.camera);
+              },
+            ),
           ],
         ),
       ),
@@ -283,29 +289,94 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       final ext = picked.name.contains('.')
           ? picked.name.split('.').last
           : 'mp4';
+      final pending = _PendingVideo(name: picked.name, total: bytes.length);
       setState(() {
         sending = true;
         error = '';
+        pendingVideo = pending;
       });
+      scrollToEnd();
+      final caption = input.text;
       await repo.sendChatVideo(
         groupId: g0.id,
         senderId: user.id,
         senderName: user.name,
         bytes: bytes,
         extension: ext,
-        caption: input.text,
+        caption: caption,
+        onProgress: (sent, total) {
+          if (mounted) setState(() => pending.sent = sent);
+        },
       );
       input.clear();
+      if (mounted) setState(() => pendingVideo = null);
       await refresh();
     } on Object catch (e) {
-      if (mounted) setState(() => error = friendlyApiError(e));
+      if (mounted) {
+        setState(() {
+          final p = pendingVideo;
+          if (p != null) {
+            p.error = friendlyApiError(e);
+          } else {
+            error = friendlyApiError(e);
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
   }
 
   /// Choose the look of the chat: dark (Tajawal), day (Cairo), or pinned (Almarai).
+  /// The teacher or admin sets the look for everyone in the group.
+  Future<void> saveGroupLook(ChatLook look) async {
+    final g = group;
+    if (g == null) return;
+    try {
+      await repo.updateChatGroup(g.id, chatLook: look.id);
+      chatLook.value = look;
+      await load();
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  /// Shows a reminder when the monthly group subscription ends within 5 days.
+  Widget? renewBadge() {
+    if (isStaff) return null;
+    final days = LearnScope.of(context).groupRenewDaysLeft(widget.group.id);
+    if (days == null) return null;
+    return Container(
+      margin: EdgeInsets.only(top: 3),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: Color(0xFFF5B942),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        'متبقي $days ${days == 1 ? 'يوم' : 'أيام'} • جدّد اشتراكك لكي لا تفقد الخدمة',
+        style: TextStyle(
+          color: Color(0xFF3A2A00),
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
   void pickLook() {
+    if (ChatLook.all.length == 1) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('كل المحادثات بلون واحد.')));
+      return;
+    }
+    if (!isStaff) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الأستاذ هو من يختار لون المحادثة.')),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       builder: (c) => SafeArea(
@@ -322,9 +393,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   trailing: current.id == look.id
                       ? const Icon(Icons.check_rounded, color: Eps.blue)
                       : null,
-                  onTap: () {
-                    saveChatLook(look);
+                  onTap: () async {
                     Navigator.pop(c);
+                    await saveGroupLook(look);
                   },
                 ),
             ],
@@ -418,25 +489,31 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
     try {
       final g = await repo.chatGroupById(widget.group.id);
-      final list = await repo.chatMessages(g.id);
+      // Only the newest messages: the rest load when the student scrolls up.
+      final wasShowing = messages.isNotEmpty;
+      final list = await repo.chatMessages(g.id, limit: 80);
+      final merged = mergeMessages(messages, list);
       final r = await repo.chatReactions([for (final m in list) m.id]);
       final pv = await repo.pollVotes([
         for (final m in list)
           if (m.pollQuestion.isNotEmpty) m.id,
       ]);
-      await ChatCache.save(g.id, list);
-      final who = await repo.usersById([for (final m in list) m.senderId]);
+      await ChatCache.save(g.id, merged);
+      final who = await repo.usersById([for (final m in merged) m.senderId]);
+      // The group's own color applies to everyone in it.
+      chatLook.value = ChatLook.byId(g.chatLook);
       if (mounted) {
         setState(() {
           people = who;
           group = g;
-          messages = list;
+          // Merge instead of replacing: what is shown stays on screen.
+          messages = merged;
           reactions = groupReactions(r);
           pollVotes = groupPollVotes(pv);
           loading = false;
           error = '';
         });
-        scrollToEnd(animated: false);
+        if (!wasShowing) scrollToEnd(animated: false);
       }
     } on Object catch (e) {
       if (mounted) {
@@ -445,6 +522,49 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           error = 'تعذر فتح المجموعة: ${friendlyApiError(e)}';
         });
       }
+    }
+  }
+
+  int pollTick = 0;
+  bool loadingOlder = false;
+  bool hasOlder = true;
+  // Marks the "load older" row at the top of the list.
+  final Object _olderRow = Object();
+
+  /// True when the list is at (or very near) its newest message.
+  bool get nearBottom =>
+      !scroll.hasClients ||
+      scroll.position.maxScrollExtent - scroll.position.pixels < 160;
+
+  /// Older messages, a page at a time, when the student scrolls to the top.
+  Future<void> loadOlder() async {
+    final g = group;
+    if (g == null || loadingOlder || !hasOlder || messages.isEmpty) return;
+    loadingOlder = true;
+    final before = messages.first.createdAt;
+    final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0;
+    try {
+      final older = await repo.chatMessages(g.id, limit: 40, before: before);
+      if (older.isEmpty) {
+        hasOlder = false;
+      }
+      if (mounted && older.isNotEmpty) {
+        setState(() => messages = mergeMessages(older, messages));
+        // Keep the reading position where it was.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (scroll.hasClients) {
+            final added = scroll.position.maxScrollExtent - oldExtent;
+            scroll.jumpTo(scroll.position.pixels + added);
+          }
+        });
+      }
+    } on Object catch (e) {
+      if (mounted)
+        setState(
+          () => error = 'تعذر تحميل الرسائل الأقدم: ${friendlyApiError(e)}',
+        );
+    } finally {
+      loadingOlder = false;
     }
   }
 
@@ -464,6 +584,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       final last = messages.isEmpty ? null : messages.last.createdAt;
       final fresh = await repo.chatMessages(g.id, after: last);
       final lockNow = await repo.chatGroupById(widget.group.id);
+      // Nothing new: do not rebuild the screen (it must stay still).
+      final changed =
+          fresh.isNotEmpty ||
+          lockNow.locked != g.locked ||
+          lockNow.active != g.active ||
+          lockNow.name != g.name ||
+          lockNow.description != g.description;
+      // Reactions and poll votes refresh about every 30 seconds when nothing new arrives.
+      pollTick++;
+      if (!changed && pollTick % 8 != 0) return;
+      final merged = mergeMessages(messages, fresh);
       final r = await repo.chatReactions([for (final m in messages) m.id]);
       final pv = await repo.pollVotes([
         for (final m in [...messages, ...fresh])
@@ -475,12 +606,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       if (mounted) {
         setState(() {
           people = {...people, ...newPeople};
-          messages = [...messages, ...fresh];
+          messages = merged;
           group = lockNow;
           reactions = groupReactions(r);
           pollVotes = groupPollVotes(pv);
         });
-        if (fresh.isNotEmpty) scrollToEnd();
+        // Follow the newest message only when the student is already at the bottom.
+        if (fresh.isNotEmpty && nearBottom) scrollToEnd();
       }
     } on Object {
       // A missed poll is retried in a few seconds.
@@ -636,7 +768,70 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  /// The student edits or deletes the messages they sent; staff delete any.
+  Future<void> editMessage(EpsChatMessage m) async {
+    final controller = TextEditingController(text: m.body);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('تعديل الرسالة'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || controller.text.trim().isEmpty) return;
+    try {
+      await repo.updateChatMessageBody(m.id, controller.text);
+      await refresh();
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  Future<void> removeMessage(EpsChatMessage m) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف الرسالة؟'),
+        content: const Text('ستُحذف للجميع ولا يمكن استرجاعها.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await repo.deleteChatMessage(m.id);
+      if (mounted) {
+        setState(() => messages = messages.where((x) => x.id != m.id).toList());
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
   void showReactions(EpsChatMessage m) {
+    final mine = me?.id == m.senderId;
     showModalBottomSheet<void>(
       context: context,
       builder: (c) => SafeArea(
@@ -647,6 +842,24 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             spacing: 14,
             runSpacing: 14,
             children: [
+              if (mine && m.body.isNotEmpty && m.imageUrl.isEmpty)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    editMessage(m);
+                  },
+                  icon: Icon(Icons.edit_outlined),
+                  label: Text('تعديل'),
+                ),
+              if (mine || isStaff)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(c);
+                    removeMessage(m);
+                  },
+                  icon: Icon(Icons.delete_outline_rounded, color: Colors.red),
+                  label: Text('حذف', style: TextStyle(color: Colors.red)),
+                ),
               TextButton.icon(
                 onPressed: () {
                   Navigator.pop(c);
@@ -885,6 +1098,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     );
   }
 
+  /// The short sound played when a message is sent.
+  final sendPlayer = AudioPlayer();
+
+  void playSendSound() {
+    try {
+      sendPlayer.play(AssetSource('sounds/send.wav'));
+    } on Object {
+      // Sound is optional.
+    }
+  }
+
   Future<void> playVoice(String url) async {
     // Tapping the note that is playing stops it.
     if (playingVoice == url) {
@@ -951,6 +1175,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       replyingTo = null;
       topicMode = false;
       input.clear();
+      playSendSound();
       await refresh();
     } on Object catch (e) {
       if (mounted) {
@@ -1014,7 +1239,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final g = group;
     if (g == null) return;
     try {
-      await repo.setChatLocked(g.id, !g.locked);
+      final user = me;
+      await repo.setChatLockedAnnounced(
+        groupId: g.id,
+        senderId: user?.id ?? '',
+        senderName: user?.name ?? '',
+        locked: !g.locked,
+      );
       await load();
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
@@ -1030,6 +1261,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final typing = input.text.trim().isNotEmpty;
     // The list: a date line before the first message of each day.
     final rows = <Object>[];
+    // The first row loads the older messages (no reliance on scrolling alone).
+    if (hasOlder && messages.isNotEmpty) rows.add(_olderRow);
     DateTime? lastDay;
     for (final m in messages) {
       final d = m.createdAt.toLocal();
@@ -1078,6 +1311,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                             '${online > 0 ? '$online متصل • ' : ''}${locked ? 'مقفلة • الأستاذ يتكلم' : 'مفتوحة للأسئلة'}',
                             style: TextStyle(color: _muted, fontSize: 11),
                           ),
+                          ?renewBadge(),
                         ],
                       ),
                     ),
@@ -1124,48 +1358,91 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
               Expanded(child: Center(child: CircularProgressIndicator()))
             else
               Expanded(
-                child: ListView.builder(
-                  controller: scroll,
-                  padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) {
-                    final row = rows[i];
-                    if (row is DateTime) {
-                      return _DaySeparator(day: row);
-                    }
-                    final m = row as EpsChatMessage;
-                    final idx = messages.indexOf(m);
-                    final prev = idx > 0 ? messages[idx - 1] : null;
-                    // Same sender within 5 minutes: no repeated name, like WhatsApp.
-                    final sameRun =
-                        prev != null &&
-                        prev.senderId == m.senderId &&
-                        m.createdAt.difference(prev.createdAt).inMinutes < 5;
-                    final who = people[m.senderId];
-                    return _Bubble(
-                      message: m,
-                      playingVoice: playingVoice,
-                      openedVoices: openedVoices,
-                      avatarName: who?.name ?? m.senderName,
-                      avatarPhoto: who?.photo ?? '',
-                      mine: user != null && m.senderId == user.id,
-                      reactions: reactions[m.id] ?? [],
-                      quoted: m.replyTo == null
-                          ? null
-                          : messages
-                                .where((x) => x.id == m.replyTo)
-                                .firstOrNull,
-                      showName: !sameRun,
-                      votes: pollVotes[m.id] ?? const [],
-                      myVote: pollVotes[m.id]
-                          ?.where((v) => v.userId == user?.id)
-                          .firstOrNull
-                          ?.option,
-                      onVote: m.pollQuestion.isEmpty ? null : (i) => vote(m, i),
-                      onLongPress: () => showReactions(m),
-                      onPlay: playVoice,
-                    );
-                  },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (chatLook.value.id == 'blue')
+                      CustomPaint(painter: _WallPatternPainter()),
+                    ListView.builder(
+                      controller: scroll,
+                      padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
+                      itemCount: rows.length + (pendingVideo == null ? 0 : 1),
+                      itemBuilder: (context, i) {
+                        if (i >= rows.length) {
+                          return _PendingVideoBubble(
+                            pending: pendingVideo!,
+                            onDismiss: () =>
+                                setState(() => pendingVideo = null),
+                          );
+                        }
+                        final row = rows[i];
+                        if (identical(row, _olderRow)) {
+                          return Center(
+                            child: TextButton.icon(
+                              onPressed: loadingOlder ? null : loadOlder,
+                              icon: loadingOlder
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.expand_less_rounded,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                loadingOlder
+                                    ? 'جارٍ التحميل...'
+                                    : 'تحميل رسائل أقدم',
+                                style: TextStyle(fontSize: 11, color: _accent),
+                              ),
+                            ),
+                          );
+                        }
+                        if (row is DateTime) {
+                          return _DaySeparator(day: row);
+                        }
+                        final m = row as EpsChatMessage;
+                        final idx = messages.indexOf(m);
+                        final prev = idx > 0 ? messages[idx - 1] : null;
+                        // Same sender within 5 minutes: no repeated name, like WhatsApp.
+                        final sameRun =
+                            prev != null &&
+                            prev.senderId == m.senderId &&
+                            m.createdAt.difference(prev.createdAt).inMinutes <
+                                5;
+                        final who = people[m.senderId];
+                        return _Bubble(
+                          message: m,
+                          playingVoice: playingVoice,
+                          openedVoices: openedVoices,
+                          onReply: () => setState(() => replyingTo = m),
+                          avatarName: who?.name ?? m.senderName,
+                          avatarPhoto: who?.photo ?? '',
+                          mine: user != null && m.senderId == user.id,
+                          reactions: reactions[m.id] ?? [],
+                          quoted: m.replyTo == null
+                              ? null
+                              : messages
+                                    .where((x) => x.id == m.replyTo)
+                                    .firstOrNull,
+                          showName: !sameRun,
+                          votes: pollVotes[m.id] ?? const [],
+                          myVote: pollVotes[m.id]
+                              ?.where((v) => v.userId == user?.id)
+                              .firstOrNull
+                              ?.option,
+                          onVote: m.pollQuestion.isEmpty
+                              ? null
+                              : (i) => vote(m, i),
+                          onLongPress: () => showReactions(m),
+                          onPlay: playVoice,
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             if (replyingTo != null)
@@ -1262,12 +1539,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               minLines: 1,
                               maxLines: 4,
                               onChanged: (_) => setState(() {}),
-                              style: TextStyle(color: chatLook.value.text),
+                              // The box sits on the look's bar color: light text.
+                              style: TextStyle(color: Colors.white),
+                              cursorColor: Colors.white,
                               decoration: InputDecoration(
+                                // The app theme fills inputs with white: keep this one clear.
+                                filled: true,
+                                fillColor: Colors.transparent,
                                 hintText: isStaff
                                     ? 'اكتب للمجموعة'
                                     : 'اطرح سؤالك',
-                                hintStyle: TextStyle(color: _muted),
+                                hintStyle: TextStyle(color: Colors.white70),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
@@ -1343,6 +1625,7 @@ class _Bubble extends StatelessWidget {
     required this.onPlay,
     this.playingVoice,
     this.openedVoices = const {},
+    this.onReply,
     this.quoted,
     this.showName = true,
     this.avatarName = '',
@@ -1366,6 +1649,8 @@ class _Bubble extends StatelessWidget {
   final void Function(String url) onPlay;
   final String? playingVoice;
   final Set<String> openedVoices;
+  // Answers this message (a reply shows the message it answers).
+  final VoidCallback? onReply;
 
   static const _nameColors = [
     Color(0xFF53BDEB),
@@ -1501,6 +1786,7 @@ class _Bubble extends StatelessWidget {
                             playing: playingVoice == message.audioUrl,
                             opened: openedVoices.contains(message.audioUrl),
                             onPlay: () => onPlay(message.audioUrl),
+                            onReply: onReply,
                           ),
                         if (message.fileUrl.isNotEmpty)
                           GestureDetector(
@@ -1542,27 +1828,7 @@ class _Bubble extends StatelessWidget {
                             ),
                           ),
                         if (message.videoUrl.isNotEmpty)
-                          GestureDetector(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (c) =>
-                                  _VideoDialog(url: message.videoUrl),
-                            ),
-                            child: Container(
-                              width: 220,
-                              height: 130,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Colors.black,
-                                borderRadius: BorderRadius.circular(7),
-                              ),
-                              child: const Icon(
-                                Icons.play_circle_fill_rounded,
-                                color: Colors.white,
-                                size: 52,
-                              ),
-                            ),
-                          ),
+                          _ChatVideoDownload(message: message),
                         if (message.imageUrl.isNotEmpty)
                           GestureDetector(
                             onTap: () => Navigator.of(context).push(
@@ -1593,6 +1859,8 @@ class _Bubble extends StatelessWidget {
                                 message.imageUrl,
                                 fit: BoxFit.cover,
                                 width: 230,
+                                // A fixed height so the bubble does not jump when the image loads.
+                                height: 230,
                               ),
                             ),
                           ),
@@ -1630,7 +1898,7 @@ class _Bubble extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
-                            timeText,
+                            message.edited ? 'معدّلة • $timeText' : timeText,
                             style: TextStyle(
                               fontSize: 10,
                               color: mine ? Colors.white70 : _muted,
@@ -1750,7 +2018,10 @@ class _VoiceRow extends StatelessWidget {
     required this.playing,
     required this.opened,
     required this.onPlay,
+    this.onReply,
   });
+
+  final VoidCallback? onReply;
 
   final String seed;
   final int seconds;
@@ -1785,6 +2056,13 @@ class _VoiceRow extends StatelessWidget {
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
           style: TextStyle(fontSize: 11, color: Color(0xFF8696A0)),
         ),
+        if (onReply != null)
+          IconButton(
+            tooltip: 'رد على الرسالة الصوتية',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.reply_rounded, size: 20, color: Color(0xFF8696A0)),
+            onPressed: onReply,
+          ),
         if (opened) ...[
           SizedBox(width: 6),
           Text(
@@ -1834,9 +2112,11 @@ class _WavePainter extends CustomPainter {
 
 /// Plays a chat video in a dialog.
 class _VideoDialog extends StatefulWidget {
-  const _VideoDialog({required this.url});
+  const _VideoDialog({required this.url, this.localPath});
 
   final String url;
+  // A saved copy on the phone, played without internet.
+  final String? localPath;
 
   @override
   State<_VideoDialog> createState() => _VideoDialogState();
@@ -1844,7 +2124,9 @@ class _VideoDialog extends StatefulWidget {
 
 class _VideoDialogState extends State<_VideoDialog> {
   late final VideoPlayerController controller =
-      VideoPlayerController.networkUrl(Uri.parse(widget.url))
+      (widget.localPath != null
+            ? VideoPlayerController.file(File(widget.localPath!))
+            : VideoPlayerController.networkUrl(Uri.parse(widget.url)))
         ..initialize().then((_) {
           if (mounted) setState(() {});
           controller.play();
@@ -2074,4 +2356,246 @@ class _LevelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _LevelPainter old) => true;
+}
+
+/// A video being uploaded, with how much of it has been sent.
+class _PendingVideo {
+  _PendingVideo({required this.name, required this.total});
+
+  final String name;
+  final int total;
+  int sent = 0;
+  String error = '';
+}
+
+/// The uploading video, shown in the chat as an outgoing message.
+class _PendingVideoBubble extends StatelessWidget {
+  const _PendingVideoBubble({required this.pending, required this.onDismiss});
+
+  final _PendingVideo pending;
+  final VoidCallback onDismiss;
+
+  static String mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = pending.total == 0
+        ? 0.0
+        : (pending.sent / pending.total).clamp(0.0, 1.0);
+    final percent = (fraction * 100).round();
+    final failed = pending.error.isNotEmpty;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: GestureDetector(
+        onTap: failed ? onDismiss : null,
+        child: Container(
+          margin: EdgeInsets.only(bottom: 8, left: 40),
+          padding: EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: chatLook.value.outgoing,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: failed
+              ? Text(
+                  '${pending.error}\nاضغط للإغلاق',
+                  style: TextStyle(color: Colors.white, fontSize: 12),
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: fraction,
+                            strokeWidth: 4,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                          ),
+                          Text(
+                            '$percent%',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'جاري إرسال الفيديو',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${mb(pending.sent)} / ${mb(pending.total)} ميغابايت',
+                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A faint dot pattern on the dark wallpaper (our own, not a copy).
+class _WallPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0x142F5BD3);
+    const step = 34.0;
+    for (var y = 12.0; y < size.height; y += step) {
+      for (
+        var x = ((y ~/ step) % 2 == 0 ? 12.0 : 29.0);
+        x < size.width;
+        x += step
+      ) {
+        canvas.drawCircle(Offset(x, y), 2.2, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WallPatternPainter old) => false;
+}
+
+/// Joins two lists of messages without duplicates, oldest first.
+List<EpsChatMessage> mergeMessages(
+  List<EpsChatMessage> current,
+  List<EpsChatMessage> incoming,
+) {
+  final byId = <String, EpsChatMessage>{
+    for (final m in current) m.id: m,
+    for (final m in incoming) m.id: m,
+  };
+  return byId.values.toList()
+    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+}
+
+/// A chat video with a download button: it plays later without internet.
+class _ChatVideoDownload extends StatefulWidget {
+  const _ChatVideoDownload({required this.message});
+
+  final EpsChatMessage message;
+
+  @override
+  State<_ChatVideoDownload> createState() => _ChatVideoDownloadState();
+}
+
+class _ChatVideoDownloadState extends State<_ChatVideoDownload> {
+  String get key => 'chat_${widget.message.id}';
+  String? localPath;
+  bool busy = false;
+  double progress = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    VideoDownloads.localPathFor(key).then((p) {
+      if (mounted) setState(() => localPath = p);
+    });
+  }
+
+  Future<void> download() async {
+    final learn = LearnScope.read(context);
+    final groupId = widget.message.groupId;
+    final subjectId =
+        learn.chatGroups.where((g) => g.id == groupId).firstOrNull?.subjectId ??
+        '';
+    // The group's access end date (null for staff or no end date).
+    final sub = learn.groupSubs
+        .where((g) => g.groupId == groupId && g.isActive)
+        .firstOrNull;
+    setState(() {
+      busy = true;
+      progress = 0;
+    });
+    try {
+      await VideoDownloads.download(
+        key,
+        widget.message.videoUrl,
+        subjectId: subjectId,
+        validUntil: sub?.expiresAt,
+        kind: 'chat',
+        onProgress: (p) {
+          if (mounted) setState(() => progress = p);
+        },
+      );
+      localPath = await VideoDownloads.localPathFor(key);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('تعذر تحميل الفيديو')));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = GestureDetector(
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (c) =>
+            _VideoDialog(url: widget.message.videoUrl, localPath: localPath),
+      ),
+      child: Container(
+        width: 220,
+        height: 130,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: const Icon(
+          Icons.play_circle_fill_rounded,
+          color: Colors.white,
+          size: 52,
+        ),
+      ),
+    );
+    final trailing = busy
+        ? SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              value: progress > 0 ? progress : null,
+            ),
+          )
+        : IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: localPath != null ? 'محمّل للمشاهدة بدون إنترنت' : 'تحميل',
+            onPressed: localPath != null ? null : download,
+            icon: Icon(
+              localPath != null
+                  ? Icons.download_done_rounded
+                  : Icons.download_rounded,
+              color: localPath != null ? Color(0xFF1E9E63) : _accent,
+            ),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        video,
+        Row(mainAxisSize: MainAxisSize.min, children: [trailing]),
+      ],
+    );
+  }
 }

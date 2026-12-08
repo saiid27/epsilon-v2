@@ -116,6 +116,51 @@ class _AdminGroupsState extends State<AdminGroups> {
   }
 
   /// Links the subject (and its groups) to the teacher who teaches it.
+  /// Links the subject (and so its groups) to a faculty, or to 'أخرى'.
+  Future<void> linkFaculty(EpsSubject subject) async {
+    final learn = LearnScope.read(context);
+    final faculties = await learn.repo.approvedFaculties();
+    if (!mounted) return;
+    String? value = subject.faculty.isEmpty ? null : subject.faculty;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text('كلية ${subject.displayName}'),
+          content: DropdownButtonFormField<String>(
+            initialValue: value,
+            decoration: const InputDecoration(labelText: 'الكلية'),
+            items: [
+              for (final f in faculties)
+                DropdownMenuItem(value: f.name, child: Text(f.label)),
+              const DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
+            ],
+            onChanged: (v) => set(() => value = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || value == null) return;
+    await _run(
+      () => learn.repo.updateRowBy(
+        table: 'subjects',
+        column: 'id',
+        key: subject.id,
+        values: {'faculty': value},
+      ),
+    );
+  }
+
   Future<void> linkTeacher(EpsSubject subject) async {
     final learn = LearnScope.read(context);
     final teachers = learn.teachers;
@@ -239,6 +284,12 @@ class _AdminGroupsState extends State<AdminGroups> {
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
+        EpsPrimaryButton(
+          label: '+ إضافة مجموعة جديدة',
+          icon: Icons.add_rounded,
+          onPressed: busy ? null : addGroup,
+        ),
+        const SizedBox(height: 12),
         if (groups.isEmpty)
           const Text(
             'لا توجد مجموعات بعد. اضغط (+) لإضافة أول مجموعة.',
@@ -268,7 +319,7 @@ class _AdminGroupsState extends State<AdminGroups> {
                             ),
                           ),
                           Text(
-                            'الأستاذ: ${teacherName ?? 'غير مربوط'}',
+                            'الكلية: ${subject?.faculty.isNotEmpty == true ? subject!.faculty : 'غير مربوطة'} • الأستاذ: ${teacherName ?? 'غير مربوط'}',
                             style: const TextStyle(
                               fontSize: 10,
                               color: Eps.muted,
@@ -277,7 +328,18 @@ class _AdminGroupsState extends State<AdminGroups> {
                         ],
                       ),
                     ),
-                    if (subject != null)
+                    if (subject != null) ...[
+                      TextButton.icon(
+                        onPressed: busy ? null : () => linkFaculty(subject),
+                        icon: const Icon(
+                          Icons.account_balance_rounded,
+                          size: 16,
+                        ),
+                        label: const Text(
+                          'ربط الكلية',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                      ),
                       TextButton.icon(
                         onPressed: busy ? null : () => linkTeacher(subject),
                         icon: const Icon(Icons.link_rounded, size: 16),
@@ -286,6 +348,7 @@ class _AdminGroupsState extends State<AdminGroups> {
                           style: TextStyle(fontSize: 11),
                         ),
                       ),
+                    ],
                   ],
                 ),
               );
@@ -362,7 +425,7 @@ class _AdminGroupsState extends State<AdminGroups> {
                                 ),
                               ),
                         child: Text(
-                          g.active ? 'إخفاء عن الطلاب' : 'إظهار للطلاب',
+                          g.active ? 'تعليق المجموعة' : 'إلغاء التعليق',
                         ),
                       ),
                       TextButton(

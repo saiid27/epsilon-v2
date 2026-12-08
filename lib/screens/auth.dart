@@ -63,6 +63,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         key: ValueKey('register-free'),
                         free: true,
                       ),
+                      // Approved student reviews, right under the free signup.
+                      const StudentReviews(),
                     ] else if (registerMode)
                       const RegisterCard(key: ValueKey('register'))
                     else
@@ -79,8 +81,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (!registerMode) ...[
                       const SizedBox(height: 17),
                       AuthFreeCard(onCreate: () => setMode(true, free: true)),
+                      const StudentReviews(),
                     ],
-                    const StudentReviews(),
                   ],
                 ),
                 if (registerMode)
@@ -825,10 +827,25 @@ class _RegisterCardState extends State<RegisterCard> {
   bool phoneTaken = false;
   String checkedPhone = '';
 
+  // Free accounts choose their faculty and section: they see only those.
+  List<EpsFaculty> faculties = [];
+  String? facultyName;
+  String? courseId;
+
   @override
   void initState() {
     super.initState();
     phoneController.addListener(checkPhone);
+    if (widget.free) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        try {
+          final list = await LearnScope.read(context).repo.approvedFaculties();
+          if (mounted) setState(() => faculties = list);
+        } on Object {
+          // The list stays empty: the student sees a message.
+        }
+      });
+    }
   }
 
   Future<void> checkPhone() async {
@@ -880,6 +897,10 @@ class _RegisterCardState extends State<RegisterCard> {
     if (nameInvalid || phoneInvalid || passwordInvalid || confirmInvalid) {
       return;
     }
+    if (widget.free && (facultyName == null || courseId == null)) {
+      setState(() => error = 'اختر الكلية والقسم أولاً.');
+      return;
+    }
     setState(() => sending = true);
     try {
       final phone = phoneController.text.trim();
@@ -910,18 +931,30 @@ class _RegisterCardState extends State<RegisterCard> {
         phone: phoneController.text.trim(),
         password: passwordController.text,
         referral: referralController.text.trim(),
+        faculty: facultyName ?? '',
+        // 'أخرى' keeps the student on the whole app, locked until paid.
+        courseId: courseId == 'other' ? '' : (courseId ?? ''),
       );
       if (!mounted) {
         return;
       }
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => SignupOtpScreen(
-            phone: phoneController.text.trim(),
-            password: passwordController.text,
-          ),
-        ),
+      // A free account is active at once: sign in and enter the app.
+      final signedIn = await store.login(
+        phoneController.text.trim(),
+        passwordController.text,
       );
+      if (!mounted) {
+        return;
+      }
+      if (signedIn) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        setState(
+          () => error =
+              store.lastError ??
+              'تم إنشاء الحساب، لكن تعذر الدخول. جرّب تسجيل الدخول بالرقم وكلمة المرور.',
+        );
+      }
     } on Object catch (e) {
       setState(() => error = friendlyApiError(e));
     } finally {
@@ -976,6 +1009,31 @@ class _RegisterCardState extends State<RegisterCard> {
               : null,
         ),
         // Optional: a friend's code gives them and you a reward later.
+        if (widget.free) ...[
+          const AuthLabel('الكلية', top: 7),
+          DropdownButtonFormField<String>(
+            initialValue: facultyName,
+            decoration: const InputDecoration(hintText: 'اختر الكلية'),
+            items: [
+              for (final f in faculties)
+                DropdownMenuItem(value: f.name, child: Text(f.label)),
+              const DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
+            ],
+            onChanged: (v) => setState(() => facultyName = v),
+          ),
+          const AuthLabel('القسم', top: 7),
+          DropdownButtonFormField<String>(
+            initialValue: courseId,
+            decoration: const InputDecoration(hintText: 'اختر القسم'),
+            items: [
+              for (final c in StoreScope.of(context).courses)
+                DropdownMenuItem(value: c.id, child: Text(c.title)),
+              const DropdownMenuItem(value: 'other', child: Text('أخرى')),
+            ],
+            onChanged: (v) => setState(() => courseId = v),
+          ),
+        ],
+        // Optional: a friend's code gives them and you a reward later.
         const AuthLabel('كود الدعوة (اختياري)', top: 7),
         AuthField(
           controller: referralController,
@@ -997,7 +1055,7 @@ class _RegisterCardState extends State<RegisterCard> {
   }
 }
 
-/// "Try for free" card on auth screens (`.auth-free-card`).
+/// The free-signup button on the login page (the card itself is removed).
 class AuthFreeCard extends StatelessWidget {
   const AuthFreeCard({required this.onCreate, super.key});
 
@@ -1005,155 +1063,18 @@ class AuthFreeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const features = [
-      (Icons.sensors_rounded, 'بث مباشر', true),
-      (Icons.description_outlined, 'ملفات PDF', false),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFF1F5FF), Colors.white],
-        ),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFCBD8F7)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C203C7D),
-            blurRadius: 20,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'جرّب مجاناً 🎁',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Eps.ink,
-                        height: 1.5,
-                      ),
-                    ),
-                    Text(
-                      'ابدأ التعلم الآن دون اشتراك',
-                      style: TextStyle(
-                        fontSize: 7,
-                        color: Eps.muted,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              EpsBadge('ضيف', tone: EpsTone.green),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (icon, label, live) in features) ...[
-                Expanded(
-                  child: Container(
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: const Color(0xFFE1E6F1)),
-                    ),
-                    child: Stack(
-                      children: [
-                        Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon, color: Eps.blue, size: 16),
-                              const SizedBox(height: 4),
-                              Text(
-                                label,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 6,
-                                  height: 1.35,
-                                  color: Color(0xFF5D677A),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (live)
-                          Positioned(
-                            top: 4,
-                            left: 4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Eps.red,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: const Text(
-                                'LIVE',
-                                style: TextStyle(
-                                  fontFamily: Eps.fontNum,
-                                  color: Colors.white,
-                                  fontSize: 4,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (label != features.last.$2) const SizedBox(width: 5),
-              ],
-            ],
-          ),
-          const SizedBox(height: 9),
-          EpsPrimaryButton(
-            label: 'أنشئ حساباً مجانياً',
-            icon: Icons.chevron_right_rounded,
-            color: Eps.green,
-            height: 39,
-            radius: 11,
-            fontSize: 9,
-            onPressed: onCreate,
-          ),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'احفظ تقدمك وابدأ بالخطة المجانية تلقائياً',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 6,
-                color: Color(0xFF71809B),
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return EpsPrimaryButton(
+      label: 'أنشئ حساباً مجانياً',
+      icon: Icons.chevron_right_rounded,
+      color: Eps.green,
+      height: 39,
+      radius: 11,
+      fontSize: 9,
+      onPressed: onCreate,
     );
   }
 }
 
-/// Phone verification after signup (Figma: otp).
 class SignupOtpScreen extends StatefulWidget {
   const SignupOtpScreen({
     required this.phone,

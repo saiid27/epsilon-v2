@@ -72,6 +72,8 @@ class _AdminGroupRequestsState extends State<AdminGroupRequests> {
       builder: (c) => AlertDialog(
         content: data.startsWith('data:')
             ? Image.memory(base64Decode(data.split(',').last))
+            : data.startsWith('http')
+            ? Image.network(data)
             : Text(data.isEmpty ? 'لا يوجد وصل' : data),
       ),
     );
@@ -136,7 +138,7 @@ class _AdminGroupRequestsState extends State<AdminGroupRequests> {
                   ),
                   if (s.transactionRef.isNotEmpty)
                     Text(
-                      'مرجع الدفع: ${s.transactionRef}',
+                      'رقم المدفوع منه: ${s.transactionRef}',
                       style: const TextStyle(fontSize: 10, color: Eps.muted),
                     ),
                   const SizedBox(height: 6),
@@ -145,6 +147,10 @@ class _AdminGroupRequestsState extends State<AdminGroupRequests> {
                     style: TextStyle(fontSize: 10, color: Eps.blue),
                   ),
                   const SizedBox(height: 8),
+                  Text(
+                    'وقت الطلب: ${formatRequestDateTime(s.createdAt)}',
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
                   StudentLine(info: people[s.studentId]),
                   const SizedBox(height: 8),
                   Row(

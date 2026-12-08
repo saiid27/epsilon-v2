@@ -511,7 +511,12 @@ class _CatalogCard extends StatelessWidget {
             sub.status == SubscriptionStatus.expired ||
             sub.status == SubscriptionStatus.rejected);
     return GestureDetector(
+      // Tapping the subject selects it; a subject already paid for opens its details.
       onTap: () {
+        if (canSelect) {
+          learn.toggleCart(subject.id);
+          return;
+        }
         learn.openSubject(subject.id);
         pushPage(context, SubjectDetailScreen(subjectId: subject.id));
       },
@@ -1291,10 +1296,6 @@ class PlansScreen extends StatelessWidget {
                         onTap: () => learn.selectPlan(plan.code),
                       ),
                     ),
-                // The assistant has its own packages, bought apart from subjects.
-                _AssistantSubscriptionEntry(
-                  onTap: () => pushPage(context, const AssistantPlansScreen()),
-                ),
               ],
             ),
             Positioned(
@@ -1941,7 +1942,21 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   }
 
   Future<void> pick() async {
-    final picked = await NativeFilePicker.pickImage();
+    PickedNativeFile? picked;
+    if (kIsWeb) {
+      picked = await NativeFilePicker.pickImage();
+    } else {
+      // A phone photo is large: resize and compress it so the upload is small.
+      final shot = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 70,
+      );
+      if (shot != null) {
+        picked = PickedNativeFile(path: shot.path, name: 'receipt.jpg');
+      }
+    }
     if (picked != null && mounted) {
       setState(() => file = picked);
     }
@@ -1960,7 +1975,20 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       error = null;
     });
     try {
-      final dataUri = await paymentProofDataUri(picked.path, picked.name);
+      final bytes =
+          NativeFilePicker.webFiles[picked.path] ??
+          await File(picked.path).readAsBytes();
+      final extension = picked.name.split('.').last;
+      String dataUri;
+      try {
+        dataUri = await learn.repo.uploadPaymentReceipt(bytes, extension);
+      } on Object {
+        // If the file storage is not ready, send the (already small) photo inline.
+        final mime = extension.toLowerCase() == 'png'
+            ? 'image/png'
+            : 'image/jpeg';
+        dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
+      }
       final featureOrder = widget.featureOrder;
       if (featureOrder != null) {
         final userId = learn.userId;
@@ -2038,11 +2066,13 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       if (draft != null && learn.userId == null) {
         // Paid signup: the account is created now, verified by SMS code,
         // then the request is sent with this receipt.
+        // The paid account waits for the admin until the payment is accepted.
         await store.registerFreeStudent(
           name: draft.name,
           phone: draft.phone,
           password: draft.password,
           referral: draft.referral,
+          pending: true,
         );
         if (!mounted) {
           return;
@@ -2050,27 +2080,34 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         final methodId = widget.paymentMethodId ?? fallbackMethod;
         final ref = refController.text.trim();
         final cart = {...learn.cart};
-        await Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => SignupOtpScreen(
-              phone: draft.phone,
-              password: draft.password,
-              afterLogin: () async {
-                final user = store.currentUser!;
-                await learn.load(user.id);
-                learn.cart
-                  ..clear()
-                  ..addAll(cart);
-                await learn.submitPayment(
-                  paymentMethodId: methodId,
-                  receiptUrl: dataUri,
-                  transactionRef: ref,
-                );
-                learn.signupDraft = null;
-              },
-            ),
-          ),
+        // The account is active at once (no SMS code): sign in and send the request.
+        final signedIn = await store.login(
+          draft.phone,
+          draft.password,
+          allowPending: true,
         );
+        if (!signedIn) {
+          throw StateError(store.lastError ?? 'تعذر الدخول إلى الحساب.');
+        }
+        final user = store.currentUser!;
+        await learn.load(user.id);
+        learn.cart
+          ..clear()
+          ..addAll(cart);
+        await learn.submitPayment(
+          paymentMethodId: methodId,
+          receiptUrl: dataUri,
+          transactionRef: ref,
+        );
+        learn.signupDraft = null;
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => const PaymentConfirmationScreen(),
+            ),
+            (route) => route.isFirst,
+          );
+        }
         return;
       }
       await learn.submitPayment(
@@ -2085,7 +2122,10 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         );
       }
     } on Object catch (e) {
-      setState(() => error = 'تعذر إرسال الوصل: ${friendlyApiError(e)}');
+      setState(
+        () =>
+            error = 'تعذر إرسال الوصل: ${friendlyApiError(e)}\n(التفاصيل: $e)',
+      );
     } finally {
       if (mounted) {
         setState(() => sending = false);
@@ -2116,15 +2156,51 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         ),
       ),
     );
+    final store = StoreScope.of(context);
+    final methods = store.paymentMethods;
+    final method =
+        methods.where((m) => m.id == widget.paymentMethodId).firstOrNull ??
+        methods.firstOrNull;
+    final payTo = (method?.accountNumber.isNotEmpty ?? false)
+        ? method!.accountNumber
+        : store.paymentNumber;
     return EpsPage(
       title: 'رفع وصل الدفع',
       bottom: EpsPrimaryButton(
-        label: 'إرسال الوصل',
-        icon: Icons.send_rounded,
+        label: 'تم الدفع بنجاح',
+        icon: Icons.check_circle_outline_rounded,
         loading: sending,
         onPressed: file == null ? null : submit,
       ),
       children: [
+        // The number to pay first, before the receipt is uploaded.
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(Eps.radius),
+            boxShadow: Eps.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ادفع إلى هذا الرقم أولاً${method == null ? '' : ' (${method.name})'}',
+                style: const TextStyle(fontSize: 10, color: Eps.muted),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                payTo.isEmpty ? 'لم يُحدَّد رقم بعد' : payTo,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: Eps.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         const SizedBox(height: 10),
         const Center(
           child: Icon(Icons.cloud_upload_outlined, color: Eps.blue, size: 34),
@@ -2136,7 +2212,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           style: TextStyle(fontSize: 16, color: Eps.ink),
         ),
         const Text(
-          'تأكد من وضوح المبلغ ورقم العملية قبل الإرسال.',
+          'تأكد من وضوح المبلغ ورقم المدفوع منه قبل الإرسال.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 8, color: Eps.muted),
         ),
@@ -2204,24 +2280,24 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        const Text.rich(
-          TextSpan(
-            text: 'رقم العملية ',
-            children: [
-              TextSpan(
-                text: '(اختياري)',
-                style: TextStyle(fontWeight: FontWeight.w400, color: Eps.muted),
-              ),
-            ],
-          ),
+        const Text(
+          'رقم المدفوع منه',
           style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
         AuthField(
           controller: refController,
-          hint: 'مثال: 86629103',
+          hint: 'الرقم الذي دفعت منه',
           keyboardType: TextInputType.number,
           height: 44,
+        ),
+        const SizedBox(height: 10),
+        // Shown after the payment: the admin checks it, then a Firebase
+        // notification tells the student the result.
+        const Text(
+          'سيتم التأكد من الدفع من طرف الإدارة. عند الموافقة يصلك إشعار بذلك.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 8, color: Eps.muted, height: 1.5),
         ),
         const SizedBox(height: 12),
         const Row(

@@ -10,8 +10,13 @@ import 'dart:async';
 import 'push.dart';
 import 'video_downloads.dart';
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../supabase_config.dart';
 
 // ---------------------------------------------------------------------------
 // Models
@@ -256,6 +261,49 @@ class EpsExercise {
   final bool isFree;
 }
 
+/// A student who registers at the center, with the payments made.
+class EpsCenterStudent {
+  EpsCenterStudent.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      name = _str(r['name']),
+      phone = _str(r['phone']),
+      courseId = r['course_id'] == null ? null : _str(r['course_id']),
+      totalDue = _int(r['total_due']),
+      notes = _str(r['notes']);
+
+  final String id;
+  final String name;
+  final String phone;
+  final String? courseId;
+  // The amount the student must pay in total.
+  final int totalDue;
+  final String notes;
+  List<EpsCenterPayment> payments = [];
+
+  int get paid => payments.fold(0, (sum, p) => sum + p.amount);
+  // What is still owed (never negative).
+  int get debt => (totalDue - paid).clamp(0, 1 << 31);
+  EpsCenterPayment? get lastPayment => payments.isEmpty ? null : payments.first;
+}
+
+class EpsCenterPayment {
+  EpsCenterPayment.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      studentId = _str(r['student_id']),
+      amount = _int(r['amount']),
+      paidAt = _date(r['paid_at']) ?? DateTime.now(),
+      renewsUntil = _date(r['renews_until']),
+      note = _str(r['note']);
+
+  final String id;
+  final String studentId;
+  final int amount;
+  final DateTime paidAt;
+  // When the subscription runs out after this payment.
+  final DateTime? renewsUntil;
+  final String note;
+}
+
 /// A faculty offered on upload. [label] is the full name shown to students.
 class EpsFaculty {
   EpsFaculty.fromRow(Map<String, dynamic> r)
@@ -347,7 +395,8 @@ class EpsChatGroup {
       locked = _bool(r['locked']),
       starred = _bool(r['starred']),
       pinnedId = r['pinned_message_id'] as String?,
-      description = _str(r['description']);
+      description = _str(r['description']),
+      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']);
 
   final String id;
   final String subjectId;
@@ -361,6 +410,8 @@ class EpsChatGroup {
   final String? pinnedId;
   // A short description written by the admin or the teacher.
   final String description;
+  // The color look of the chat, chosen by the teacher or the admin.
+  final String chatLook;
 }
 
 /// A student's subscription to one group.
@@ -417,7 +468,8 @@ class EpsChatMessage {
       ],
       replyTo = r['reply_to'] as String?,
       createdAt = _date(r['created_at']) ?? DateTime.now().toUtc(),
-      isTopic = r['is_topic'] == true;
+      isTopic = r['is_topic'] == true,
+      edited = r['edited_at'] != null;
 
   final String id;
   final String groupId;
@@ -436,6 +488,8 @@ class EpsChatMessage {
   final DateTime createdAt;
   // A lesson topic written by the teacher (highlighted for new subscribers).
   final bool isTopic;
+  // True once the sender has edited the text.
+  final bool edited;
 }
 
 /// One emoji reaction on a chat message (one per user and message).
@@ -522,7 +576,8 @@ class EpsStudentInfo {
       phone = _str(r['phone']),
       photo = _str(r['avatar_url']),
       gender = _str(r['gender']),
-      status = _str(r['status']);
+      status = _str(r['status']),
+      username = _str(r['username']);
 
   final String id;
   final String name;
@@ -532,6 +587,8 @@ class EpsStudentInfo {
   // 'male', 'female' or empty.
   final String gender;
   final String status;
+  // The name the student chose for the others to see.
+  final String username;
 }
 
 class EpsSectionFeatureSub {
@@ -544,7 +601,8 @@ class EpsSectionFeatureSub {
       amount = _int(r['amount']),
       receiptUrl = _str(r['receipt_url']),
       status = _str(r['status']),
-      expiresAt = _date(r['expires_at']);
+      expiresAt = _date(r['expires_at']),
+      createdAt = _date(r['created_at']) ?? DateTime.now();
 
   final String id;
   final String ref;
@@ -555,6 +613,8 @@ class EpsSectionFeatureSub {
   final String receiptUrl;
   final String status;
   final DateTime? expiresAt;
+  // When the student sent the request.
+  final DateTime createdAt;
 
   bool get isActive =>
       status == 'active' &&
@@ -965,7 +1025,7 @@ class LearnRepository {
                     ? subject.groupPrice
                     : subject.monthlyPrice),
           ),
-          'payment_method_id': paymentMethodId,
+          'payment_method_id': uuidOrNull(paymentMethodId),
           'receipt_url': receiptUrl,
           'transaction_ref': transactionRef,
           'status': 'pending',
@@ -1045,7 +1105,7 @@ class LearnRepository {
       'course_id': courseId,
       'feature': feature,
       'amount': amount,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef,
       'status': 'pending',
@@ -1150,9 +1210,17 @@ class LearnRepository {
     required bool approve,
     String reason = '',
     int months = 1,
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
-    return client
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', subscription.studentId)
+          .eq('status', 'pending');
+    }
+    await client
         .from('subject_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
@@ -1493,7 +1561,7 @@ class LearnRepository {
       'tier': tier,
       'period': period,
       'amount': amount,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef.trim(),
       'status': 'pending',
@@ -1605,7 +1673,20 @@ class LearnRepository {
   Future<List<EpsChatMessage>> chatMessages(
     String groupId, {
     DateTime? after,
+    // The newest [limit] messages (oldest first), or the ones before [before].
+    int? limit,
+    DateTime? before,
   }) async {
+    if (limit != null) {
+      var q = client.from('chat_messages').select().eq('group_id', groupId);
+      if (before != null) {
+        q = q.lt('created_at', before.toUtc().toIso8601String());
+      }
+      final rows = _list(
+        await q.order('created_at', ascending: false).limit(limit),
+      );
+      return rows.map(EpsChatMessage.fromRow).toList().reversed.toList();
+    }
     // The whole history, oldest first, in pages: a new subscriber must see
     // everything the teacher posted, including the voice notes and images.
     const page = 500;
@@ -1695,6 +1776,80 @@ class LearnRepository {
     });
   }
 
+  /// Uploads a payment receipt as a file and returns its public address.
+  Future<String> uploadPaymentReceipt(Uint8List bytes, String extension) async {
+    final ext = extension.toLowerCase() == 'png'
+        ? 'png'
+        : extension.toLowerCase() == 'webp'
+        ? 'webp'
+        : 'jpg';
+    final mime = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path = 'receipts/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await client.storage
+        .from('payment-receipts')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: mime, upsert: false),
+        );
+    return client.storage.from('payment-receipts').getPublicUrl(path);
+  }
+
+  /// Uploads bytes to a storage bucket and reports how many bytes were sent.
+  Future<void> uploadWithProgress({
+    required String bucket,
+    required String path,
+    required Uint8List bytes,
+    required String contentType,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    final token =
+        client.auth.currentSession?.accessToken ??
+        SupabaseConfig.publishableKey;
+    final request =
+        http.StreamedRequest(
+            'POST',
+            Uri.parse('${SupabaseConfig.url}/storage/v1/object/$bucket/$path'),
+          )
+          ..headers.addAll({
+            'Authorization': 'Bearer $token',
+            'apikey': SupabaseConfig.publishableKey,
+            'Content-Type': contentType,
+            'x-upsert': 'false',
+          })
+          ..contentLength = bytes.length;
+    final http.Client http0 = http.Client();
+    try {
+      final response = http0.send(request);
+      const chunk = 64 * 1024;
+      var sent = 0;
+      try {
+        while (sent < bytes.length) {
+          final end = math.min(sent + chunk, bytes.length);
+          request.sink.add(bytes.sublist(sent, end));
+          sent = end;
+          onProgress?.call(sent, bytes.length);
+          await Future<void>.delayed(Duration.zero);
+        }
+        await request.sink.close();
+      } on StateError {
+        // The server answered before the whole file was sent (for example a
+        // refusal): the status below says why.
+      }
+      final res = await response;
+      final body = await res.stream.bytesToString();
+      if (res.statusCode >= 300) {
+        throw Exception('فشل الرفع (${res.statusCode}) $body');
+      }
+    } finally {
+      http0.close();
+    }
+  }
+
   Future<void> sendChatVideo({
     required String groupId,
     required String senderId,
@@ -1702,6 +1857,7 @@ class LearnRepository {
     required Uint8List bytes,
     required String extension,
     String caption = '',
+    void Function(int sent, int total)? onProgress,
   }) async {
     final ext = extension.toLowerCase();
     final mime = switch (ext) {
@@ -1711,18 +1867,20 @@ class LearnRepository {
       _ => 'video/mp4',
     };
     final path = '$groupId/${DateTime.now().millisecondsSinceEpoch}.$ext';
-    final bucket = client.storage.from('chat-videos');
-    await bucket.uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(contentType: mime, upsert: false),
+    await uploadWithProgress(
+      bucket: 'chat-videos',
+      path: path,
+      bytes: bytes,
+      contentType: mime,
+      onProgress: onProgress,
     );
+    final url = client.storage.from('chat-videos').getPublicUrl(path);
     await client.from('chat_messages').insert({
       'group_id': groupId,
       'sender_id': senderId,
       'sender_name': senderName,
       'body': caption.trim(),
-      'video_url': bucket.getPublicUrl(path),
+      'video_url': url,
     });
   }
 
@@ -1798,7 +1956,7 @@ class LearnRepository {
     final rows = _list(
       await client
           .from('users')
-          .select('id, name, phone, avatar_url, gender, status')
+          .select('id, name, phone, avatar_url, gender, status, username')
           .inFilter('id', ids.toSet().toList()),
     );
     return {for (final r in rows) _str(r['id']): EpsStudentInfo.fromRow(r)};
@@ -1825,10 +1983,8 @@ class LearnRepository {
   /// group, shown to the members.
   /// Students in the group: those with a group subscription, and those with a
   /// subject subscription (the whole subject includes its groups).
-  Future<List<({String id, String name, String photo})>> groupMembers(
-    String groupId,
-    String subjectId,
-  ) async {
+  Future<List<({String id, String name, String photo, String username})>>
+  groupMembers(String groupId, String subjectId) async {
     final subs = _list(
       await client
           .from('group_subscriptions')
@@ -1840,12 +1996,30 @@ class LearnRepository {
       ids.add(m.id);
     }
     final info = await studentInfo(ids.toList());
-    final out = <({String id, String name, String photo})>[
+    final out = <({String id, String name, String photo, String username})>[
       for (final id in ids)
         if (info[id] != null)
-          (id: id, name: info[id]!.name, photo: info[id]!.photo),
+          (
+            id: id,
+            name: info[id]!.name,
+            photo: info[id]!.photo,
+            username: info[id]!.username,
+          ),
     ]..sort((a, b) => a.name.compareTo(b.name));
     return out;
+  }
+
+  /// Who opened the group in the last two minutes.
+  Future<Set<String>> onlineUserIds(String groupId) async {
+    final since = DateTime.now().toUtc().subtract(const Duration(minutes: 2));
+    final rows = _list(
+      await client
+          .from('chat_presence')
+          .select('user_id')
+          .eq('group_id', groupId)
+          .gte('seen_at', since.toIso8601String()),
+    );
+    return {for (final r in rows) _str(r['user_id'])};
   }
 
   Future<List<({String id, String name, String photo})>> subjectStudents(
@@ -1941,6 +2115,35 @@ class LearnRepository {
     });
   }
 
+  /// The student's own review of the app, if any.
+  Future<EpsReview?> myAppReview(String userId) async {
+    final rows = _list(
+      await client
+          .from('app_reviews')
+          .select()
+          .eq('user_id', userId)
+          .order('created_at', ascending: false)
+          .limit(1),
+    );
+    return rows.isEmpty ? null : EpsReview.fromRow(rows.first);
+  }
+
+  /// The student edits the review; it waits for the admin again.
+  Future<void> updateAppReview({
+    required String id,
+    required String text,
+    required int rating,
+    required String role,
+  }) => client
+      .from('app_reviews')
+      .update({
+        'text': text.trim(),
+        'rating': rating.clamp(1, 5),
+        'role': role.trim(),
+        'is_visible': false,
+      })
+      .eq('id', id);
+
   Future<void> setReviewVisible(String id, bool visible) =>
       client.from('app_reviews').update({'is_visible': visible}).eq('id', id);
 
@@ -1951,6 +2154,70 @@ class LearnRepository {
   Future<List<EpsChatGroup>> allChatGroups() async => _list(
     await client.from('chat_groups').select().order('created_at'),
   ).map(EpsChatGroup.fromRow).toList();
+
+  /// Center students with their payments, newest payment first.
+  Future<List<EpsCenterStudent>> centerStudents() async {
+    final students = _list(
+      await client.from('center_students').select().order('name'),
+    ).map(EpsCenterStudent.fromRow).toList();
+    final payments = _list(
+      await client
+          .from('center_payments')
+          .select()
+          .order('paid_at', ascending: false),
+    ).map(EpsCenterPayment.fromRow).toList();
+    for (final s in students) {
+      s.payments = [
+        for (final p in payments)
+          if (p.studentId == s.id) p,
+      ];
+    }
+    return students;
+  }
+
+  Future<void> addCenterStudent({
+    required String name,
+    required String phone,
+    required String? courseId,
+    required int totalDue,
+    required String notes,
+  }) => client.from('center_students').insert({
+    'name': name.trim(),
+    'phone': phone.trim(),
+    'course_id': courseId,
+    'total_due': totalDue,
+    'notes': notes.trim(),
+  });
+
+  Future<void> addCenterPayment({
+    required String studentId,
+    required int amount,
+    required DateTime paidAt,
+    required DateTime? renewsUntil,
+    required String note,
+  }) => client.from('center_payments').insert({
+    'student_id': studentId,
+    'amount': amount,
+    'paid_at': paidAt.toUtc().toIso8601String(),
+    'renews_until': renewsUntil?.toUtc().toIso8601String(),
+    'note': note.trim(),
+  });
+
+  Future<void> deleteCenterStudent(String id) =>
+      client.from('center_students').delete().eq('id', id);
+
+  /// The sender edits the text of a message.
+  Future<void> updateChatMessageBody(String messageId, String body) => client
+      .from('chat_messages')
+      .update({
+        'body': body.trim(),
+        'edited_at': DateTime.now().toUtc().toIso8601String(),
+      })
+      .eq('id', messageId);
+
+  /// The sender (or staff) deletes a message from the group.
+  Future<void> deleteChatMessage(String messageId) =>
+      client.from('chat_messages').delete().eq('id', messageId);
 
   /// Deletes a group with its messages and subscriptions (the admin).
   Future<void> deleteChatGroup(String id) =>
@@ -1981,9 +2248,11 @@ class LearnRepository {
     String? name,
     int? price,
     String? description,
+    String? chatLook,
   }) => client
       .from('chat_groups')
       .update({
+        'chat_look': ?chatLook,
         if (description != null) 'description': description.trim(),
         if (name != null) 'name': name.trim(),
         if (price != null) 'price': price,
@@ -2018,7 +2287,7 @@ class LearnRepository {
       'student_id': studentId,
       'group_id': group.id,
       'amount': group.price,
-      'payment_method_id': paymentMethodId,
+      'payment_method_id': uuidOrNull(paymentMethodId),
       'receipt_url': receiptUrl,
       'transaction_ref': transactionRef,
       'status': 'pending',
@@ -2166,6 +2435,24 @@ class LearnRepository {
         .from('chat_groups')
         .update({'locked': locked})
         .eq('id', groupId);
+  }
+
+  /// Locks or opens the group and tells the students in the chat.
+  Future<void> setChatLockedAnnounced({
+    required String groupId,
+    required String senderId,
+    required String senderName,
+    required bool locked,
+  }) async {
+    await setChatLocked(groupId, locked);
+    await sendChatMessage(
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName,
+      body: locked
+          ? '🔒 قفلت الإدارة المجموعة، لا يمكن الكتابة فيها الآن'
+          : '🔓 فُتحت المجموعة، يمكنكم الكتابة فيها الآن',
+    );
   }
 
   Future<void> deleteTimetableItem(String id) async {
@@ -2492,6 +2779,16 @@ class LearnStore extends ChangeNotifier {
     return value.isEmpty ? fallback : value;
   }
 
+  /// Runs one optional request: a failure gives the fallback instead of
+  /// stopping the whole load.
+  Future<T> _optional<T>(Future<T> request, T fallback) async {
+    try {
+      return await request;
+    } on Object {
+      return fallback;
+    }
+  }
+
   Future<void> load(String id) async {
     userId = id;
     if (!enabled) {
@@ -2501,6 +2798,7 @@ class LearnStore extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      // Every request runs together: the student waits for one round trip only.
       final results = await Future.wait<Object?>([
         repo.profile(id),
         repo.subjects(),
@@ -2517,43 +2815,23 @@ class LearnStore extends ChangeNotifier {
         repo.attempts(id),
         repo.announcements(),
         repo.notices(id),
+        _optional(repo.sections(), <EpsSection>[]),
+        _optional(
+          repo.sectionFeatureSubscriptions(studentId: id),
+          <EpsSectionFeatureSub>[],
+        ),
+        _optional(repo.allChatGroups(), <EpsChatGroup>[]),
+        _optional(repo.groupSubscriptions(studentId: id), <EpsGroupSub>[]),
+        _optional(repo.assistantPackageRows(), <Map<String, dynamic>>[]),
+        _optional(repo.allSettings(), <String, String>{}),
       ]);
       profile = results[0] as EpsProfile?;
       subjects = (results[1]! as List<EpsSubject>)
           .where((s) => s.isActive)
           .toList();
-      try {
-        sections = await repo.sections();
-        sectionBundles = {for (final c in sections) c.id: c.bundlePrice};
-      } on Object {
-        sections = [];
-        sectionBundles = {};
-      }
       teachers = results[2]! as List<EpsTeacher>;
       _setPlans(results[3]! as List<EpsPlan>);
       subscriptions = results[4]! as List<EpsSubscription>;
-      // Kept apart: a missing table must not stop the rest of the app.
-      try {
-        featureSubs = await repo.sectionFeatureSubscriptions(studentId: id);
-      } on Object {
-        featureSubs = [];
-      }
-      // Separate, so a missing subscriptions table never empties the groups.
-      try {
-        chatGroups = await repo.allChatGroups();
-      } on Object {
-        chatGroups = [];
-      }
-      try {
-        groupSubs = await repo.groupSubscriptions(studentId: id);
-      } on Object {
-        groupSubs = [];
-      }
-      try {
-        packageRows = await repo.assistantPackageRows();
-      } on Object {
-        packageRows = [];
-      }
       lessons = (results[5]! as List<EpsLesson>)
           .where((l) => l.isPublished)
           .toList();
@@ -2562,24 +2840,27 @@ class LearnStore extends ChangeNotifier {
       pdfs = results[8]! as List<EpsPdf>;
       liveSessions = results[9]! as List<EpsLiveSession>;
       reminders = results[10]! as Set<String>;
-      await FirebasePush.saveFor(id);
-      _syncReminders();
-      // Drop offline videos whose access has ended (only when subscriptions loaded).
-      final subsLoaded = subscriptions.isNotEmpty || featureSubs.isNotEmpty;
-      unawaited(VideoDownloads.enforce(subsLoaded ? canWatch : null));
       quizzes = results[11]! as List<EpsQuiz>;
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
-      try {
-        appSettings = await repo.allSettings();
-      } on Object {
-        appSettings = {};
-      }
-      universityResultsUrl = await repo.setting(
-        'universityResultsUrl',
-        fallback: defaultUniversityResultsUrl,
-      );
+      sections = results[15]! as List<EpsSection>;
+      sectionBundles = {for (final c in sections) c.id: c.bundlePrice};
+      featureSubs = results[16]! as List<EpsSectionFeatureSub>;
+      chatGroups = results[17]! as List<EpsChatGroup>;
+      groupSubs = results[18]! as List<EpsGroupSub>;
+      packageRows = results[19]! as List<Map<String, dynamic>>;
+      appSettings = results[20]! as Map<String, String>;
+      universityResultsUrl =
+          appSettings['universityResultsUrl']?.trim().isNotEmpty == true
+          ? appSettings['universityResultsUrl']!.trim()
+          : defaultUniversityResultsUrl;
+      // Not needed to show the app: runs in the background.
+      unawaited(FirebasePush.saveFor(id));
+      _syncReminders();
+      // Drop offline videos whose access has ended (only when subscriptions loaded).
+      final subsLoaded = subscriptions.isNotEmpty || featureSubs.isNotEmpty;
+      unawaited(VideoDownloads.enforce(subsLoaded ? canWatch : null));
     } on Object catch (e) {
       error = '$e';
     } finally {
@@ -2659,6 +2940,18 @@ class LearnStore extends ChangeNotifier {
         (s) =>
             s.subjectId == subjectId && s.status == SubscriptionStatus.active,
       );
+
+  /// Days left before the student's monthly group subscription ends, when it
+  /// is 5 days or less (null otherwise).
+  int? groupRenewDaysLeft(String groupId) {
+    final sub = groupSubs
+        .where((g) => g.groupId == groupId && g.isActive && g.expiresAt != null)
+        .firstOrNull;
+    if (sub == null) return null;
+    final left = sub.expiresAt!.difference(DateTime.now()).inHours / 24;
+    final days = left.ceil();
+    return days >= 1 && days <= 5 ? days : null;
+  }
 
   /// A group opens with the full subject or with its own subscription.
   bool canOpenGroup(EpsChatGroup group) =>
@@ -3068,4 +3361,14 @@ class LearnScope extends InheritedNotifier<LearnStore> {
 
   static LearnStore read(BuildContext context) =>
       context.getInheritedWidgetOfExactType<LearnScope>()!.notifier!;
+}
+
+/// A payment method id must be a real database id; a placeholder ('default')
+/// becomes null so the request still goes through.
+String? uuidOrNull(String? value) {
+  final v = value?.trim() ?? '';
+  final isUuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  ).hasMatch(v);
+  return isUuid ? v : null;
 }

@@ -61,6 +61,8 @@ class SupabaseRepository {
   Future<Map<String, dynamic>> signIn({
     required String phone,
     required String password,
+    // A paid account waits for the admin: only the paid signup may sign in while pending.
+    bool allowPending = false,
   }) async {
     final rows = await client
         .from('users')
@@ -73,7 +75,8 @@ class SupabaseRepository {
       throw const SupabaseAppException('رقم الهاتف أو كلمة المرور غير صحيحة.');
     }
     final user = _userPayload(users.first);
-    if (user['status'] != 'active') {
+    final waiting = user['status'] == 'pending' && allowPending;
+    if (user['status'] != 'active' && !waiting) {
       throw const SupabaseAppException('الحساب غير مفعل بعد.');
     }
     final deviceId = await _deviceId();
@@ -166,6 +169,10 @@ class SupabaseRepository {
     required String phone,
     required String password,
     String referral = '',
+    String faculty = '',
+    String courseId = '',
+    // A paid account waits in 'pending' until the admin accepts the payment.
+    bool pending = false,
   }) async {
     final existing = _list(
       await client
@@ -183,11 +190,14 @@ class SupabaseRepository {
             .update({
               'name': name.trim(),
               'password': password,
+              'status': 'active',
+              'faculty': faculty,
+              'course_id': courseId.isEmpty ? null : courseId,
+              'profile_completed': true,
               if (referral.trim().isNotEmpty)
                 'referred_by': referral.trim().toUpperCase(),
             })
             .eq('id', row['id'] as Object);
-        await requestOtp(phone: phone, purpose: 'signup');
         return;
       }
       throw const SupabaseAppException('رقم الهاتف مسجل مسبقاً.');
@@ -197,11 +207,13 @@ class SupabaseRepository {
       'phone': phone.trim(),
       'password': password,
       'role': 'student',
-      'status': 'pending',
+      'status': pending ? 'pending' : 'active',
+      'faculty': faculty,
+      'course_id': courseId.isEmpty ? null : courseId,
+      'profile_completed': true,
       if (referral.trim().isNotEmpty)
         'referred_by': referral.trim().toUpperCase(),
     });
-    await requestOtp(phone: phone, purpose: 'signup');
   }
 
   Future<void> requestOtp({

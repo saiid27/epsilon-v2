@@ -5,6 +5,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Only the password-reset code is sent by SMS. New accounts are approved by
+// the administration, so no signup code is sent.
+const SMS_PURPOSE = 'password_reset';
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -14,7 +18,7 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action ?? '');
     const phone = String(body.phone ?? '').trim();
-    const purpose = String(body.purpose ?? 'auth');
+    const purpose = String(body.purpose ?? SMS_PURPOSE);
     if (!phone) return json({ message: 'رقم الهاتف مطلوب' }, 422);
 
     const supabase = createClient(
@@ -23,6 +27,14 @@ Deno.serve(async (req) => {
     );
 
     if (action === 'request') {
+      // A new free account waits for the administration: no code is sent.
+      if (purpose === 'signup') {
+        return json({ message: 'تم استلام طلب التسجيل، ستراجعه الإدارة قريباً.' });
+      }
+      if (purpose !== SMS_PURPOSE) {
+        return json({ message: 'نوع الرمز غير مدعوم.' }, 400);
+      }
+
       const { data: user } = await supabase
         .from('users')
         .select('id, status')
@@ -30,8 +42,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       if (!user) return json({ message: 'رقم الهاتف غير مسجل.' }, 404);
-      const signupPending = purpose === 'signup' && user.status === 'pending';
-      if (user.status !== 'active' && !signupPending) {
+      if (user.status !== 'active') {
         return json(
           { message: 'لا يمكن إرسال الرمز إلا للحسابات المقبولة من الإدارة.' },
           403,
@@ -43,7 +54,7 @@ Deno.serve(async (req) => {
       await supabase.from('otp_codes').upsert({
         phone,
         code,
-        purpose,
+        purpose: SMS_PURPOSE,
         requested_at: new Date().toISOString(),
         expires_at: expiresAt,
       });
@@ -72,7 +83,7 @@ Deno.serve(async (req) => {
             .from('otp_codes')
             .delete()
             .eq('phone', phone)
-            .eq('purpose', purpose);
+            .eq('purpose', SMS_PURPOSE);
           return json(
             { message: 'تعذر إرسال رمز التحقق. يرجى المحاولة لاحقًا.' },
             502,
@@ -84,27 +95,23 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'verify') {
+      if (purpose === 'signup') {
+        // Nothing to verify: the administration approves the account.
+        return json({ message: 'تم استلام طلب التسجيل' });
+      }
+      if (purpose !== SMS_PURPOSE) {
+        return json({ message: 'نوع الرمز غير مدعوم.' }, 400);
+      }
+
       const code = String(body.code ?? '').trim();
       const { data } = await supabase
         .from('otp_codes')
         .select()
         .eq('phone', phone)
-        .eq('purpose', purpose)
+        .eq('purpose', SMS_PURPOSE)
         .single();
       if (!data || data.code !== code || new Date(data.expires_at).getTime() < Date.now()) {
         return json({ message: 'رمز التحقق غير صالح' }, 422);
-      }
-      if (purpose !== 'password_reset') {
-        await supabase.from('otp_codes').delete().eq('phone', phone).eq('purpose', purpose);
-      }
-      if (purpose === 'signup') {
-        await supabase
-          .from('users')
-          .update({ status: 'active' })
-          .eq('phone', phone)
-          .eq('role', 'student')
-          .eq('status', 'pending')
-          .is('course_id', null);
       }
       return json({ message: 'تم التحقق من الرمز' });
     }

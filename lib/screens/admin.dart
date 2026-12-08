@@ -195,9 +195,11 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('كل الأسعار', Icons.price_change_outlined),
     ('طلبات المجموعات', Icons.groups_outlined),
     ('طلبات الباقات', Icons.inventory_2_outlined),
-    ('نظرة عامة على المجموعات', Icons.forum_outlined),
+    ('مجموعات الدردشة', Icons.forum_outlined),
     ('تقييمات الطلاب', Icons.star_outline_rounded),
     ('إدارة المجموعات', Icons.groups_2_rounded),
+    ('تسجيل الطلاب', Icons.how_to_reg_rounded),
+    ('الطلاب الحضوريون', Icons.groups_rounded),
   ];
 
   LearnRepository get repo => LearnScope.read(context).repo;
@@ -470,21 +472,87 @@ class _AdminConsoleState extends State<AdminConsole> {
                       8 => pdfs(),
                       9 => announcements(),
                       10 => studentFilesReview(),
-                      11 => [const AssistantRequestsAdmin()],
-                      12 => [const AdminAttachments()],
-                      13 => [const AdminAiOps()],
-                      14 => [const AdminSections()],
-                      15 => [const AdminAllPrices()],
-                      16 => [const AdminGroupRequests()],
-                      17 => [const AdminFeatureRequests()],
-                      19 => [const AdminReviews()],
-                      20 => [const AdminGroups()],
+                      // Same order as the sidebar labels above.
+                      11 => plans(),
+                      12 => [
+                        _openPage(
+                          context,
+                          'اشتراكات المساعد',
+                          const AssistantRequestsAdmin(),
+                        ),
+                      ],
+                      13 => [
+                        _openPage(
+                          context,
+                          'المرفقات',
+                          const AdminAttachments(),
+                        ),
+                      ],
+                      14 => [
+                        _openPage(
+                          context,
+                          'الذكاء الاصطناعي',
+                          const AdminAiOps(),
+                        ),
+                      ],
+                      15 => [
+                        _openPage(context, 'الأقسام', const AdminSections()),
+                      ],
+                      16 => [
+                        _openPage(
+                          context,
+                          'كل الأسعار',
+                          const AdminAllPrices(),
+                        ),
+                      ],
+                      17 => [
+                        _openPage(
+                          context,
+                          'طلبات المجموعات',
+                          const AdminGroupRequests(),
+                        ),
+                      ],
                       18 => [
+                        _openPage(
+                          context,
+                          'طلبات الباقات',
+                          const AdminFeatureRequests(),
+                        ),
+                      ],
+                      19 => [
                         EpsPrimaryButton(
-                          label: 'نظرة عامة على المجموعات',
+                          label: 'مجموعات الدردشة',
                           icon: Icons.forum_rounded,
                           onPressed: () =>
                               pushPage(context, const ChatListScreen()),
+                        ),
+                      ],
+                      20 => [
+                        _openPage(
+                          context,
+                          'تقييمات الطلاب',
+                          const AdminReviews(),
+                        ),
+                      ],
+                      21 => [
+                        _openPage(
+                          context,
+                          'إدارة المجموعات',
+                          const AdminGroups(),
+                        ),
+                      ],
+                      22 => [
+                        _openPage(
+                          context,
+                          'تسجيل الطلاب',
+                          const AdminRegistrationsPage(),
+                        ),
+                      ],
+                      23 => [
+                        _openPage(
+                          context,
+                          'الطلاب الحضوريون',
+                          const AdminCenterStudentsPage(),
                         ),
                       ],
                       _ => plans(),
@@ -679,6 +747,9 @@ class _AdminConsoleState extends State<AdminConsole> {
           ],
         ),
       ),
+      // The other admin tools, grouped, on the first screen.
+      const SizedBox(height: 22),
+      ...adminToolWidgets(context),
     ];
   }
 
@@ -1739,21 +1810,6 @@ class _Sidebar extends StatelessWidget {
               side: const BorderSide(color: Color(0x40FFFFFF)),
               minimumSize: const Size.fromHeight(40),
             ),
-            onPressed: () => pushPage(context, const AdminDashboard()),
-            icon: const Icon(Icons.tune_rounded, size: 17),
-            label: const Text(
-              'أدوات الإدارة الأخرى',
-              style: TextStyle(fontSize: 10),
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Color(0x40FFFFFF)),
-              minimumSize: const Size.fromHeight(40),
-            ),
             onPressed: () => StoreScope.of(context).logout(),
             icon: const Icon(Icons.logout_rounded, size: 17),
             label: const Text('تسجيل الخروج', style: TextStyle(fontSize: 10)),
@@ -2056,4 +2112,13 @@ class _QuestionsAdminState extends State<_QuestionsAdmin> {
       ],
     );
   }
+}
+
+/// A full admin screen opened from the console's list (it cannot be embedded).
+Widget _openPage(BuildContext context, String label, Widget page) {
+  return EpsPrimaryButton(
+    label: label,
+    icon: Icons.open_in_new_rounded,
+    onPressed: () => pushPage(context, page),
+  );
 }

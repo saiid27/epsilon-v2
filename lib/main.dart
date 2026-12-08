@@ -69,6 +69,8 @@ part 'screens/reviews.dart';
 part 'screens/admin_groups.dart';
 part 'screens/admin_app_settings.dart';
 part 'screens/group_info.dart';
+part 'screens/admin_registrations.dart';
+part 'screens/admin_center.dart';
 part 'screens/chat_list.dart';
 part 'screens/admin_sections.dart';
 part 'screens/chat_look.dart';
@@ -827,12 +829,25 @@ class SchoolStore extends ChangeNotifier {
     }
   }
 
+  // When the public data was last loaded: a sign-in right after startup
+  // should not load it a second time.
+  DateTime? _publicLoadedAt;
+
   Future<void> _loadPublicApiData() async {
     final repository = _repository as SupabaseRepository;
-    final settingsData = await repository.settings();
+    // The five requests are independent: run them together, not one by one.
+    final results = await Future.wait<Map<String, dynamic>>([
+      repository.settings(),
+      repository.get('/api/classes'),
+      repository.get('/api/courses'),
+      repository.get('/api/guest-videos'),
+      repository.get('/api/archive-files'),
+    ]);
+    _publicLoadedAt = DateTime.now();
+    final settingsData = results[0];
     _applySettingsFromApi(settingsData['settings']);
 
-    final classesData = await repository.get('/api/classes');
+    final classesData = results[1];
     classes
       ..clear()
       ..addAll(
@@ -841,7 +856,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final coursesData = await repository.get('/api/courses');
+    final coursesData = results[2];
     courses
       ..clear()
       ..addAll(
@@ -850,7 +865,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final guestData = await repository.get('/api/guest-videos');
+    final guestData = results[3];
     guestVideos
       ..clear()
       ..addAll(
@@ -859,7 +874,7 @@ class SchoolStore extends ChangeNotifier {
         ),
       );
 
-    final archiveData = await repository.get('/api/archive-files');
+    final archiveData = results[4];
     archiveFiles
       ..clear()
       ..addAll(
@@ -1118,7 +1133,11 @@ class SchoolStore extends ChangeNotifier {
       return;
     }
 
-    await _loadPublicApiData();
+    final loadedAt = _publicLoadedAt;
+    if (loadedAt == null ||
+        DateTime.now().difference(loadedAt) > const Duration(seconds: 60)) {
+      await _loadPublicApiData();
+    }
 
     if (user.role == UserRole.admin) {
       final usersData = await repository.get('/api/users');
@@ -1566,7 +1585,11 @@ class SchoolStore extends ChangeNotifier {
     );
   }
 
-  Future<bool> login(String phone, String password) async {
+  Future<bool> login(
+    String phone,
+    String password, {
+    bool allowPending = false,
+  }) async {
     if (backendEnabled) {
       try {
         isLoading = true;
@@ -1575,6 +1598,7 @@ class SchoolStore extends ChangeNotifier {
         final userData = await (_repository as SupabaseRepository).signIn(
           phone: phone,
           password: password,
+          allowPending: allowPending,
         );
         currentUser = _userFromApi(userData);
         users
@@ -1679,13 +1703,19 @@ class SchoolStore extends ChangeNotifier {
     required String phone,
     required String password,
     String referral = '',
+    String faculty = '',
+    String courseId = '',
+    bool pending = false,
   }) async {
     if (backendEnabled) {
       await (_repository as SupabaseRepository).registerFreeStudent(
         name: name,
         phone: phone,
         password: password,
+        pending: pending,
         referral: referral,
+        faculty: faculty,
+        courseId: courseId,
       );
       return;
     }
@@ -4956,7 +4986,7 @@ class _GuestContentPageState extends State<GuestContentPage> {
           const SizedBox(height: 14),
           if (items.isEmpty)
             EmptyState(text: widget.emptyText)
-          else
+          else if (selectedCourseId != null)
             for (final item in items)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -4966,7 +4996,49 @@ class _GuestContentPageState extends State<GuestContentPage> {
                   viewerKind: widget.viewerKind,
                   courseTitle: store.courseById(item.courseId)?.title ?? '',
                 ),
+              )
+          else
+            // "الكل": grouped by section, the files without a section last.
+            for (final group in [
+              for (final c in courses)
+                (
+                  title: c.title,
+                  items: widget.items.where((i) => i.courseId == c.id).toList(),
+                ),
+              (
+                title: 'عام',
+                items: widget.items
+                    .where(
+                      (i) =>
+                          i.courseId == null ||
+                          courses.every((c) => c.id != i.courseId),
+                    )
+                    .toList(),
               ),
+            ])
+              if (group.items.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: Text(
+                    group.title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF172039),
+                    ),
+                  ),
+                ),
+                for (final item in group.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: GuestContentTile(
+                      item: item,
+                      icon: widget.icon,
+                      viewerKind: widget.viewerKind,
+                      courseTitle: group.title,
+                    ),
+                  ),
+              ],
         ],
       ),
     );
@@ -6893,6 +6965,228 @@ class StatusScreen extends StatelessWidget {
   }
 }
 
+/// The grouped admin tools (the old dashboard grid), shown on the first admin screen.
+List<Widget> adminToolWidgets(BuildContext context) {
+  final store = StoreScope.of(context);
+  final learn = LearnScope.of(context);
+  final groups = <_AdminActionGroup>[
+    _AdminActionGroup(
+      title: 'الطلبات والمالية',
+      icon: Icons.receipt_long_rounded,
+      actions: [
+        AdminQuickActionData(
+          title: 'طلبات الدفع',
+          metric: '${store.visiblePendingStudents.length}',
+          icon: Icons.fact_check_rounded,
+          color: const Color(0xFFF59E0B),
+          onTap: () =>
+              _openAdminPage(context, const AdminPaymentRequestsPage()),
+        ),
+        AdminQuickActionData(
+          title: 'طلبات المجموعات',
+          metric: '${learn.groupSubs.where((g) => g.isPending).length}',
+          icon: Icons.groups_rounded,
+          color: const Color(0xFF1E9E63),
+          onTap: () => _openAdminPage(context, const AdminGroupRequests()),
+        ),
+        AdminQuickActionData(
+          title: 'طلبات الباقات',
+          metric: '${learn.featureSubs.where((f) => f.isPending).length}',
+          icon: Icons.inventory_2_rounded,
+          color: const Color(0xFFB07A12),
+          onTap: () => _openAdminPage(context, const AdminFeatureRequests()),
+        ),
+        AdminQuickActionData(
+          title: 'طرق الدفع',
+          metric: '${store.paymentMethods.length}',
+          icon: Icons.account_balance_wallet_rounded,
+          color: const Color(0xFF2457E6),
+          onTap: () =>
+              _openAdminPage(context, const AdminPaymentSettingsPage()),
+        ),
+        AdminQuickActionData(
+          title: 'المصاريف',
+          metric: '',
+          icon: Icons.receipt_long_rounded,
+          color: const Color(0xFFF2A51A),
+          onTap: () => _openAdminPage(context, const AdminExpensesPage()),
+        ),
+      ],
+    ),
+    _AdminActionGroup(
+      title: 'المجموعات والتواصل',
+      icon: Icons.forum_rounded,
+      actions: [
+        AdminQuickActionData(
+          title: 'إدارة المجموعات',
+          metric: '${learn.chatGroups.length}',
+          icon: Icons.groups_2_rounded,
+          color: const Color(0xFF2860C8),
+          onTap: () => _openAdminPage(context, const AdminGroups()),
+        ),
+        AdminQuickActionData(
+          title: 'مجموعات الدردشة',
+          metric: '${learn.chatGroups.length}',
+          icon: Icons.forum_rounded,
+          color: const Color(0xFF2860C8),
+          onTap: () => _openAdminPage(context, const ChatListScreen()),
+        ),
+        AdminQuickActionData(
+          title: 'تقييمات الطلاب',
+          metric: '',
+          icon: Icons.star_rounded,
+          color: const Color(0xFFF1B91C),
+          onTap: () => _openAdminPage(context, const AdminReviews()),
+        ),
+      ],
+    ),
+    _AdminActionGroup(
+      title: 'الأشخاص',
+      icon: Icons.people_alt_rounded,
+      actions: [
+        AdminQuickActionData(
+          title: 'الحسابات',
+          metric: '${store.visibleStudents.length}',
+          icon: Icons.manage_accounts_rounded,
+          color: const Color(0xFFB63B65),
+          onTap: () => _openAdminPage(context, const AdminAccountsPage()),
+        ),
+        AdminQuickActionData(
+          title: 'كشف الطلاب',
+          metric: '${store.visibleStudents.length}',
+          icon: Icons.table_chart_rounded,
+          color: const Color(0xFF3F8069),
+          onTap: () => _openAdminPage(context, const AdminStudentsReportPage()),
+        ),
+        AdminQuickActionData(
+          title: 'الأساتذة',
+          metric: '${store.teachers.length}',
+          icon: Icons.co_present_rounded,
+          color: const Color(0xFF1F2A44),
+          onTap: () => _openAdminPage(context, const AdminTeachersPage()),
+        ),
+      ],
+    ),
+    _AdminActionGroup(
+      title: 'المحتوى الدراسي',
+      icon: Icons.menu_book_rounded,
+      actions: [
+        AdminQuickActionData(
+          title: 'الأقسام',
+          metric: '${store.courses.length}',
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFFD9472F),
+          onTap: () => _openAdminPage(context, const AdminCoursesPage()),
+        ),
+        AdminQuickActionData(
+          title: 'رفع درس',
+          metric: '${store.lessons.length}',
+          icon: Icons.cloud_upload_rounded,
+          color: const Color(0xFF6D38C9),
+          onTap: () => _openAdminPage(context, const AdminUploadLessonPage()),
+        ),
+      ],
+    ),
+    _AdminActionGroup(
+      title: 'الإعدادات',
+      icon: Icons.settings_rounded,
+      actions: [
+        AdminQuickActionData(
+          title: 'إعدادات التطبيق',
+          metric: '${learn.appSettings.length}',
+          icon: Icons.tune_rounded,
+          color: const Color(0xFF0E7490),
+          onTap: () => _openAdminPage(context, const AdminAppSettings()),
+        ),
+        if (store.currentAdminIsDeveloper)
+          AdminQuickActionData(
+            title: 'صلاحيات الإدارة',
+            metric: '${store.admins.length}',
+            icon: Icons.admin_panel_settings_rounded,
+            color: const Color(0xFF334155),
+            onTap: () => _openAdminPage(context, const AdminAccessPage()),
+          ),
+      ],
+    ),
+  ];
+
+  final total = groups.fold<int>(0, (sum, g) => sum + g.actions.length);
+  return [
+    const SizedBox(height: 22),
+    Row(
+      children: [
+        Text(
+          'الإدارة السريعة',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: epsilonInk,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0xFFDDEBE8)),
+          ),
+          child: Text(
+            '$total أزرار',
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    ),
+    for (final group in groups) ...[
+      const SizedBox(height: 18),
+      Row(
+        children: [
+          Icon(group.icon, size: 18, color: const Color(0xFF475569)),
+          const SizedBox(width: 8),
+          Text(
+            group.title,
+            style: const TextStyle(
+              color: Color(0xFF475569),
+              fontWeight: FontWeight.w900,
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth > 560 ? 4 : 3;
+          final spacing = constraints.maxWidth > 560 ? 14.0 : 12.0;
+          final width =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+          return Wrap(
+            spacing: spacing,
+            runSpacing: 18,
+            children: group.actions
+                .map(
+                  (action) => SizedBox(
+                    width: width,
+                    child: AdminQuickActionButton(action: action),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    ],
+  ];
+}
+
+void _openAdminPage(BuildContext context, Widget page) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
 
@@ -6903,150 +7197,7 @@ class AdminDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final learn = LearnScope.of(context);
     final admin = store.currentUser;
-
-    final groups = <_AdminActionGroup>[
-      _AdminActionGroup(
-        title: 'الطلبات والمالية',
-        icon: Icons.receipt_long_rounded,
-        actions: [
-          AdminQuickActionData(
-            title: 'طلبات الدفع',
-            metric: '${store.visiblePendingStudents.length}',
-            icon: Icons.fact_check_rounded,
-            color: const Color(0xFFF59E0B),
-            onTap: () => _open(context, const AdminPaymentRequestsPage()),
-          ),
-          AdminQuickActionData(
-            title: 'طلبات المجموعات',
-            metric: '${learn.groupSubs.where((g) => g.isPending).length}',
-            icon: Icons.groups_rounded,
-            color: const Color(0xFF1E9E63),
-            onTap: () => _open(context, const AdminGroupRequests()),
-          ),
-          AdminQuickActionData(
-            title: 'طلبات الباقات',
-            metric: '${learn.featureSubs.where((f) => f.isPending).length}',
-            icon: Icons.inventory_2_rounded,
-            color: const Color(0xFFB07A12),
-            onTap: () => _open(context, const AdminFeatureRequests()),
-          ),
-          AdminQuickActionData(
-            title: 'طرق الدفع',
-            metric: '${store.paymentMethods.length}',
-            icon: Icons.account_balance_wallet_rounded,
-            color: const Color(0xFF2457E6),
-            onTap: () => _open(context, const AdminPaymentSettingsPage()),
-          ),
-          AdminQuickActionData(
-            title: 'المصاريف',
-            metric: '0',
-            icon: Icons.receipt_long_rounded,
-            color: const Color(0xFFF2A51A),
-            onTap: () => _open(context, const AdminExpensesPage()),
-          ),
-        ],
-      ),
-      _AdminActionGroup(
-        title: 'المجموعات والتواصل',
-        icon: Icons.forum_rounded,
-        actions: [
-          AdminQuickActionData(
-            title: 'إدارة المجموعات',
-            metric: '${learn.chatGroups.length}',
-            icon: Icons.groups_2_rounded,
-            color: const Color(0xFF2860C8),
-            onTap: () => _open(context, const AdminGroups()),
-          ),
-          AdminQuickActionData(
-            title: 'نظرة عامة على المجموعات',
-            metric: '${learn.chatGroups.length}',
-            icon: Icons.forum_rounded,
-            color: const Color(0xFF2860C8),
-            onTap: () => _open(context, const ChatListScreen()),
-          ),
-          AdminQuickActionData(
-            title: 'تقييمات الطلاب',
-            metric: '',
-            icon: Icons.star_rounded,
-            color: const Color(0xFFF1B91C),
-            onTap: () => _open(context, const AdminReviews()),
-          ),
-        ],
-      ),
-      _AdminActionGroup(
-        title: 'الأشخاص',
-        icon: Icons.people_alt_rounded,
-        actions: [
-          AdminQuickActionData(
-            title: 'الحسابات',
-            metric: '${store.visibleStudents.length}',
-            icon: Icons.manage_accounts_rounded,
-            color: const Color(0xFFB63B65),
-            onTap: () => _open(context, const AdminAccountsPage()),
-          ),
-          AdminQuickActionData(
-            title: 'كشف الطلاب',
-            metric: '${store.visibleStudents.length}',
-            icon: Icons.table_chart_rounded,
-            color: const Color(0xFF3F8069),
-            onTap: () => _open(context, const AdminStudentsReportPage()),
-          ),
-          AdminQuickActionData(
-            title: 'الأساتذة',
-            metric: '${store.teachers.length}',
-            icon: Icons.co_present_rounded,
-            color: const Color(0xFF1F2A44),
-            onTap: () => _open(context, const AdminTeachersPage()),
-          ),
-        ],
-      ),
-      _AdminActionGroup(
-        title: 'المحتوى الدراسي',
-        icon: Icons.menu_book_rounded,
-        actions: [
-          AdminQuickActionData(
-            title: 'الأقسام',
-            metric: '${store.courses.length}',
-            icon: Icons.menu_book_rounded,
-            color: const Color(0xFFD9472F),
-            onTap: () => _open(context, const AdminCoursesPage()),
-          ),
-          AdminQuickActionData(
-            title: 'رفع درس',
-            metric: '${store.lessons.length}',
-            icon: Icons.cloud_upload_rounded,
-            color: const Color(0xFF6D38C9),
-            onTap: () => _open(context, const AdminUploadLessonPage()),
-          ),
-        ],
-      ),
-      _AdminActionGroup(
-        title: 'الإعدادات',
-        icon: Icons.settings_rounded,
-        actions: [
-          AdminQuickActionData(
-            title: 'إعدادات التطبيق',
-            metric: '${learn.appSettings.length}',
-            icon: Icons.tune_rounded,
-            color: const Color(0xFF0E7490),
-            onTap: () => _open(context, const AdminAppSettings()),
-          ),
-          if (store.currentAdminIsDeveloper)
-            AdminQuickActionData(
-              title: 'صلاحيات الإدارة',
-              metric: '${store.admins.length}',
-              icon: Icons.admin_panel_settings_rounded,
-              color: const Color(0xFF334155),
-              onTap: () => _open(context, const AdminAccessPage()),
-            ),
-        ],
-      ),
-    ];
-
-    final total = groups.fold<int>(0, (sum, g) => sum + g.actions.length);
-
     return Scaffold(
       backgroundColor: const Color(0xFFF2F8F6),
       appBar: const EpsilonAppBar(title: 'لوحة الإدارة'),
@@ -7059,77 +7210,7 @@ class AdminDashboard extends StatelessWidget {
             pendingCount: store.visiblePendingStudents.length,
             onTap: () => _open(context, const AdminIncomeDetailsPage()),
           ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Text(
-                'الإدارة السريعة',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: epsilonInk,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFDDEBE8)),
-                ),
-                child: Text(
-                  '$total أزرار',
-                  style: const TextStyle(
-                    color: Color(0xFF475569),
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          for (final group in groups) ...[
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Icon(group.icon, size: 18, color: const Color(0xFF475569)),
-                const SizedBox(width: 8),
-                Text(
-                  group.title,
-                  style: const TextStyle(
-                    color: Color(0xFF475569),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth > 560 ? 4 : 3;
-                final spacing = constraints.maxWidth > 560 ? 14.0 : 12.0;
-                final width =
-                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
-
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: 18,
-                  children: group.actions
-                      .map(
-                        (action) => SizedBox(
-                          width: width,
-                          child: AdminQuickActionButton(action: action),
-                        ),
-                      )
-                      .toList(),
-                );
-              },
-            ),
-          ],
+          ...adminToolWidgets(context),
         ],
       ),
     );
@@ -10000,21 +10081,36 @@ class _EditGuestContentDialogState extends State<EditGuestContentDialog> {
   }
 }
 
-class TeacherDashboard extends StatelessWidget {
+class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
+
+  @override
+  State<TeacherDashboard> createState() => _TeacherDashboardState();
+}
+
+class _TeacherDashboardState extends State<TeacherDashboard> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The subjects and groups come from the learning data: load it for teachers.
+    final user = StoreScope.of(context).currentUser;
+    final learn = LearnScope.read(context);
+    if (user != null && learn.userId != user.id) {
+      learn.load(user.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    final learn = LearnScope.of(context);
     final teacher = store.currentUser!;
     final teacherSection = store.courseById(teacher.courseId);
-    final teacherSections = store.courses
-        .where(
-          (course) =>
-              course.id == teacher.courseId &&
-              course.subjects.contains(teacher.subject),
-        )
-        .toList();
+    final mySubjects = [
+      for (final s in learn.subjects)
+        if (isTeacherSubject(s, teacher.id, teacher.subject, teacher.courseId))
+          s,
+    ];
     final teacherLessons =
         store.lessons.where((lesson) => lesson.teacherId == teacher.id).toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -10028,7 +10124,7 @@ class TeacherDashboard extends StatelessWidget {
           HeaderPanel(
             title: 'مرحبًا ${teacher.name}',
             subtitle:
-                '${teacher.subject ?? 'مادة عامة'} - ${teacherSection?.title ?? 'بدون قسم'}',
+                '${mySubjects.isEmpty ? (teacher.subject ?? 'مادة عامة') : mySubjects.map((s) => s.displayName).join('، ')} - ${teacherSection?.title ?? 'بدون قسم'}',
             icon: Icons.co_present_rounded,
           ),
           const SizedBox(height: 16),
@@ -10065,26 +10161,30 @@ class TeacherDashboard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SectionCard(
-            title: 'مادتي داخل القسم',
+            title: 'موادي',
             icon: Icons.subject_rounded,
-            child: teacherSections.isEmpty
-                ? const EmptyState(text: 'لا يوجد قسم مرتبط بمادتك حاليا.')
+            child: mySubjects.isEmpty
+                ? const EmptyState(
+                    text:
+                        'لا توجد مادة مرتبطة بحسابك. اطلب من الإدارة ربطها بك.',
+                  )
                 : Column(
-                    children: teacherSections
-                        .map(
-                          (course) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: Icon(
-                              courseIcon(course.title),
-                              color: courseAccent(course.title),
-                            ),
-                            title: Text(course.title),
-                            subtitle: Text(
-                              'المادة: ${teacher.subject ?? 'مادة عامة'}',
-                            ),
+                    children: [
+                      for (final subject in mySubjects)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: SubjectMark(
+                            subject: subject,
+                            size: 40,
+                            fontSize: 16,
                           ),
-                        )
-                        .toList(),
+                          title: Text(subject.displayName),
+                          subtitle: Text(
+                            store.courseById(subject.courseId)?.title ??
+                                'بدون قسم',
+                          ),
+                        ),
+                    ],
                   ),
           ),
           const SizedBox(height: 16),
@@ -12465,6 +12565,19 @@ class AccountActionButton extends StatelessWidget {
       runSpacing: 8,
       alignment: WrapAlignment.start,
       children: [
+        OutlinedButton.icon(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => AccountInfoDialog(user: user),
+          ),
+          icon: const Icon(Icons.info_outline_rounded),
+          label: const Text('معلومات'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => signOutAccount(context, user),
+          icon: const Icon(Icons.logout_rounded),
+          label: const Text('خروج من الجلسة'),
+        ),
         if (user.role == UserRole.student &&
             user.status == AccountStatus.active)
           OutlinedButton.icon(
@@ -12492,6 +12605,105 @@ class AccountActionButton extends StatelessWidget {
           ),
           icon: const Icon(Icons.delete_outline_rounded),
           label: const Text('حذف'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ends the account's signed-in session on every device.
+Future<void> signOutAccount(BuildContext context, AppUser user) async {
+  final learn = LearnScope.read(context);
+  try {
+    await learn.repo.updateRowBy(
+      table: 'users',
+      column: 'id',
+      key: user.id,
+      values: {'active_device_id': null},
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('تم إنهاء جلسة ${user.name}')));
+    }
+  } on Object catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
+    }
+  }
+}
+
+/// The account's details and its subscriptions, for the admin.
+class AccountInfoDialog extends StatelessWidget {
+  const AccountInfoDialog({required this.user, super.key});
+
+  final AppUser user;
+
+  @override
+  Widget build(BuildContext context) {
+    final learn = LearnScope.read(context);
+    String roleText() => switch (user.role) {
+      UserRole.student => 'طالب',
+      UserRole.teacher => 'أستاذ',
+      UserRole.admin => 'إدارة',
+    };
+    return AlertDialog(
+      title: Text(user.name),
+      content: FutureBuilder<List<Object>>(
+        future: Future.wait<Object>([
+          learn.repo.subscriptions(studentId: user.id),
+          learn.repo.groupSubscriptions(studentId: user.id),
+        ]),
+        builder: (context, snap) {
+          final body = <Widget>[
+            Text('الهاتف: ${user.phone}'),
+            Text('الدور: ${roleText()}'),
+            Text(
+              'الحالة: ${user.status == AccountStatus.active
+                  ? 'مفعّل'
+                  : user.status == AccountStatus.blocked
+                  ? 'مجمّد'
+                  : 'بانتظار'}',
+            ),
+            Text(
+              'الجلسة: ${(user.activeDeviceId ?? '').isEmpty ? 'غير مسجّل دخول' : 'مسجّل دخول على جهاز'}',
+            ),
+          ];
+          if (snap.connectionState != ConnectionState.done) {
+            body.add(
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            );
+          } else if (snap.hasData) {
+            final subs = snap.data![0] as List<EpsSubscription>;
+            final groups = snap.data![1] as List<EpsGroupSub>;
+            body.add(const SizedBox(height: 10));
+            body.add(
+              Text(
+                'اشتراكات المواد: ${subs.where((s) => s.status == SubscriptionStatus.active).length} فعّال',
+              ),
+            );
+            body.add(
+              Text(
+                'اشتراكات المجموعات: ${groups.where((g) => g.isActive).length} فعّال',
+              ),
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: body,
+          );
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إغلاق'),
         ),
       ],
     );
@@ -13021,6 +13233,9 @@ class SecureLessonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final course = store.courseById(lesson.courseId);
+    final learn = LearnScope.of(context);
+    // Only students with access to the subject watch its videos.
+    final watchable = learn.canWatch(learn.subjectIdOfLesson(lesson.id));
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
@@ -13036,15 +13251,17 @@ class SecureLessonTile extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LessonDownloadButton(lesson: lesson),
-          const SizedBox(width: 6),
+          if (watchable) LessonDownloadButton(lesson: lesson),
+          if (watchable) const SizedBox(width: 6),
           FilledButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => SecureVideoPage(lesson: lesson),
-              ),
-            ),
-            child: const Text('مشاهدة'),
+            onPressed: () => watchable
+                ? Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SecureVideoPage(lesson: lesson),
+                    ),
+                  )
+                : pushPage(context, const UpgradeScreen()),
+            child: Text(watchable ? 'مشاهدة' : 'اشترك'),
           ),
         ],
       ),
@@ -13238,6 +13455,35 @@ class _SecureVideoPageState extends State<SecureVideoPage> {
           return const Scaffold(
             backgroundColor: Colors.black,
             body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final learn = LearnScope.of(context);
+        final watchable = learn.canWatch(
+          learn.subjectIdOfLesson(widget.lesson.id),
+        );
+        // A saved copy plays offline; streaming needs access to the subject.
+        if (snapshot.data == null && !watchable) {
+          return Scaffold(
+            appBar: AppBar(title: Text(widget.lesson.title)),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'هذا الفيديو للمشتركين في المادة فقط.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => pushPage(context, const UpgradeScreen()),
+                      child: const Text('الاشتراك'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         }
         return SecureContentViewerPage(

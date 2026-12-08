@@ -67,19 +67,14 @@ List<EpsChatGroup> visibleChatGroups(
   String? userId, {
   String? teacherSubject,
   String? teacherCourseId,
+  String? studentCourseId,
 }) {
   if (role == UserRole.admin) return [...learn.chatGroups];
   // A hidden group (admin) is not shown to students or teachers.
   if (role == UserRole.teacher) {
     final subjectName = (teacherSubject ?? '').trim();
-    bool isMySubject(EpsSubject subject) {
-      if (subject.teacherId == userId) return true;
-      // Teachers are linked to a subject by name inside their section.
-      if (subjectName.isEmpty || subject.name.trim() != subjectName) {
-        return false;
-      }
-      return teacherCourseId == null || subject.courseId == teacherCourseId;
-    }
+    bool isMySubject(EpsSubject subject) =>
+        isTeacherSubject(subject, userId, subjectName, teacherCourseId);
 
     return [
       for (final g in learn.chatGroups)
@@ -89,6 +84,8 @@ List<EpsChatGroup> visibleChatGroups(
   }
   // A section counts for a student who has a subscription in it.
   final sections = <String?>{
+    // Every group of the student's own section shows (locked when not paid).
+    if (studentCourseId != null && studentCourseId.isNotEmpty) studentCourseId,
     for (final g in learn.chatGroups)
       if (learn.canOpenGroup(g)) learn.courseOf(g.subjectId),
     for (final s in learn.subjects)
@@ -96,11 +93,20 @@ List<EpsChatGroup> visibleChatGroups(
   };
   // A student belongs to one faculty: only the groups of that faculty.
   final myFaculty = (learn.profile?.faculty ?? '').trim();
+  // 'أخرى': the student sees every group (locked until paid).
+  if (myFaculty == 'أخرى') {
+    return [
+      for (final g in learn.chatGroups)
+        if (g.active) g,
+    ];
+  }
   return [
     for (final g in learn.chatGroups)
       if (g.active &&
           sections.contains(learn.courseOf(g.subjectId)) &&
+          // A subject without a faculty is open to every student of the section.
           (myFaculty.isEmpty ||
+              (learn.subjectById(g.subjectId)?.faculty ?? '').trim().isEmpty ||
               (learn.subjectById(g.subjectId)?.faculty ?? '').trim() ==
                   myFaculty))
         g,
@@ -151,6 +157,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         user?.id,
         teacherSubject: user?.subject,
         teacherCourseId: user?.courseId,
+        studentCourseId: user?.courseId,
       );
       final openIds = [
         for (final g in visible)
@@ -318,7 +325,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
     final isAdmin = StoreScope.of(context).currentUser?.role == UserRole.admin;
     return EpsPage(
-      title: isAdmin ? 'نظرة عامة على المجموعات' : 'المجموعات',
+      title: isAdmin ? 'مجموعات الدردشة' : 'المجموعات',
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -560,4 +567,26 @@ class _ChatGroupRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whether a subject belongs to a teacher: linked by the admin, or the same
+/// subject name (any of its names) in the teacher's section.
+bool isTeacherSubject(
+  EpsSubject subject,
+  String? userId,
+  String? subjectName,
+  String? courseId,
+) {
+  if (userId != null && subject.teacherId == userId) return true;
+  final name = (subjectName ?? '').trim();
+  if (name.isEmpty) return false;
+  final names = {
+    subject.name.trim(),
+    subject.nameFr.trim(),
+    subject.displayName.trim(),
+  };
+  if (!names.contains(name)) return false;
+  return courseId == null ||
+      subject.courseId == null ||
+      subject.courseId == courseId;
 }
