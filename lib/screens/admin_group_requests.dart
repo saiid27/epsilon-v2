@@ -138,7 +138,7 @@ class _AdminGroupRequestsState extends State<AdminGroupRequests> {
                   ),
                   if (s.transactionRef.isNotEmpty)
                     Text(
-                      'مرجع الدفع: ${s.transactionRef}',
+                      'رقم المدفوع منه: ${s.transactionRef}',
                       style: const TextStyle(fontSize: 10, color: Eps.muted),
                     ),
                   const SizedBox(height: 6),
