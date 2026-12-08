@@ -13529,7 +13529,9 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   void initState() {
     super.initState();
     enableSecureWindow();
-    contentUrl = toVideoViewerUrl(widget.url);
+    contentUrl = widget.kind == SecureContentKind.pdf
+        ? pdfViewerUrl(widget.url)
+        : toVideoViewerUrl(widget.url);
     useNativeVideo =
         widget.kind == SecureContentKind.video && isDirectVideoUrl(contentUrl);
     if (useNativeVideo || kIsWeb) {
@@ -14311,6 +14313,15 @@ double? priceNumberFromText(String value) {
 
 String priceSuffix(String value) {
   return value.replaceAll(RegExp(r'[0-9\s.,٬]+'), '').trim();
+}
+
+/// Shows a PDF inside the app. A phone browser cannot show PDFs in the app
+/// (it downloads them and leaves the app), so the file is shown by Google's
+/// viewer in the same web view.
+String pdfViewerUrl(String url) {
+  final trimmed = url.trim();
+  if (!trimmed.startsWith('http')) return trimmed;
+  return 'https://docs.google.com/gview?embedded=true&url=${Uri.encodeComponent(trimmed)}';
 }
 
 String toVideoViewerUrl(String url) {

@@ -22,46 +22,105 @@ class AdminRegistrationsPage extends StatelessWidget {
           const EmptyState(text: 'لا يوجد طلاب مسجّلون بعد.')
         else
           for (final s in students)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(Eps.radius),
-                boxShadow: Eps.cardShadow,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.name,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        Text(
-                          '${s.phone} • ${store.courseById(s.courseId)?.title ?? 'بدون قسم'}',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Eps.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => downloadRegistrationPdf(context, s),
-                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                    label: const Text('PDF'),
-                  ),
-                ],
-              ),
+            _RegistrationCard(
+              student: s,
+              courseTitle: store.courseById(s.courseId)?.title ?? 'بدون قسم',
             ),
       ],
+    );
+  }
+}
+
+/// One registered student: number, name, course, status, payment details and
+/// the receipt image. Tap to open the details; the PDF button stays.
+class _RegistrationCard extends StatelessWidget {
+  const _RegistrationCard({required this.student, required this.courseTitle});
+
+  final AppUser student;
+  final String courseTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = student;
+    final status = switch (s.status) {
+      AccountStatus.active => 'مفعّل',
+      AccountStatus.blocked => 'مجمّد',
+      AccountStatus.pending => 'بانتظار القبول',
+      AccountStatus.rejected => 'مرفوض',
+    };
+    final expires = s.subscriptionExpiresAt == null
+        ? '-'
+        : '${s.subscriptionExpiresAt!.day}/${s.subscriptionExpiresAt!.month}/${s.subscriptionExpiresAt!.year}';
+
+    Widget row(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: Eps.muted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.trim().isEmpty ? '-' : value,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(Eps.radius),
+        boxShadow: Eps.cardShadow,
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          title: Text(
+            s.name,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+          ),
+          subtitle: Text(
+            '${s.phone} • $courseTitle',
+            style: const TextStyle(fontSize: 10, color: Eps.muted),
+          ),
+          trailing: IconButton(
+            tooltip: 'تحميل PDF',
+            onPressed: () => downloadRegistrationPdf(context, s),
+            icon: const Icon(Icons.picture_as_pdf_rounded),
+          ),
+          children: [
+            row('رقم الطالب', s.phone),
+            row('الاسم', s.name),
+            row('القسم', courseTitle),
+            row('الحالة', status),
+            row('ينتهي الاشتراك', expires),
+            const Divider(height: 18),
+            row('رقم المُرسِل', s.paymentSenderPhone ?? ''),
+            row('المبلغ', s.paymentAmount),
+            const SizedBox(height: 8),
+            const Text(
+              'صورة وصل الدفع',
+              style: TextStyle(fontSize: 11, color: Eps.muted),
+            ),
+            const SizedBox(height: 6),
+            PaymentProofPreview(
+              imagePath: s.paymentProofPath,
+              emptyText: 'لم تصل صورة إثبات دفع',
+              height: 220,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
