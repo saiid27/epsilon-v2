@@ -33,15 +33,68 @@ class AdminRegistrationsPage extends StatelessWidget {
 
 /// One registered student: number, name, course, status, payment details and
 /// the receipt image. Tap to open the details; the PDF button stays.
-class _RegistrationCard extends StatelessWidget {
+class _RegistrationCard extends StatefulWidget {
   const _RegistrationCard({required this.student, required this.courseTitle});
 
   final AppUser student;
   final String courseTitle;
 
   @override
+  State<_RegistrationCard> createState() => _RegistrationCardState();
+}
+
+class _RegistrationCardState extends State<_RegistrationCard> {
+  /// Every receipt this student sent: the account's own proof and the
+  /// receipts of the subject, group and package requests.
+  List<String> receipts = const [];
+  bool loadingReceipts = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadReceipts());
+  }
+
+  Future<void> _loadReceipts() async {
+    final learn = LearnScope.read(context);
+    final id = widget.student.id;
+    final urls = <String>[];
+    void add(String? url) {
+      final t = (url ?? '').trim();
+      if (t.isNotEmpty && !urls.contains(t)) urls.add(t);
+    }
+
+    add(widget.student.paymentProofPath);
+    try {
+      final subs = await learn.repo.subscriptions(studentId: id);
+      final groups = await learn.repo.groupSubscriptions(studentId: id);
+      final features = await learn.repo.sectionFeatureSubscriptions(
+        studentId: id,
+      );
+      for (final s in subs) {
+        add(s.receiptUrl);
+      }
+      for (final g in groups) {
+        add(g.receiptUrl);
+      }
+      for (final f in features) {
+        add(f.receiptUrl);
+      }
+    } on Object catch (_) {
+      // Keep whatever could be loaded; the account's own proof still shows.
+    }
+    if (mounted) {
+      setState(() {
+        receipts = urls;
+        loadingReceipts = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = student;
+    final s = widget.student;
+    final courseTitle = widget.courseTitle;
     final status = switch (s.status) {
       AccountStatus.active => 'مفعّل',
       AccountStatus.blocked => 'مجمّد',
@@ -108,16 +161,36 @@ class _RegistrationCard extends StatelessWidget {
             row('رقم المُرسِل', s.paymentSenderPhone ?? ''),
             row('المبلغ', s.paymentAmount),
             const SizedBox(height: 8),
-            const Text(
-              'صورة وصل الدفع',
-              style: TextStyle(fontSize: 11, color: Eps.muted),
+            Text(
+              receipts.length > 1
+                  ? 'صور وصول الدفع (${receipts.length})'
+                  : 'صورة وصل الدفع',
+              style: const TextStyle(fontSize: 11, color: Eps.muted),
             ),
             const SizedBox(height: 6),
-            PaymentProofPreview(
-              imagePath: s.paymentProofPath,
-              emptyText: 'لم تصل صورة إثبات دفع',
-              height: 220,
-            ),
+            if (loadingReceipts)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (receipts.isEmpty)
+              const PaymentProofPreview(
+                imagePath: null,
+                emptyText: 'لم تصل صورة إثبات دفع',
+                height: 160,
+              )
+            else
+              for (final url in receipts)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: PaymentProofPreview(
+                    imagePath: url,
+                    emptyText: 'لم تصل صورة إثبات دفع',
+                    height: 220,
+                  ),
+                ),
           ],
         ),
       ),
