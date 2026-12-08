@@ -108,22 +108,11 @@ class SectionScreen extends StatelessWidget {
           _PlanTile(
             icon: Icons.play_arrow_rounded,
             title: 'المحاضرات والدروس',
-            subtitle: 'مشاهدة الدروس المسجلة',
+            subtitle: 'اختر المواد التي تريد مشاهدة دروسها',
+            // The subjects of the section, to choose from.
             onTap: () => pushPage(
               context,
-              SectionPackagePage(
-                title: 'المحاضرات والدروس',
-                child: _SectionPackageCard(
-                  courseId: courseId,
-                  sectionTitle: title,
-                  feature: 'pkg_videos',
-                  name: 'الاشتراك',
-                  items: const ['الفيديوهات المسجلة', 'PDF المواد'],
-                  icon: Icons.play_circle_rounded,
-                  tint: const Color(0xFFDCE6FF),
-                  price: prices['pkg_videos'] ?? 0,
-                ),
-              ),
+              CatalogScreen(courseId: courseId, title: title),
             ),
           ),
         ],
