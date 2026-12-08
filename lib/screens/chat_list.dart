@@ -104,7 +104,9 @@ List<EpsChatGroup> visibleChatGroups(
     for (final g in learn.chatGroups)
       if (g.active &&
           sections.contains(learn.courseOf(g.subjectId)) &&
+          // A subject without a faculty is open to every student of the section.
           (myFaculty.isEmpty ||
+              (learn.subjectById(g.subjectId)?.faculty ?? '').trim().isEmpty ||
               (learn.subjectById(g.subjectId)?.faculty ?? '').trim() ==
                   myFaculty))
         g,
