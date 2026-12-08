@@ -258,14 +258,6 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
   /// smaller so the whole page fits, with + / − to adjust.
   double? zoom;
 
-  static const _fitPage = '''
-(function () {
-  var m = document.querySelector('meta[name=viewport]');
-  if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
-  m.content = 'width=1000, initial-scale=' + (screen.width / 1000) + ', user-scalable=yes';
-})();
-''';
-
   @override
   void initState() {
     super.initState();
@@ -287,9 +279,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
               setState(() => failed = false);
             }
           },
-          onPageFinished: (_) {
-            controller?.runJavaScript(_fitPage).catchError((Object _) {});
-          },
+          onPageFinished: (_) => applyZoom(),
           onWebResourceError: (error) {
             if (error.isForMainFrame ?? true) {
               if (mounted) {
@@ -304,6 +294,24 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
     if (platform is AndroidWebViewController) {
       unawaited(platform.enableZoom(true));
     }
+  }
+
+  /// The page is drawn at a fixed 1000px width, then scaled to the phone.
+  double mobileZoom = 0.4;
+
+  void applyZoom() {
+    final z = (mobileZoom * 100).round() / 100;
+    controller
+        ?.runJavaScript(
+          "document.body.style.width='1000px';"
+          "document.body.style.zoom='$z';",
+        )
+        .catchError((Object _) {});
+  }
+
+  void setMobileZoom(double value) {
+    setState(() => mobileZoom = value.clamp(0.25, 1.2));
+    applyZoom();
   }
 
   void choose(String next) {
@@ -491,7 +499,36 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
                           );
                         },
                       )
-                    : WebViewWidget(controller: controller!),
+                    : Column(
+                        children: [
+                          Row(
+                            children: [
+                              const Spacer(),
+                              IconButton(
+                                tooltip: 'تصغير',
+                                icon: const Icon(
+                                  Icons.zoom_out_rounded,
+                                  color: Eps.blue,
+                                ),
+                                onPressed: () =>
+                                    setMobileZoom(mobileZoom - 0.05),
+                              ),
+                              IconButton(
+                                tooltip: 'تكبير',
+                                icon: const Icon(
+                                  Icons.zoom_in_rounded,
+                                  color: Eps.blue,
+                                ),
+                                onPressed: () =>
+                                    setMobileZoom(mobileZoom + 0.05),
+                              ),
+                            ],
+                          ),
+                          Expanded(
+                            child: WebViewWidget(controller: controller!),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
