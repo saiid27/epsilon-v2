@@ -1585,7 +1585,11 @@ class SchoolStore extends ChangeNotifier {
     );
   }
 
-  Future<bool> login(String phone, String password) async {
+  Future<bool> login(
+    String phone,
+    String password, {
+    bool allowPending = false,
+  }) async {
     if (backendEnabled) {
       try {
         isLoading = true;
@@ -1594,6 +1598,7 @@ class SchoolStore extends ChangeNotifier {
         final userData = await (_repository as SupabaseRepository).signIn(
           phone: phone,
           password: password,
+          allowPending: allowPending,
         );
         currentUser = _userFromApi(userData);
         users
@@ -1700,12 +1705,14 @@ class SchoolStore extends ChangeNotifier {
     String referral = '',
     String faculty = '',
     String courseId = '',
+    bool pending = false,
   }) async {
     if (backendEnabled) {
       await (_repository as SupabaseRepository).registerFreeStudent(
         name: name,
         phone: phone,
         password: password,
+        pending: pending,
         referral: referral,
         faculty: faculty,
         courseId: courseId,

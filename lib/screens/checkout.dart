@@ -2066,11 +2066,13 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       if (draft != null && learn.userId == null) {
         // Paid signup: the account is created now, verified by SMS code,
         // then the request is sent with this receipt.
+        // The paid account waits for the admin until the payment is accepted.
         await store.registerFreeStudent(
           name: draft.name,
           phone: draft.phone,
           password: draft.password,
           referral: draft.referral,
+          pending: true,
         );
         if (!mounted) {
           return;
@@ -2079,7 +2081,11 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         final ref = refController.text.trim();
         final cart = {...learn.cart};
         // The account is active at once (no SMS code): sign in and send the request.
-        final signedIn = await store.login(draft.phone, draft.password);
+        final signedIn = await store.login(
+          draft.phone,
+          draft.password,
+          allowPending: true,
+        );
         if (!signedIn) {
           throw StateError(store.lastError ?? 'تعذر الدخول إلى الحساب.');
         }

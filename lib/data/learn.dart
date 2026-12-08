@@ -1210,9 +1210,17 @@ class LearnRepository {
     required bool approve,
     String reason = '',
     int months = 1,
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
-    return client
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', subscription.studentId)
+          .eq('status', 'pending');
+    }
+    await client
         .from('subject_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
