@@ -1,0 +1,117 @@
+name: Build iOS (TestFlight)
+
+# Builds the iPhone app and uploads it to App Store Connect (TestFlight).
+# Runs only from the Actions tab (Run workflow). Enter a build number that is
+# higher than the last build uploaded to App Store Connect.
+#
+# Repository secrets needed:
+#   IOS_GOOGLE_SERVICE_INFO  - content of GoogleService-Info.plist (iOS app in Firebase)
+#   ASC_KEY_ID               - App Store Connect API key id
+#   ASC_ISSUER_ID            - App Store Connect issuer id
+#   ASC_PRIVATE_KEY          - content of the AuthKey_<id>.p8 file
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'Build number (must be higher than the last uploaded build)'
+        required: true
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TEAM_ID: UJ7PAHLYF5
+      BUNDLE_ID: com.epsilon.education
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+
+      - name: Check secrets
+        env:
+          PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          if [ -z "$PLIST" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$KEY" ]; then
+            echo "Add IOS_GOOGLE_SERVICE_INFO, ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY as secrets."
+            exit 1
+          fi
+
+      - name: Write Firebase iOS config and App Store key
+        env:
+          PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          printf '%s' "$PLIST" > ios/Runner/GoogleService-Info.plist
+          mkdir -p "$HOME/private_keys"
+          printf '%s' "$KEY" > "$HOME/private_keys/AuthKey_${KEY_ID}.p8"
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Build and archive
+        run: |
+          flutter build ios --release --no-codesign --build-number=${{ inputs.build_number }}
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            archive
+
+      - name: Export IPA
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>teamID</key>
+            <string>$TEAM_ID</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$HOME/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
+            -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" \
+            -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}"
+
+      - name: Upload to TestFlight
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcrun altool --upload-app --type ios \
+            -f "$RUNNER_TEMP/ipa/Runner.ipa" \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epsilon-ipa
+          path: ${{ runner.temp }}/ipa/Runner.ipa
+          if-no-files-found: warn
