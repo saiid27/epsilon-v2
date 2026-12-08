@@ -2154,15 +2154,51 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         ),
       ),
     );
+    final store = StoreScope.of(context);
+    final methods = store.paymentMethods;
+    final method =
+        methods.where((m) => m.id == widget.paymentMethodId).firstOrNull ??
+        methods.firstOrNull;
+    final payTo = (method?.accountNumber.isNotEmpty ?? false)
+        ? method!.accountNumber
+        : store.paymentNumber;
     return EpsPage(
       title: 'رفع وصل الدفع',
       bottom: EpsPrimaryButton(
-        label: 'إرسال الوصل',
-        icon: Icons.send_rounded,
+        label: 'تم الدفع بنجاح',
+        icon: Icons.check_circle_outline_rounded,
         loading: sending,
         onPressed: file == null ? null : submit,
       ),
       children: [
+        // The number to pay first, before the receipt is uploaded.
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(Eps.radius),
+            boxShadow: Eps.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'ادفع إلى هذا الرقم أولاً${method == null ? '' : ' (${method.name})'}',
+                style: const TextStyle(fontSize: 10, color: Eps.muted),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                payTo.isEmpty ? 'لم يُحدَّد رقم بعد' : payTo,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: Eps.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         const SizedBox(height: 10),
         const Center(
           child: Icon(Icons.cloud_upload_outlined, color: Eps.blue, size: 34),
@@ -2174,7 +2210,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           style: TextStyle(fontSize: 16, color: Eps.ink),
         ),
         const Text(
-          'تأكد من وضوح المبلغ ورقم العملية قبل الإرسال.',
+          'تأكد من وضوح المبلغ ورقم المدفوع منه قبل الإرسال.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 8, color: Eps.muted),
         ),
@@ -2242,24 +2278,24 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           ],
         ),
         const SizedBox(height: 14),
-        const Text.rich(
-          TextSpan(
-            text: 'رقم العملية ',
-            children: [
-              TextSpan(
-                text: '(اختياري)',
-                style: TextStyle(fontWeight: FontWeight.w400, color: Eps.muted),
-              ),
-            ],
-          ),
+        const Text(
+          'رقم المدفوع منه',
           style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
         AuthField(
           controller: refController,
-          hint: 'مثال: 86629103',
+          hint: 'الرقم الذي دفعت منه',
           keyboardType: TextInputType.number,
           height: 44,
+        ),
+        const SizedBox(height: 10),
+        // Shown after the payment: the admin checks it, then a Firebase
+        // notification tells the student the result.
+        const Text(
+          'سيتم التأكد من الدفع من طرف الإدارة. عند الموافقة يصلك إشعار بذلك.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 8, color: Eps.muted, height: 1.5),
         ),
         const SizedBox(height: 12),
         const Row(
