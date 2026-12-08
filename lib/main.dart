@@ -2029,6 +2029,12 @@ class SchoolStore extends ChangeNotifier {
               _statusValue(AccountStatus.active),
               subscriptionExpiresAt: expiresAt,
             )
+            .then(
+              (_) => (_repository as SupabaseRepository).approvePendingRequests(
+                user.id,
+                expiresAt: expiresAt,
+              ),
+            )
             .then((_) => _loadSignedInApiData())
             .then(
               (_) => _recordPayment(

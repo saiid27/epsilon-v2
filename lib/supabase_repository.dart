@@ -518,6 +518,34 @@ class SupabaseRepository {
         .eq('id', uid);
   }
 
+  /// Accepting a paid account also accepts the requests it sent (subjects,
+  /// groups and packages). Without this the account is active but the
+  /// requests stay pending, so the app shows the free plan.
+  Future<void> approvePendingRequests(
+    String uid, {
+    required DateTime expiresAt,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    final end = expiresAt.toUtc().toIso8601String();
+    for (final table in const [
+      'subject_subscriptions',
+      'group_subscriptions',
+      'section_feature_subscriptions',
+    ]) {
+      await client
+          .from(table)
+          .update({
+            'status': 'active',
+            'rejection_reason': '',
+            'reviewed_at': now,
+            'starts_at': now,
+            'expires_at': end,
+          })
+          .eq('student_id', uid)
+          .eq('status', 'pending');
+    }
+  }
+
   Future<void> updateStudentSubscription(
     String uid, {
     required DateTime subscriptionExpiresAt,
