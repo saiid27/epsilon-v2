@@ -29,20 +29,19 @@ class ChatLook {
   /// The text style every label in the chat inherits.
   TextStyle get textStyle => GoogleFonts.getFont(font, color: text);
 
-  /// A: dark and elegant, Tajawal for easy reading on dark screens.
-  /// Blue of the logo: the default look.
-  /// Blue of the logo on a dark wallpaper: the default look.
+  /// Light blue look from the design: deep blue header, light wall,
+  /// white and pale-blue bubbles, solid blue buttons.
   static const blue = ChatLook(
     id: 'blue',
-    title: 'أزرق (ألوان الشعار)',
+    title: 'أزرق (ألوان التصميم)',
     font: 'Cairo',
-    wall: Color(0xFF0E1621),
-    bar: Color(0xFF2F5BD3),
-    incoming: Color(0xFF182533),
-    outgoing: Color(0xFF2B5278),
-    text: Color(0xFFF2F5F8),
-    muted: Color(0xFF8D9AAE),
-    accent: Color(0xFF2F8FE8),
+    wall: Color(0xFFEEF4FC),
+    bar: Color(0xFF0D47A1),
+    incoming: Color(0xFFFFFFFF),
+    outgoing: Color(0xFFDCE9FF),
+    text: Color(0xFF1B2A41),
+    muted: Color(0xFF6B7A90),
+    accent: Color(0xFF1565E0),
   );
 
   // One color for every chat.

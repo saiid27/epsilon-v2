@@ -1,5 +1,4 @@
 part of '../main.dart';
-
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 /// The chat group of one subject, like a WhatsApp group. The teacher posts
@@ -1901,7 +1900,7 @@ class _Bubble extends StatelessWidget {
                             message.edited ? 'معدّلة • $timeText' : timeText,
                             style: TextStyle(
                               fontSize: 10,
-                              color: mine ? Colors.white70 : _muted,
+                              color: mine ? chatLook.value.text.withValues(alpha: 0.7) : _muted,
                             ),
                           ),
                         ),
@@ -2398,7 +2397,7 @@ class _PendingVideoBubble extends StatelessWidget {
           child: failed
               ? Text(
                   '${pending.error}\nاضغط للإغلاق',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
+                  style: TextStyle(color: chatLook.value.text, fontSize: 12),
                 )
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -2412,13 +2411,13 @@ class _PendingVideoBubble extends StatelessWidget {
                           CircularProgressIndicator(
                             value: fraction,
                             strokeWidth: 4,
-                            color: Colors.white,
+                            color: chatLook.value.text,
                             backgroundColor: Colors.white24,
                           ),
                           Text(
                             '$percent%',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: chatLook.value.text,
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
                             ),
@@ -2433,14 +2432,14 @@ class _PendingVideoBubble extends StatelessWidget {
                         Text(
                           'جاري إرسال الفيديو',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: chatLook.value.text,
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
                           '${mb(pending.sent)} / ${mb(pending.total)} ميغابايت',
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                          style: TextStyle(color: chatLook.value.muted, fontSize: 11),
                         ),
                       ],
                     ),
