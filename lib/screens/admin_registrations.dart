@@ -1,9 +1,61 @@
 part of '../main.dart';
 
 /// The students who registered, with their payment details; each one can be
-/// downloaded as a PDF file.
-class AdminRegistrationsPage extends StatelessWidget {
+/// downloaded as a PDF file. Receipts are loaded once for the whole list, not
+/// once per student.
+class AdminRegistrationsPage extends StatefulWidget {
   const AdminRegistrationsPage({super.key});
+
+  @override
+  State<AdminRegistrationsPage> createState() => _AdminRegistrationsPageState();
+}
+
+class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
+  /// Receipts by student id: the subject, group and package requests.
+  Map<String, List<String>> receipts = const {};
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadReceipts());
+  }
+
+  Future<void> _loadReceipts() async {
+    final learn = LearnScope.read(context);
+    final byStudent = <String, List<String>>{};
+    void add(String studentId, String? url) {
+      final t = (url ?? '').trim();
+      if (studentId.isEmpty || t.isEmpty) return;
+      final list = byStudent.putIfAbsent(studentId, () => <String>[]);
+      if (!list.contains(t)) list.add(t);
+    }
+
+    try {
+      final results = await Future.wait<List<dynamic>>([
+        learn.repo.subscriptions(),
+        learn.repo.groupSubscriptions(),
+        learn.repo.sectionFeatureSubscriptions(),
+      ]);
+      for (final s in results[0].cast<EpsSubscription>()) {
+        add(s.studentId, s.receiptUrl);
+      }
+      for (final g in results[1].cast<EpsGroupSub>()) {
+        add(g.studentId, g.receiptUrl);
+      }
+      for (final f in results[2].cast<EpsSectionFeatureSub>()) {
+        add(f.studentId, f.receiptUrl);
+      }
+    } on Object catch (_) {
+      // Show the students even if the receipts could not be loaded.
+    }
+    if (mounted) {
+      setState(() {
+        receipts = byStudent;
+        loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +66,7 @@ class AdminRegistrationsPage extends StatelessWidget {
       title: 'تسجيل الطلاب',
       children: [
         const Text(
-          'الطلاب المسجّلون مع بيانات دفعهم. حمّل ملف PDF لكل طالب لحفظه أو إرساله.',
+          'الطلاب المسجّلون مع بيانات دفعهم. اضغط على الطالب لرؤية وصول الدفع.',
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
@@ -25,6 +77,8 @@ class AdminRegistrationsPage extends StatelessWidget {
             _RegistrationCard(
               student: s,
               courseTitle: store.courseById(s.courseId)?.title ?? 'بدون قسم',
+              receipts: receipts[s.id] ?? const [],
+              loadingReceipts: loading,
             ),
       ],
     );
@@ -33,68 +87,28 @@ class AdminRegistrationsPage extends StatelessWidget {
 
 /// One registered student: number, name, course, status, payment details and
 /// the receipt image. Tap to open the details; the PDF button stays.
-class _RegistrationCard extends StatefulWidget {
-  const _RegistrationCard({required this.student, required this.courseTitle});
+class _RegistrationCard extends StatelessWidget {
+  const _RegistrationCard({
+    required this.student,
+    required this.courseTitle,
+    required this.receipts,
+    required this.loadingReceipts,
+  });
 
   final AppUser student;
   final String courseTitle;
-
-  @override
-  State<_RegistrationCard> createState() => _RegistrationCardState();
-}
-
-class _RegistrationCardState extends State<_RegistrationCard> {
-  /// Every receipt this student sent: the account's own proof and the
-  /// receipts of the subject, group and package requests.
-  List<String> receipts = const [];
-  bool loadingReceipts = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadReceipts());
-  }
-
-  Future<void> _loadReceipts() async {
-    final learn = LearnScope.read(context);
-    final id = widget.student.id;
-    final urls = <String>[];
-    void add(String? url) {
-      final t = (url ?? '').trim();
-      if (t.isNotEmpty && !urls.contains(t)) urls.add(t);
-    }
-
-    add(widget.student.paymentProofPath);
-    try {
-      final subs = await learn.repo.subscriptions(studentId: id);
-      final groups = await learn.repo.groupSubscriptions(studentId: id);
-      final features = await learn.repo.sectionFeatureSubscriptions(
-        studentId: id,
-      );
-      for (final s in subs) {
-        add(s.receiptUrl);
-      }
-      for (final g in groups) {
-        add(g.receiptUrl);
-      }
-      for (final f in features) {
-        add(f.receiptUrl);
-      }
-    } on Object catch (_) {
-      // Keep whatever could be loaded; the account's own proof still shows.
-    }
-    if (mounted) {
-      setState(() {
-        receipts = urls;
-        loadingReceipts = false;
-      });
-    }
-  }
+  final List<String> receipts;
+  final bool loadingReceipts;
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.student;
-    final courseTitle = widget.courseTitle;
+    final s = student;
+    // The account's own proof first, then the receipts of the requests.
+    final shown = <String>[
+      if ((s.paymentProofPath ?? '').trim().isNotEmpty) s.paymentProofPath!.trim(),
+      for (final r in receipts)
+        if (r != (s.paymentProofPath ?? '').trim()) r,
+    ];
     final status = switch (s.status) {
       AccountStatus.active => 'مفعّل',
       AccountStatus.blocked => 'مجمّد',
@@ -162,8 +176,8 @@ class _RegistrationCardState extends State<_RegistrationCard> {
             row('المبلغ', s.paymentAmount),
             const SizedBox(height: 8),
             Text(
-              receipts.length > 1
-                  ? 'صور وصول الدفع (${receipts.length})'
+              shown.length > 1
+                  ? 'صور وصول الدفع (${shown.length})'
                   : 'صورة وصل الدفع',
               style: const TextStyle(fontSize: 11, color: Eps.muted),
             ),
@@ -175,14 +189,14 @@ class _RegistrationCardState extends State<_RegistrationCard> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               )
-            else if (receipts.isEmpty)
+            else if (shown.isEmpty)
               const PaymentProofPreview(
                 imagePath: null,
                 emptyText: 'لم تصل صورة إثبات دفع',
                 height: 160,
               )
             else
-              for (final url in receipts)
+              for (final url in shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: PaymentProofPreview(
