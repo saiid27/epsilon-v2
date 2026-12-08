@@ -39,7 +39,7 @@ class SectionScreen extends StatelessWidget {
           return ao.compareTo(bo);
         });
     return Scaffold(
-      backgroundColor: const Color(0xFFEEF2FD),
+      backgroundColor: Colors.white,
       appBar: EpsilonAppBar(title: title, showLogout: false),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
@@ -56,7 +56,7 @@ class SectionScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0B1F6B),
+                        color: Color(0xFF1B2A4E),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -67,14 +67,12 @@ class SectionScreen extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 11,
                         height: 1.6,
-                        color: Color(0xFF4A5A8A),
+                        color: Color(0xFF6B7A90),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Image.asset('assets/home/graduation.png', width: 110),
             ],
           ),
           const SizedBox(height: 16),
@@ -148,6 +146,7 @@ class _PlanTile extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFE3EAF7)),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x1A1F3C88),
@@ -162,10 +161,10 @@ class _PlanTile extends StatelessWidget {
                 width: 66,
                 height: 66,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCE6FF),
+                  color: const Color(0xFF1747D6),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Icon(icon, color: const Color(0xFF1747D6), size: 34),
+                child: Icon(icon, color: Colors.white, size: 34),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -177,7 +176,7 @@ class _PlanTile extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0B1F6B),
+                        color: Color(0xFF1B2A4E),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -185,7 +184,7 @@ class _PlanTile extends StatelessWidget {
                       subtitle,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF6B7AA3),
+                        color: Color(0xFF6B7A90),
                       ),
                     ),
                   ],
