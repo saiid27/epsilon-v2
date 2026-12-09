@@ -267,6 +267,11 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
 
   @override
   Widget build(BuildContext context) {
+    // A full page (scaffold and header), like the other admin pages.
+    return EpsPage(title: 'المرفقات', children: [_body()]);
+  }
+
+  Widget _body() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
