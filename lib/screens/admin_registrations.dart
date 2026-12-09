@@ -14,6 +14,8 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
   /// Receipts by student id: the subject, group and package requests.
   Map<String, List<String>> receipts = const {};
   bool loading = true;
+  // The search text: a name or a phone number.
+  String query = '';
 
   @override
   void initState() {
@@ -60,8 +62,26 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    // The first registered student comes first; without a time, by name.
     final students = [...store.visibleStudents]
-      ..sort((a, b) => a.name.compareTo(b.name));
+      ..sort((a, b) {
+        final ca = a.createdAt;
+        final cb = b.createdAt;
+        if (ca == null && cb == null) return a.name.compareTo(b.name);
+        if (ca == null) return 1;
+        if (cb == null) return -1;
+        return ca.compareTo(cb);
+      });
+    final q = query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? students
+        : students
+              .where(
+                (s) =>
+                    s.name.toLowerCase().contains(q) ||
+                    s.phone.toLowerCase().contains(q),
+              )
+              .toList();
     return EpsPage(
       title: 'تسجيل الطلاب',
       children: [
@@ -70,10 +90,27 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
+        TextField(
+          onChanged: (v) => setState(() => query = v),
+          decoration: InputDecoration(
+            hintText: 'ابحث بالاسم أو رقم الهاتف',
+            prefixIcon: const Icon(Icons.search_rounded),
+            isDense: true,
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFDDE4F0)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (students.isEmpty)
           const EmptyState(text: 'لا يوجد طلاب مسجّلون بعد.')
+        else if (shown.isEmpty)
+          const EmptyState(text: 'لا يوجد طالب بهذا البحث.')
         else
-          for (final s in students)
+          for (final s in shown)
             _RegistrationCard(
               student: s,
               courseTitle: store.courseById(s.courseId)?.title ?? 'بدون قسم',

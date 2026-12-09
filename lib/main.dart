@@ -404,6 +404,7 @@ class AppUser {
     this.activeDeviceId,
     this.paymentAmount = '',
     this.subscriptionExpiresAt,
+    this.createdAt,
   }) : selectedSubjects = selectedSubjects ?? const [],
        managedCourseIds = managedCourseIds ?? const [];
 
@@ -424,6 +425,8 @@ class AppUser {
   String? activeDeviceId;
   String paymentAmount;
   DateTime? subscriptionExpiresAt;
+  // When the account was created (registration time), if known.
+  final DateTime? createdAt;
 
   bool get isSubscriptionExpired =>
       role == UserRole.student &&
@@ -1281,6 +1284,7 @@ class SchoolStore extends ChangeNotifier {
       classId: data['classId'] as String? ?? data['level'] as String?,
       courseId: data['courseId'] as String? ?? data['level'] as String?,
       subject: data['subject'] as String?,
+      createdAt: DateTime.tryParse('${data['createdAt'] ?? ''}'),
       selectedSubjects: stringListFromDynamic(data['selectedSubjects']),
       adminType: _adminTypeFromString(data['adminType'] as String?),
       managedCourseIds: stringListFromDynamic(data['managedCourseIds']),
@@ -1683,6 +1687,7 @@ class SchoolStore extends ChangeNotifier {
       paymentSenderPhone: user.paymentSenderPhone,
       paymentAmount: user.paymentAmount,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      createdAt: user.createdAt,
       activeDeviceId: user.activeDeviceId,
     );
     currentUser = users[index];
@@ -1805,6 +1810,7 @@ class SchoolStore extends ChangeNotifier {
       paymentSenderPhone: user.paymentSenderPhone,
       paymentAmount: user.paymentAmount,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      createdAt: user.createdAt,
       activeDeviceId: user.activeDeviceId,
     );
     notifyListeners();

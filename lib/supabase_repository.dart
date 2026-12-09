@@ -856,6 +856,7 @@ class SupabaseRepository {
       'activeDeviceId': row['active_device_id'],
       'paymentAmount': row['payment_amount'],
       'subscriptionExpiresAt': row['subscription_expires_at'],
+      'createdAt': row['created_at'],
     };
   }
 
