@@ -149,8 +149,8 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
                           ),
                         ),
                         const SizedBox(height: 5),
-                        const Text(
-                          'أبسيلون للتعليم',
+                        Text(
+                          tr('أبسيلون للتعليم', 'Epsilon Éducation'),
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
                             fontSize: 11,
@@ -160,8 +160,8 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'رفيقك نحو التميز الجامعي',
+                        Text(
+                          tr('رفيقك نحو التميز الجامعي', 'Ton compagnon vers l’excellence universitaire'),
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
                             fontSize: 11,
@@ -170,7 +170,7 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const EpsLogoLoader(),
+                        EpsLogoLoader(),
                       ],
                     ),
                   ),
@@ -238,7 +238,7 @@ class _FloatTile extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        padding: const EdgeInsets.all(4),
+        padding: EdgeInsets.all(4),
         decoration: decoration,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(11),
@@ -258,9 +258,9 @@ class _FloatTile extends StatelessWidget {
 /// Logo inside a white circle with a spinning two-colour ring
 /// (`.logo-loader`).
 class EpsLogoLoader extends StatefulWidget {
-  const EpsLogoLoader({this.label = 'جار التحميل...', super.key});
+  const EpsLogoLoader({this.label, super.key});
 
-  final String label;
+  final String? label;
 
   @override
   State<EpsLogoLoader> createState() => _EpsLogoLoaderState();
@@ -321,7 +321,7 @@ class _EpsLogoLoaderState extends State<EpsLogoLoader>
           ),
           const SizedBox(height: 10),
           Text(
-            widget.label,
+            widget.label ?? tr('جار التحميل...', 'Chargement...'),
             textDirection: TextDirection.rtl,
             style: const TextStyle(fontSize: 8, color: Eps.muted),
           ),
@@ -377,13 +377,13 @@ class _OnboardingSlide {
   final Color bgTo;
 }
 
-const _onboardingSlides = [
+final _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.videocam_outlined,
     image: 'assets/home/student_girl.png',
-    eyebrow: 'فصول بلا حدود',
-    title: 'جلسات مباشرة\nمع أفضل الأساتذة',
-    text: 'تابع الشرح لحظة بلحظة، اطرح أسئلتك وتفاعل مع زملائك من أي مكان.',
+    eyebrow: tr('فصول بلا حدود', 'Des cours sans limites'),
+    title: tr('جلسات مباشرة\nمع أفضل الأساتذة', 'Sessions en direct\navec les meilleurs enseignants'),
+    text: tr('تابع الشرح لحظة بلحظة، اطرح أسئلتك وتفاعل مع زملائك من أي مكان.', 'Suis les explications en direct, pose tes questions et échange avec tes camarades où que tu sois.'),
     miniA: Icons.group_outlined,
     miniB: Icons.mic_none_rounded,
     color: Eps.blue,
@@ -393,9 +393,9 @@ const _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.sports_esports_outlined,
     image: 'assets/home/student_boy.png',
-    eyebrow: 'تعلم باللعب',
-    title: 'اختبارات QCM\nتجعل التعلم ممتعاً',
-    text: 'اكسب النقاط، حافظ على سلسلتك وتنافس أسبوعياً على لوحة المتصدرين.',
+    eyebrow: tr('تعلم باللعب', 'Apprendre en jouant'),
+    title: tr('اختبارات QCM\nتجعل التعلم ممتعاً', 'Des QCM\nqui rendent l’apprentissage agréable'),
+    text: tr('اكسب النقاط، حافظ على سلسلتك وتنافس أسبوعياً على لوحة المتصدرين.', 'Gagne des points, garde ta série et défie les autres chaque semaine au classement.'),
     miniA: Icons.emoji_events_outlined,
     miniB: Icons.bolt_outlined,
     color: Color(0xFFC78104),
@@ -405,9 +405,9 @@ const _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.credit_card_outlined,
     image: 'assets/home/graduation.png',
-    eyebrow: 'بسيط وآمن',
-    title: 'اشترك وادفع\nبالطريقة التي تناسبك',
-    text: 'خطط مرنة ودفع محلي عبر Bankily ومصرفي والسداد مع متابعة فورية.',
+    eyebrow: tr('بسيط وآمن', 'Simple et sûr'),
+    title: tr('اشترك وادفع\nبالطريقة التي تناسبك', 'Abonne-toi et paie\ncomme tu préfères'),
+    text: tr('خطط مرنة ودفع محلي عبر Bankily ومصرفي والسداد مع متابعة فورية.', 'Des formules souples, paiement local via Bankily ou virement, avec suivi immédiat.'),
     miniA: Icons.receipt_long_outlined,
     miniB: Icons.check_rounded,
     color: Color(0xFF168467),

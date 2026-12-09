@@ -51,8 +51,8 @@ class SectionScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'اختيار الخطة',
+                    Text(
+                      tr('اختيار الخطة', 'Choix de la formule'),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
@@ -63,7 +63,7 @@ class SectionScreen extends StatelessWidget {
                     Text(
                       section?.description.isNotEmpty == true
                           ? section!.description
-                          : 'اختر الخطة المناسبة لك للاستفادة من محتوى القسم',
+                          : tr('اختر الخطة المناسبة لك للاستفادة من محتوى القسم', 'Choisis la formule qui te convient pour profiter du contenu de la section'),
                       style: const TextStyle(
                         fontSize: 11,
                         height: 1.6,
@@ -75,24 +75,24 @@ class SectionScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           _PlanTile(
             icon: Icons.groups_rounded,
-            title: 'المجموعات',
-            subtitle: 'مجموعات الأساتذة والطلاب',
+            title: tr('المجموعات', 'Groupes'),
+            subtitle: tr('مجموعات الأساتذة والطلاب', 'Groupes des enseignants et des étudiants'),
             onTap: () => pushPage(
               context,
               SectionPackagePage(
-                title: 'المجموعات',
+                title: tr('المجموعات', 'Groupes'),
                 child: _SectionPackageCard(
                   courseId: courseId,
                   sectionTitle: title,
                   feature: 'pkg_groups',
-                  name: 'المجموعات',
-                  items: const [
-                    'PDF المواد',
-                    'البث المباشر والحصص المجدولة',
-                    'مجموعات المواد مع الأساتذة',
+                  name: tr('المجموعات', 'Groupes'),
+                  items: [
+                    tr('PDF المواد', 'PDF des matières'),
+                    tr('البث المباشر والحصص المجدولة', 'Diffusion en direct et séances programmées'),
+                    tr('مجموعات المواد مع الأساتذة', 'Groupes des matières avec les enseignants'),
                   ],
                   icon: Icons.groups_rounded,
                   tint: const Color(0xFFDCE6FF),
@@ -105,8 +105,8 @@ class SectionScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _PlanTile(
             icon: Icons.play_arrow_rounded,
-            title: 'المحاضرات والدروس',
-            subtitle: 'اختر المواد التي تريد مشاهدة دروسها',
+            title: tr('المحاضرات والدروس', 'Cours magistraux et leçons'),
+            subtitle: tr('اختر المواد التي تريد مشاهدة دروسها', 'Choisis les matières dont tu veux voir les cours'),
             // The subjects of the section, to choose from.
             onTap: () => pushPage(
               context,
@@ -265,16 +265,16 @@ class _SectionPackageCard extends StatelessWidget {
     final String status;
     final Color statusColor;
     if (!available) {
-      status = 'لم تفعل بعد لهذا القسم';
+      status = tr('لم تفعل بعد لهذا القسم', 'Pas encore activé pour cette section');
       statusColor = Eps.orangeInk;
     } else if (active != null) {
-      status = '✓ مفعّلة';
+      status = tr('✓ مفعّلة', '✓ Activé');
       statusColor = Eps.green;
     } else if (pending != null) {
-      status = 'قيد المراجعة';
+      status = tr('قيد المراجعة', 'En cours de vérification');
       statusColor = Eps.orangeInk;
     } else {
-      status = '${formatMru(price)} MRU / شهر';
+      status = tr('${formatMru(price)} MRU / شهر', '${formatMru(price)} MRU / mois');
       statusColor = Eps.blue;
     }
     final showButton = available && active == null && pending == null;
@@ -348,7 +348,7 @@ class _SectionPackageCard extends StatelessWidget {
           if (showButton) ...[
             const SizedBox(height: 10),
             EpsPrimaryButton(
-              label: 'اشترك · ${formatMru(price)} MRU / شهر',
+              label: tr('اشترك · ${formatMru(price)} MRU / شهر', 'S’abonner · ${formatMru(price)} MRU / mois'),
               icon: Icons.shopping_bag_outlined,
               color: Eps.navy,
               onPressed: () => pushPage(
@@ -381,8 +381,8 @@ class _GroupsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
     if (groups.isEmpty) {
-      return const Text(
-        'لا توجد مجموعات في هذا القسم بعد.',
+      return Text(
+        tr('لا توجد مجموعات في هذا القسم بعد.', 'Aucun groupe dans cette section pour le moment.'),
         style: TextStyle(fontSize: 10, color: Eps.muted),
       );
     }
@@ -397,14 +397,14 @@ class _GroupsList extends StatelessWidget {
               final open = learn.canOpenGroup(g);
               final name = g.name.isNotEmpty
                   ? g.name
-                  : (subject?.displayName ?? 'مجموعة');
+                  : (subject?.displayName ?? tr('مجموعة', 'Groupe'));
               final String note;
               if (open) {
-                note = 'مفتوحة';
+                note = tr('مفتوحة', 'Ouvert');
               } else if (g.price > 0) {
-                note = '${formatMru(g.price)} MRU / شهر';
+                note = tr('${formatMru(g.price)} MRU / شهر', '${formatMru(g.price)} MRU / mois');
               } else {
-                note = 'غير متاحة بعد';
+                note = tr('غير متاحة بعد', 'Pas encore disponible');
               }
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -519,7 +519,7 @@ class _SectionFeatureCheckoutScreenState
     return EpsPage(
       title: widget.name,
       bottom: EpsPrimaryButton(
-        label: 'تم التحويل، رفع الوصل',
+        label: tr('تم التحويل، رفع الوصل', 'Virement effectué, envoyer le reçu'),
         icon: Icons.upload_rounded,
         onPressed: method == null
             ? null
@@ -560,7 +560,7 @@ class _SectionFeatureCheckoutScreenState
                 ),
               ),
               Text(
-                '${formatMru(widget.price)} MRU / شهر',
+                tr('${formatMru(widget.price)} MRU / شهر', '${formatMru(widget.price)} MRU / mois'),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
@@ -571,8 +571,8 @@ class _SectionFeatureCheckoutScreenState
           ),
         ),
         const SizedBox(height: 18),
-        const Text(
-          'طريقة الدفع',
+        Text(
+          tr('طريقة الدفع', 'Mode de paiement'),
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w900,
@@ -613,10 +613,10 @@ class SectionPdfsPage extends StatelessWidget {
         if (s.courseId == courseId && learn.pdfsFor(s.id).isNotEmpty) s,
     ];
     return EpsPage(
-      title: 'ملفات PDF - $sectionTitle',
+      title: tr('ملفات PDF - $sectionTitle', 'Fichiers PDF - $sectionTitle'),
       children: [
         if (subjects.isEmpty)
-          const _EmptyNote('لا توجد ملفات PDF لمواد هذا القسم بعد'),
+          _EmptyNote(tr('لا توجد ملفات PDF لمواد هذا القسم بعد', 'Aucun fichier PDF pour les matières de cette section pour le moment')),
         for (final subject in subjects) ...[
           Padding(
             padding: const EdgeInsets.only(top: 10, bottom: 6),
