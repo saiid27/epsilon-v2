@@ -142,7 +142,15 @@ class _SubjectFilesState extends State<SubjectFiles> {
 
 /// Admin: attach files or images to a subject, or to one of its lessons.
 class AdminAttachments extends StatefulWidget {
-  const AdminAttachments({super.key});
+  const AdminAttachments({
+    this.initialSubjectId,
+    this.initialLessonId,
+    super.key,
+  });
+
+  /// Preselected subject and video when opened from a lesson.
+  final String? initialSubjectId;
+  final String? initialLessonId;
 
   @override
   State<AdminAttachments> createState() => _AdminAttachmentsState();
@@ -161,7 +169,17 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => loadSubjects());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await loadSubjects();
+      final sid = widget.initialSubjectId;
+      if (sid != null && sid.isNotEmpty && mounted) {
+        await selectSubject(sid);
+        final lid = widget.initialLessonId;
+        if (mounted && lid != null && lid.isNotEmpty) {
+          setState(() => lessonId = lid);
+        }
+      }
+    });
   }
 
   @override

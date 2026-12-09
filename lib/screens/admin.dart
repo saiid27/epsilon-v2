@@ -1086,6 +1086,17 @@ class _AdminConsoleState extends State<AdminConsole> {
         onPressed: () => pushPage(context, _AdminLessonViewer(lesson: l)),
       ),
       IconButton(
+        tooltip: 'ربط ملف بالفيديو',
+        icon: const Icon(Icons.attach_file_rounded, size: 19),
+        onPressed: () => pushPage(
+          context,
+          AdminAttachments(
+            initialSubjectId: '${l['subject_id'] ?? ''}',
+            initialLessonId: '${l['id'] ?? ''}',
+          ),
+        ),
+      ),
+      IconButton(
         tooltip: 'التمارين',
         icon: const Icon(Icons.receipt_long_outlined, size: 19),
         onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
