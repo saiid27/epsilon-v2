@@ -2383,6 +2383,8 @@ class _RecentMediaStrip extends StatefulWidget {
 
 class _RecentMediaStripState extends State<_RecentMediaStrip> {
   List<pm.AssetEntity> assets = [];
+  // Small thumbnails, loaded once with the list.
+  List<Uint8List?> thumbs = [];
   bool loaded = false;
   bool denied = false;
 
@@ -2407,9 +2409,13 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
       final list = paths.isEmpty
           ? <pm.AssetEntity>[]
           : await paths.first.getAssetListPaged(page: 0, size: 12);
+      final loadedThumbs = await Future.wait(
+        list.map((a) => a.thumbnailDataWithSize(pm.ThumbnailSize.square(200))),
+      );
       if (mounted) {
         setState(() {
           assets = list;
+          thumbs = loadedThumbs;
           denied = false;
           loaded = true;
         });
@@ -2477,12 +2483,13 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
                   child: SizedBox(
                     width: 96,
                     height: 96,
-                    child: pm.AssetEntityImage(
-                      assets[i],
-                      isOriginal: false,
-                      thumbnailSize: pm.ThumbnailSize.square(200),
-                      fit: BoxFit.cover,
-                    ),
+                    child: thumbs[i] == null
+                        ? ColoredBox(color: Color(0xFFE6EBF2))
+                        : Image.memory(
+                            thumbs[i]!,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                          ),
                   ),
                 ),
               ),
