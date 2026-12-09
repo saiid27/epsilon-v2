@@ -3827,9 +3827,9 @@ class _StudentFileTile extends StatelessWidget {
       child: FlatCard(
         onTap: file.url.isEmpty || (mine && file.status != 'approved')
             ? null
-            : () => launchUrl(
-                Uri.parse(file.url),
-                mode: LaunchMode.externalApplication,
+            : () => pushPage(
+                context,
+                _ArchiveViewerScreen(title: file.title, url: file.url),
               ),
         child: Row(
           children: [
@@ -4278,6 +4278,48 @@ class SoftIconButton extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           child: Icon(icon, size: 20, color: active ? Colors.white : Eps.blue),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens an archive file inside the app (secure in-app viewer), not in the browser.
+class _ArchiveViewerScreen extends StatelessWidget {
+  const _ArchiveViewerScreen({required this.title, required this.url});
+
+  final String title;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Eps.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Column(
+            children: [
+              EpsPageHeader(title: title.isEmpty ? 'الأرشيف' : title),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDFE3EA),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SecureContentViewerPage(
+                      title: title,
+                      url: url,
+                      kind: SecureContentKind.pdf,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
