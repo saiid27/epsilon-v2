@@ -40,6 +40,7 @@ import 'supabase_config.dart';
 import 'ui/eps_theme.dart';
 import 'ui/eps_widgets.dart';
 
+part 'screens/language_overlay.dart';
 part 'screens/auth.dart';
 part 'screens/onboarding.dart';
 part 'screens/forgot_password.dart';

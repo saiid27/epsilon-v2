@@ -28,7 +28,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return LanguageOverlay(child: Scaffold(
       backgroundColor: Eps.bg,
       body: SafeArea(
         child: Center(
@@ -96,7 +96,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

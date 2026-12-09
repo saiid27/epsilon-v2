@@ -644,6 +644,8 @@ class EpsReview {
   final int sortOrder;
   // Empty for the reviews the admin wrote; the student's id for a student's review.
   final String userId;
+  // The student's photo (data URI or web address); empty when there is none.
+  String photo = '';
 }
 
 /// A private conversation between a student and a teacher.
@@ -2054,14 +2056,38 @@ class LearnRepository {
   }
 
   /// The reviews the admin has left visible, for the first screen (no sign-in needed).
-  Future<List<EpsReview>> visibleReviews() async => _list(
-    await client
-        .from('app_reviews')
-        .select()
-        .eq('is_visible', true)
-        .order('sort_order')
-        .order('created_at'),
-  ).map(EpsReview.fromRow).toList();
+  Future<List<EpsReview>> visibleReviews() async {
+    final list = _list(
+      await client
+          .from('app_reviews')
+          .select()
+          .eq('is_visible', true)
+          .order('sort_order')
+          .order('created_at'),
+    ).map(EpsReview.fromRow).toList();
+    await _attachReviewPhotos(list);
+    return list;
+  }
+
+  /// Adds each student's photo to their review (the card shows it, or the
+  /// first letter of the name when there is no photo).
+  Future<void> _attachReviewPhotos(List<EpsReview> reviews) async {
+    final ids = reviews
+        .map((r) => r.userId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    try {
+      final users = await usersById(ids);
+      for (final r in reviews) {
+        final u = users[r.userId];
+        if (u != null) r.photo = u.photo;
+      }
+    } on Object {
+      // Without photos the cards still show the first letter of the name.
+    }
+  }
 
   /// Every review, visible or hidden (the admin).
   Future<List<EpsReview>> allReviews() async => _list(

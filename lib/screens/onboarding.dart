@@ -34,7 +34,7 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
       parent: intro,
       curve: Curves.elasticOut,
     ).drive(Tween(begin: 0.6, end: 1.0));
-    return Scaffold(
+    return LanguageOverlay(child: Scaffold(
       body: Directionality(
         textDirection: TextDirection.ltr,
         child: Stack(
@@ -180,7 +180,7 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
           ],
         ),
       ),
-    );
+    ));
   }
 
   static Widget _ring(double size) => Container(
@@ -440,7 +440,7 @@ class _EpsOnboardingState extends State<EpsOnboarding> {
   @override
   Widget build(BuildContext context) {
     final item = _onboardingSlides[slide];
-    return Scaffold(
+    return LanguageOverlay(child: Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: GestureDetector(
@@ -576,7 +576,7 @@ class _EpsOnboardingState extends State<EpsOnboarding> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

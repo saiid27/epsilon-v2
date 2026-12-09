@@ -155,6 +155,13 @@ class _ReviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              StudentAvatar(
+                name: review.name,
+                photo: review.photo,
+                gender: '',
+                size: 30,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   review.name,
