@@ -1020,49 +1020,89 @@ class _AdminConsoleState extends State<AdminConsole> {
         );
       }
     }),
-    for (final l in rows('lessons'))
-      rowTile(
-        title: '${l['title']}',
-        subtitle: [
-          subjectName(l['subject_id']).isEmpty
-              ? '${l['subject'] ?? ''}'
-              : subjectName(l['subject_id']),
-          if ('${l['unit'] ?? ''}'.isNotEmpty) '${l['unit']}',
-          if ('${l['duration'] ?? ''}'.isNotEmpty) '${l['duration']}',
-        ].join(' • '),
-        badges: [
-          if (l['is_free'] == true)
-            const EpsBadge('مجاني', tone: EpsTone.green),
-          if (l['is_published'] == false)
-            const EpsBadge('مسودة', tone: EpsTone.gray),
-        ],
-        extra: [
-          IconButton(
-            tooltip: 'التمارين',
-            icon: const Icon(Icons.receipt_long_outlined, size: 19),
-            onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
-          ),
-        ],
-        onEdit: () async {
-          final values = await _editDialog(
-            context,
-            title: 'تعديل الدرس',
-            fields: lessonFields,
-            initial: l,
-          );
-          if (values != null) {
-            await run(
-              () => repo.update('lessons', '${l['id']}', {
-                for (final f in lessonFields) f.key: values[f.key],
-                ...lessonDefaults(values),
-              }),
-              'تم الحفظ',
-            );
-          }
-        },
-        onDelete: () => confirmDelete('lessons', l['id']),
-      ),
+    // Lessons grouped by section (course), then the ones without a section.
+    for (final c in rows('courses')) ...[
+      _lessonGroupHeader('${c['title']}'),
+      for (final l in rows('lessons'))
+        if (_lessonCourseId(l) == '${c['id']}') lessonRow(l),
+    ],
+    if (rows('lessons').any(
+      (l) => !rows('courses').any((c) => '${c['id']}' == _lessonCourseId(l)),
+    )) ...[
+      _lessonGroupHeader('بدون قسم'),
+      for (final l in rows('lessons'))
+        if (!rows('courses').any((c) => '${c['id']}' == _lessonCourseId(l)))
+          lessonRow(l),
+    ],
   ];
+
+  /// The section (course) of a lesson: its own course, else its subject's.
+  String _lessonCourseId(Map<String, dynamic> l) {
+    final own = '${l['course_id'] ?? ''}';
+    if (own.isNotEmpty) return own;
+    final subject = rows(
+      'subjects',
+    ).where((s) => '${s['id']}' == '${l['subject_id']}').firstOrNull;
+    return '${subject?['course_id'] ?? ''}';
+  }
+
+  Widget _lessonGroupHeader(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+    child: Text(
+      title,
+      style: const TextStyle(
+        fontWeight: FontWeight.w900,
+        fontSize: 14,
+        color: Eps.ink,
+      ),
+    ),
+  );
+
+  Widget lessonRow(Map<String, dynamic> l) => rowTile(
+    title: '${l['title']}',
+    subtitle: [
+      subjectName(l['subject_id']).isEmpty
+          ? '${l['subject'] ?? ''}'
+          : subjectName(l['subject_id']),
+      if ('${l['unit'] ?? ''}'.isNotEmpty) '${l['unit']}',
+      if ('${l['duration'] ?? ''}'.isNotEmpty) '${l['duration']}',
+    ].join(' • '),
+    badges: [
+      if (l['is_free'] == true) const EpsBadge('مجاني', tone: EpsTone.green),
+      if (l['is_published'] == false)
+        const EpsBadge('مسودة', tone: EpsTone.gray),
+    ],
+    extra: [
+      IconButton(
+        tooltip: 'مشاهدة الدرس',
+        icon: const Icon(Icons.play_circle_outline_rounded, size: 19),
+        onPressed: () => pushPage(context, _AdminLessonViewer(lesson: l)),
+      ),
+      IconButton(
+        tooltip: 'التمارين',
+        icon: const Icon(Icons.receipt_long_outlined, size: 19),
+        onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
+      ),
+    ],
+    onEdit: () async {
+      final values = await _editDialog(
+        context,
+        title: 'تعديل الدرس',
+        fields: lessonFields,
+        initial: l,
+      );
+      if (values != null) {
+        await run(
+          () => repo.update('lessons', '${l['id']}', {
+            for (final f in lessonFields) f.key: values[f.key],
+            ...lessonDefaults(values),
+          }),
+          'تم الحفظ',
+        );
+      }
+    },
+    onDelete: () => confirmDelete('lessons', l['id']),
+  );
 
   List<_Field> get liveFields => [
     const _Field('title', 'عنوان الجلسة', required: true),
@@ -2121,4 +2161,48 @@ Widget _openPage(BuildContext context, String label, Widget page) {
     icon: Icons.open_in_new_rounded,
     onPressed: () => pushPage(context, page),
   );
+}
+
+/// The admin previews a lesson video as students see it (no subscription check).
+class _AdminLessonViewer extends StatelessWidget {
+  const _AdminLessonViewer({required this.lesson});
+
+  final Map<String, dynamic> lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = '${lesson['url'] ?? ''}'.trim();
+    return Scaffold(
+      backgroundColor: Eps.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Column(
+            children: [
+              EpsPageHeader(title: '${lesson['title'] ?? 'درس'}'),
+              Expanded(
+                child: url.isEmpty
+                    ? const EmptyState(text: 'لا يوجد رابط فيديو لهذا الدرس.')
+                    : Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SecureContentViewerPage(
+                            title: '${lesson['title'] ?? ''}',
+                            url: url,
+                            kind: SecureContentKind.video,
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
