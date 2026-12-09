@@ -2996,8 +2996,40 @@ class ReferralScreen extends StatelessWidget {
   }
 }
 
-/// Academic average (LMD): weighted by each module's coefficient, validated
+/// Academic average (LMD). For each subject: its mark is the average of the
+/// test and the exam when an exam mark is given, else the test mark. A subject
+/// with linked subjects is combined with them (weighted by their coefficients),
+/// and that group result is multiplied by the subject's coefficient. The
+/// overall average is the coefficient-weighted average of the groups, validated
 /// at 10/20. The official compensation rules are the university's.
+class _GpaEntry {
+  _GpaEntry({String coef = '1'}) : coef = TextEditingController(text: coef);
+
+  final name = TextEditingController();
+  final test = TextEditingController();
+  final exam = TextEditingController();
+  final TextEditingController coef;
+
+  void dispose() {
+    name.dispose();
+    test.dispose();
+    exam.dispose();
+    coef.dispose();
+  }
+}
+
+class _GpaCard {
+  final main = _GpaEntry(coef: '1');
+  final linked = <_GpaEntry>[];
+
+  void dispose() {
+    main.dispose();
+    for (final e in linked) {
+      e.dispose();
+    }
+  }
+}
+
 class GpaScreen extends StatefulWidget {
   const GpaScreen({super.key});
 
@@ -3006,122 +3038,223 @@ class GpaScreen extends StatefulWidget {
 }
 
 class _GpaScreenState extends State<GpaScreen> {
-  final rows =
-      <
-        ({
-          TextEditingController name,
-          TextEditingController note,
-          TextEditingController coef,
-        })
-      >[];
+  final cards = <_GpaCard>[];
   final remainingCoef = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    for (var i = 0; i < 4; i++) {
-      addRow();
+    for (var i = 0; i < 3; i++) {
+      cards.add(_GpaCard());
     }
   }
 
   @override
   void dispose() {
-    for (final r in rows) {
-      r.name.dispose();
-      r.note.dispose();
-      r.coef.dispose();
+    for (final c in cards) {
+      c.dispose();
     }
     remainingCoef.dispose();
     super.dispose();
   }
 
-  void addRow() => setState(() {
-    rows.add((
-      name: TextEditingController(),
-      note: TextEditingController(),
-      coef: TextEditingController(text: '1'),
-    ));
+  double? parse(String v) => double.tryParse(v.trim().replaceAll(',', '.'));
+
+  double? _mark(String v) {
+    final n = parse(v);
+    return n != null && n >= 0 && n <= 20 ? n : null;
+  }
+
+  /// Mark of one subject: average of test and exam when the exam is given.
+  double? _grade(_GpaEntry e) {
+    final t = _mark(e.test.text);
+    if (t == null) return null;
+    final x = _mark(e.exam.text);
+    return x == null ? t : (t + x) / 2;
+  }
+
+  double? _coef(_GpaEntry e) {
+    final c = parse(e.coef.text);
+    return c != null && c > 0 ? c : null;
+  }
+
+  /// Group result of a subject with its linked subjects, or null if the
+  /// subject itself is incomplete.
+  double? _groupGrade(_GpaCard card) {
+    if (_grade(card.main) == null || _coef(card.main) == null) return null;
+    var num = 0.0;
+    var den = 0.0;
+    for (final e in [card.main, ...card.linked]) {
+      final g = _grade(e);
+      final c = _coef(e);
+      if (g != null && c != null) {
+        num += g * c;
+        den += c;
+      }
+    }
+    return den == 0 ? null : num / den;
+  }
+
+  void addCard() => setState(() => cards.add(_GpaCard()));
+
+  void addLinked(_GpaCard card) =>
+      setState(() => card.linked.add(_GpaEntry()));
+
+  void removeLinked(_GpaCard card, _GpaEntry e) => setState(() {
+    card.linked.remove(e);
+    e.dispose();
   });
 
-  double? parse(String v) => double.tryParse(v.trim().replaceAll(',', '.'));
+  void removeCard(_GpaCard card) => setState(() {
+    cards.remove(card);
+    card.dispose();
+  });
+
+  Widget _entryRow(_GpaEntry e, {required bool isMain, VoidCallback? onRemove}) {
+    InputDecoration deco(String hint) => InputDecoration(hintText: hint);
+    TextField markField(TextEditingController c, String hint) => TextField(
+      controller: c,
+      style: const TextStyle(fontSize: 10),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      decoration: deco(hint),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: TextField(
+              controller: e.name,
+              style: const TextStyle(fontSize: 10),
+              onChanged: (_) => setState(() {}),
+              decoration: deco(isMain ? 'اسم المادة' : 'مادة مرتبطة'),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.test, 'اختبار')),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.exam, 'امتحان')),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.coef, 'ضارب')),
+          if (onRemove != null)
+            IconButton(
+              tooltip: 'حذف',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 16, color: Eps.muted),
+              onPressed: onRemove,
+            )
+          else
+            const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     var points = 0.0;
     var coef = 0.0;
-    for (final r in rows) {
-      final n = parse(r.note.text);
-      final c = parse(r.coef.text);
-      if (n != null && c != null && c > 0 && n >= 0 && n <= 20) {
-        points += n * c;
+    final results = <({String name, double grade, double coef})>[];
+    for (final card in cards) {
+      final g = _groupGrade(card);
+      final c = _coef(card.main);
+      if (g != null && c != null) {
+        points += g * c;
         coef += c;
+        results.add((name: card.main.name.text.trim(), grade: g, coef: c));
       }
     }
     final average = coef == 0 ? null : points / coef;
     final rem = parse(remainingCoef.text) ?? 0;
-    // Average needed on the remaining modules to reach 10 overall.
+    // Average needed on the remaining subjects to reach 10 overall.
     final needed = rem > 0 ? (10 * (coef + rem) - points) / rem : null;
     return EpsPage(
       title: 'حاسبة المعدل',
       children: [
-        FlatCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'أدخل علامة كل مادة (من 20) ومعاملها. المعدل = مجموع (العلامة × المعامل) ÷ مجموع المعاملات.',
-                style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.7),
-              ),
-              const SizedBox(height: 10),
-              for (final r in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 5,
-                        child: TextField(
-                          controller: r.name,
-                          style: const TextStyle(fontSize: 10),
-                          decoration: const InputDecoration(hintText: 'المادة'),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: r.note,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(hintText: "من 20"),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: r.coef,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(hintText: "معامل"),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              TextButton.icon(
-                onPressed: addRow,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('مادة أخرى'),
-              ),
-            ],
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text(
+            'لكل مادة: العلامة = (الاختبار + الامتحان) ÷ 2 إن وُجد الامتحان، وإلا فعلامة الاختبار. '
+            'المواد المرتبطة تُجمع مع المادة حسب ضواربها، ثم يُضرب الناتج في ضارب المادة. '
+            'المعدل العام = مجموع (معدل المادة × ضارب) ÷ مجموع الضوارب.',
+            style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.7),
           ),
         ),
-        const SizedBox(height: 12),
+        for (final card in cards) ...[
+          FlatCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'المادة الأساسية',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Eps.ink,
+                        ),
+                      ),
+                    ),
+                    if (cards.length > 1)
+                      IconButton(
+                        tooltip: 'حذف المادة',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Eps.red,
+                        ),
+                        onPressed: () => removeCard(card),
+                      ),
+                  ],
+                ),
+                _entryRow(card.main, isMain: true),
+                for (final e in card.linked)
+                  _entryRow(
+                    e,
+                    isMain: false,
+                    onRemove: () => removeLinked(card, e),
+                  ),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => addLinked(card),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('مادة مرتبطة بها'),
+                    ),
+                    const Spacer(),
+                    Builder(
+                      builder: (_) {
+                        final g = _groupGrade(card);
+                        return Text(
+                          g == null
+                              ? 'أدخل الاختبار والضارب'
+                              : 'معدل المادة: ${g.toStringAsFixed(2)} / 20',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Eps.blue,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        TextButton.icon(
+          onPressed: addCard,
+          icon: const Icon(Icons.add_rounded, size: 16),
+          label: const Text('مادة أخرى'),
+        ),
+        const SizedBox(height: 8),
         FlatCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3136,6 +3269,14 @@ class _GpaScreenState extends State<GpaScreen> {
                   color: Eps.ink,
                 ),
               ),
+              for (final r in results)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${r.name.isEmpty ? 'مادة' : r.name}: ${r.grade.toStringAsFixed(2)} × ${r.coef.toStringAsFixed(r.coef % 1 == 0 ? 0 : 1)}',
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                ),
               if (average != null) ...[
                 const SizedBox(height: 6),
                 EpsBadge(
@@ -3165,17 +3306,17 @@ class _GpaScreenState extends State<GpaScreen> {
                 ),
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  hintText: 'مجموع معاملات المواد المتبقية',
+                  hintText: 'مجموع ضوارب المواد المتبقية',
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 needed == null
-                    ? 'اكتب مجموع المعاملات المتبقية'
+                    ? 'اكتب مجموع الضوارب المتبقية'
                     : needed <= 0
                     ? 'تكفيك أي علامة للوصول إلى 10'
                     : needed > 20
-                    ? 'لا يمكن الوصول إلى 10 بهذه المعاملات'
+                    ? 'لا يمكن الوصول إلى 10 بهذه الضوارب'
                     : 'تحتاج معدلاً ${needed.toStringAsFixed(2)} على الأقل في المواد المتبقية',
                 style: const TextStyle(
                   fontSize: 10,
