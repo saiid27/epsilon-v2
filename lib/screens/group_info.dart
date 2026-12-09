@@ -88,11 +88,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء', 'Annuler')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('حفظ'),
+            child: Text(tr('حفظ', 'Enregistrer')),
           ),
         ],
       ),
@@ -186,7 +186,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               const SizedBox(height: 4),
               Center(
                 child: Text(
-                  group.active ? widget.subjectName : 'المجموعة مخفية',
+                  group.active ? widget.subjectName : tr('المجموعة مخفية', 'Groupe masqué'),
                   style: TextStyle(color: _muted, fontSize: 12),
                 ),
               ),
@@ -204,14 +204,14 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 Center(
                   child: TextButton(
                     onPressed: () => editText(
-                      title: 'وصف المجموعة',
+                      title: tr('وصف المجموعة', 'Description du groupe'),
                       initial: '',
                       maxLines: 3,
                       save: (v) =>
                           learn.repo.updateChatGroup(group.id, description: v),
                     ),
                     child: Text(
-                      'إضافة وصف للمجموعة',
+                      tr('إضافة وصف للمجموعة', 'Ajouter une description au groupe'),
                       style: TextStyle(
                         color: _accent,
                         fontWeight: FontWeight.w800,
@@ -225,20 +225,20 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 children: [
                   _ActionCircle(
                     icon: Icons.search_rounded,
-                    label: 'بحث',
+                    label: tr('بحث', 'Rechercher'),
                     onTap: () => setState(() => searching = !searching),
                   ),
                   _ActionCircle(
                     icon: Icons.share_rounded,
-                    label: 'مشاركة',
+                    label: tr('مشاركة', 'Partager'),
                     onTap: shareGroup,
                   ),
                   if (widget.isStaff)
                     _ActionCircle(
                       icon: Icons.edit_rounded,
-                      label: 'تعديل الاسم',
+                      label: tr('تعديل الاسم', 'Modifier le nom'),
                       onTap: () => editText(
-                        title: 'اسم المجموعة',
+                        title: tr('اسم المجموعة', 'Nom du groupe'),
                         initial: group.name,
                         save: (v) =>
                             learn.repo.updateChatGroup(group.id, name: v),
@@ -253,8 +253,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   child: TextField(
                     controller: messageSearch,
                     onChanged: (v) => setState(() => messageQuery = v.trim()),
-                    decoration: const InputDecoration(
-                      hintText: 'ابحث في الرسائل',
+                    decoration: InputDecoration(
+                      hintText: tr('ابحث في الرسائل', 'Rechercher dans les messages'),
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
                   ),
@@ -278,15 +278,15 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       ),
                     ),
               ],
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               TabBar(
                 labelColor: _accent,
                 unselectedLabelColor: _muted,
                 indicatorColor: _accent,
-                tabs: const [
-                  Tab(text: 'الأعضاء'),
-                  Tab(text: 'الوسائط'),
-                  Tab(text: 'الإعدادات'),
+                tabs: [
+                  Tab(text: tr('الأعضاء', 'Membres')),
+                  Tab(text: tr('الوسائط', 'Médias')),
+                  Tab(text: tr('الإعدادات', 'Paramètres')),
                 ],
               ),
               SizedBox(
@@ -328,7 +328,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             controller: memberSearch,
             onChanged: (v) => setState(() => memberQuery = v),
             decoration: InputDecoration(
-              hintText: '$total عضوًا - ابحث',
+              hintText: tr('$total عضوًا - ابحث', '$total membre(s) - Rechercher'),
               prefixIcon: const Icon(Icons.search_rounded),
             ),
           ),
@@ -336,7 +336,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
-            'المتصلون الآن: $onlineCount من $total',
+            tr('المتصلون الآن: $onlineCount من $total', 'En ligne maintenant : $onlineCount sur $total'),
             style: const TextStyle(
               color: Color(0xFF16A36A),
               fontWeight: FontWeight.w800,
@@ -367,8 +367,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 color: const Color(0xFFDCF8C6),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Text(
-                'مشرف المجموعة',
+              child: Text(
+                tr('مشرف المجموعة', 'Administrateur du groupe'),
                 style: TextStyle(fontSize: 11, color: Color(0xFF1B5E20)),
               ),
             ),
@@ -386,7 +386,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         if (!loading && list.isEmpty && !showTeacher)
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Text('لا يوجد أعضاء بعد.', style: TextStyle(color: _muted)),
+            child: Text(tr('لا يوجد أعضاء بعد.', 'Aucun membre pour le moment.'), style: TextStyle(color: _muted)),
           ),
       ],
     );
@@ -402,7 +402,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       padding: const EdgeInsets.all(12),
       children: [
         Text(
-          'الفيديوهات (${videos.length})',
+          tr('الفيديوهات (${videos.length})', 'Vidéos (${videos.length})'),
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
         ),
         for (final m in videos)
@@ -413,7 +413,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               child: const Icon(Icons.play_arrow_rounded, color: Colors.white),
             ),
             title: Text(
-              m.body.isNotEmpty ? m.body : 'فيديو',
+              m.body.isNotEmpty ? m.body : tr('فيديو', 'Vidéo'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: chatLook.value.text),
@@ -429,7 +429,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
         const SizedBox(height: 16),
         Text(
-          'الصور (${images.length})',
+          tr('الصور (${images.length})', 'Photos (${images.length})'),
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
@@ -470,7 +470,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'الملفات (${files.length})',
+          tr('الملفات (${files.length})', 'Fichiers (${files.length})'),
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
         ),
         for (final m in files)
@@ -478,7 +478,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.insert_drive_file_rounded, color: _accent),
             title: Text(
-              m.fileName.isNotEmpty ? m.fileName : 'ملف',
+              m.fileName.isNotEmpty ? m.fileName : tr('ملف', 'Fichier'),
               style: TextStyle(color: chatLook.value.text),
             ),
             onTap: () => launchUrl(
@@ -488,7 +488,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
         const SizedBox(height: 16),
         Text(
-          'التسجيلات الصوتية (${voices.length})',
+          tr('التسجيلات الصوتية (${voices.length})', 'Messages vocaux (${voices.length})'),
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
         ),
       ],
@@ -503,11 +503,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           contentPadding: EdgeInsets.zero,
           leading: Icon(Icons.payments_rounded, color: _accent),
           title: Text(
-            'سعر الاشتراك',
+            tr('سعر الاشتراك', 'Prix de l’abonnement'),
             style: TextStyle(color: chatLook.value.text),
           ),
           trailing: Text(
-            'MRU ${group.price} / شهر',
+            tr('MRU ${group.price} / شهر', 'MRU ${group.price} / mois'),
             style: TextStyle(color: _muted),
           ),
         ),
@@ -516,11 +516,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             contentPadding: EdgeInsets.zero,
             activeThumbColor: _accent,
             title: Text(
-              'قفل المجموعة',
+              tr('قفل المجموعة', 'Fermer le groupe'),
               style: TextStyle(color: chatLook.value.text),
             ),
             subtitle: Text(
-              'يمنع الطلاب من الكتابة',
+              tr('يمنع الطلاب من الكتابة', 'Empêche les étudiants d’écrire'),
               style: TextStyle(color: _muted, fontSize: 11),
             ),
             value: group.locked,
@@ -530,11 +530,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             contentPadding: EdgeInsets.zero,
             activeThumbColor: _accent,
             title: Text(
-              'إظهار المجموعة للطلاب',
+              tr('إظهار المجموعة للطلاب', 'Afficher le groupe aux étudiants'),
               style: TextStyle(color: chatLook.value.text),
             ),
             subtitle: Text(
-              'عند الإيقاف تختفي عن الطلاب',
+              tr('عند الإيقاف تختفي عن الطلاب', 'Lorsque c’est désactivé, le groupe disparaît pour les étudiants'),
               style: TextStyle(color: _muted, fontSize: 11),
             ),
             value: group.active,
@@ -544,11 +544,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.notes_rounded, color: _accent),
             title: Text(
-              'تعديل وصف المجموعة',
+              tr('تعديل وصف المجموعة', 'Modifier la description du groupe'),
               style: TextStyle(color: chatLook.value.text),
             ),
             onTap: () => editText(
-              title: 'وصف المجموعة',
+              title: tr('وصف المجموعة', 'Description du groupe'),
               initial: group.description,
               maxLines: 3,
               save: (v) => learn.repo.updateChatGroup(group.id, description: v),
