@@ -521,7 +521,7 @@ class _EpsOnboardingState extends State<EpsOnboarding> {
                             ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 16),
                         Row(
                           children: [
                             for (var i = 0; i < _onboardingSlides.length; i++)
