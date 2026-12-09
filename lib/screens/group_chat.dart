@@ -199,71 +199,110 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     );
   }
 
-  /// Attach a photo, a video from the gallery, or record a video now.
+  /// The attachment sheet: a responsive grid of icon tiles, one per action.
   void pickAttachment() {
+    final options = <_AttachOption>[
+      _AttachOption(
+        icon: Icons.photo_library_outlined,
+        label: tr(tr('المعرض', 'Galerie'), 'Galerie'),
+        onTap: pickImage,
+      ),
+      _AttachOption(
+        icon: Icons.camera_alt_outlined,
+        label: tr(tr('الكاميرا', 'Caméra'), 'Caméra'),
+        onTap: () => pickVideo(ImageSource.camera),
+      ),
+      // Everyone in the group can send a video (up to 50 MB).
+      _AttachOption(
+        icon: Icons.video_library_outlined,
+        label: tr(tr('فيديو', 'Vidéo'), 'Vidéo'),
+        onTap: () => pickVideo(ImageSource.gallery),
+      ),
+      _AttachOption(
+        icon: Icons.insert_drive_file_outlined,
+        label: tr(tr('مستند', 'Document'), 'Document'),
+        onTap: pickDocument,
+      ),
+      if (isStaff)
+        _AttachOption(
+          icon: Icons.poll_outlined,
+          label: tr(tr('استطلاع رأي', 'Sondage'), 'Sondage'),
+          onTap: showPollSheet,
+        ),
+    ];
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _bar,
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (c) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(Icons.image_outlined, color: _accent),
-              title: Text(tr(tr('صورة', 'Photo'), 'Photo'), style: TextStyle(color: chatLook.value.text)),
-              onTap: () {
-                Navigator.pop(c);
-                pickImage();
-              },
-            ),
-            if (isStaff)
-              ListTile(
-                leading: Icon(Icons.poll_outlined, color: _accent),
-                title: Text(
-                  tr(tr('استطلاع رأي', 'Sondage'), 'Sondage'),
-                  style: TextStyle(color: chatLook.value.text),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Color(0xFFE6EBF2),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                onTap: () {
-                  Navigator.pop(c);
-                  showPollSheet();
-                },
               ),
-            ListTile(
-              leading: Icon(Icons.insert_drive_file_outlined, color: _accent),
-              title: Text(
-                tr(tr('ملف (PDF أو Word أو عرض أو جدول)', 'Fichier (PDF, Word, présentation ou tableur)'), 'Fichier (PDF, Word, présentation ou tableur)'),
-                style: TextStyle(color: chatLook.value.text),
+              SizedBox(height: 18),
+              // Tiles wrap to as many columns as the width allows (two rows on
+              // most phones), so the grid adapts to small and large screens.
+              GridView.builder(
+                shrinkWrap: true,
+                physics: NeverScrollableScrollPhysics(),
+                itemCount: options.length,
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 96,
+                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 0.85,
+                ),
+                itemBuilder: (_, i) => _attachTile(c, options[i]),
               ),
-              onTap: () {
-                Navigator.pop(c);
-                pickDocument();
-              },
-            ),
-            // Everyone in the group can send a video (up to 50 MB).
-            ListTile(
-              leading: Icon(Icons.video_library_outlined, color: _accent),
-              title: Text(
-                tr(tr('فيديو من المعرض', 'Vidéo de la galerie'), 'Vidéo de la galerie'),
-                style: TextStyle(color: chatLook.value.text),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                pickVideo(ImageSource.gallery);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.videocam_outlined, color: _accent),
-              title: Text(
-                tr(tr('تسجيل فيديو الآن', 'Filmer une vidéo maintenant'), 'Filmer une vidéo maintenant'),
-                style: TextStyle(color: chatLook.value.text),
-              ),
-              onTap: () {
-                Navigator.pop(c);
-                pickVideo(ImageSource.camera);
-              },
-            ),
-          ],
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _attachTile(BuildContext sheet, _AttachOption o) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () {
+        Navigator.pop(sheet);
+        o.onTap();
+      },
+      child: Column(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: Color(0xFFE8F1FF),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(o.icon, color: _accent, size: 26),
+          ),
+          SizedBox(height: 6),
+          Text(
+            o.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: chatLook.value.text,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2066,6 +2105,19 @@ class _DaySeparator extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One action in the attachment sheet.
+class _AttachOption {
+  const _AttachOption({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 }
 
 /// Colours of the chat screen, shared by the bubbles.
