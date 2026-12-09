@@ -381,6 +381,13 @@ class _AdminConsoleState extends State<AdminConsole> {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
           child: Row(
             children: [
+              // Back to the dashboard (overview) from any other section.
+              if (section != 0)
+                IconButton(
+                  tooltip: 'رجوع',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => setState(() => section = 0),
+                ),
               if (!wide)
                 Builder(
                   builder: (c) => IconButton(
