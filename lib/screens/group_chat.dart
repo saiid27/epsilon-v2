@@ -199,71 +199,97 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     );
   }
 
-  /// The attachment sheet: a responsive grid of icon tiles, one per action.
+  /// The attachment sheet: colour icon tiles in rows of four, then the
+  /// recent photos and videos from the phone's gallery.
   void pickAttachment() {
     final options = <_AttachOption>[
       _AttachOption(
-        icon: Icons.photo_library_outlined,
-        label: tr(tr('المعرض', 'Galerie'), 'Galerie'),
-        onTap: pickImage,
+        icon: Icons.contacts_rounded,
+        color: Color(0xFF1769FF),
+        label: tr('جهة اتصال', 'Contact'),
+        onTap: shareContact,
       ),
       _AttachOption(
-        icon: Icons.camera_alt_outlined,
-        label: tr(tr('الكاميرا', 'Caméra'), 'Caméra'),
-        onTap: () => pickVideo(ImageSource.camera),
-      ),
-      // Everyone in the group can send a video (up to 50 MB).
-      _AttachOption(
-        icon: Icons.video_library_outlined,
-        label: tr(tr('فيديو', 'Vidéo'), 'Vidéo'),
-        onTap: () => pickVideo(ImageSource.gallery),
+        icon: Icons.location_on_rounded,
+        color: Color(0xFF16A34A),
+        label: tr('الموقع', 'Position'),
+        onTap: shareLocation,
       ),
       _AttachOption(
-        icon: Icons.insert_drive_file_outlined,
-        label: tr(tr('مستند', 'Document'), 'Document'),
-        onTap: pickDocument,
+        icon: Icons.photo_camera_rounded,
+        color: Color(0xFFE11D48),
+        label: tr('الكاميرا', 'Caméra'),
+        onTap: takePhoto,
+      ),
+      _AttachOption(
+        icon: Icons.photo_library_rounded,
+        color: Color(0xFF2563EB),
+        label: tr('المعرض', 'Galerie'),
+        onTap: pickFromGallery,
+      ),
+      _AttachOption(
+        icon: Icons.event_rounded,
+        color: Color(0xFFF43F5E),
+        label: tr('مناسبة', 'Événement'),
+        onTap: createEvent,
       ),
       if (isStaff)
         _AttachOption(
-          icon: Icons.poll_outlined,
-          label: tr(tr('استطلاع رأي', 'Sondage'), 'Sondage'),
+          icon: Icons.poll_rounded,
+          color: Color(0xFFF59E0B),
+          label: tr('استطلاع رأي', 'Sondage'),
           onTap: showPollSheet,
         ),
+      _AttachOption(
+        icon: Icons.insert_drive_file_rounded,
+        color: Color(0xFF7C3AED),
+        label: tr('مستند', 'Document'),
+        onTap: pickDocument,
+      ),
     ];
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (c) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 20),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Color(0xFFE6EBF2),
-                  borderRadius: BorderRadius.circular(2),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Color(0xFFE6EBF2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
               SizedBox(height: 18),
-              // Tiles wrap to as many columns as the width allows (two rows on
-              // most phones), so the grid adapts to small and large screens.
               GridView.builder(
                 shrinkWrap: true,
                 physics: NeverScrollableScrollPhysics(),
                 itemCount: options.length,
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 96,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.85,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 4,
+                  childAspectRatio: 0.8,
                 ),
                 itemBuilder: (_, i) => _attachTile(c, options[i]),
+              ),
+              SizedBox(height: 12),
+              _RecentMediaStrip(
+                onPick: (bytes, name) {
+                  Navigator.pop(c);
+                  sendPickedImage(bytes, name);
+                },
               ),
             ],
           ),
@@ -285,10 +311,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: Color(0xFFE8F1FF),
+              color: o.color.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(o.icon, color: _accent, size: 26),
+            child: Icon(o.icon, color: o.color, size: 26),
           ),
           SizedBox(height: 6),
           Text(
@@ -307,8 +333,165 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     );
   }
 
+  /// Sends a picked photo; the limit is 7 MB, as for the other photos.
+  Future<void> sendPickedImage(Uint8List bytes, String name) async {
+    if (bytes.length > 7 * 1024 * 1024) {
+      setState(() => error = tr('الصورة أكبر من 7 ميغابايت.', 'L’image dépasse 7 Mo.'));
+      return;
+    }
+    await send(image: bytes, imageName: name);
+  }
+
+  /// Photo from the camera.
+  Future<void> takePhoto() async {
+    if (kIsWeb) return;
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (picked == null) return;
+      await sendPickedImage(await picked.readAsBytes(), picked.name);
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  /// Photo or video from the gallery (videos use the video path).
+  Future<void> pickFromGallery() async {
+    if (kIsWeb) return;
+    try {
+      final picked = await ImagePicker().pickMedia();
+      if (picked == null) return;
+      final lower = picked.name.toLowerCase();
+      final isVideo = (picked.mimeType ?? '').startsWith('video/') ||
+          ['.mp4', '.mov', '.m4v', '.3gp'].any(lower.endsWith);
+      if (isVideo) {
+        await pickVideo(ImageSource.gallery, preset: picked);
+      } else {
+        await sendPickedImage(await picked.readAsBytes(), picked.name);
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  /// Adds a line to the message box (keeping what was typed) and sends it.
+  Future<void> sendLine(String line) async {
+    final prev = input.text.trim();
+    input.text = prev.isEmpty ? line : '$prev\n$line';
+    await send();
+  }
+
+  /// Sends the phone's current position as a map link.
+  Future<void> shareLocation() async {
+    if (kIsWeb) return;
+    try {
+      if (!await geo.Geolocator.isLocationServiceEnabled()) {
+        setState(() => error = tr('فعّل خدمة الموقع في جهازك.', 'Active la localisation sur ton téléphone.'));
+        return;
+      }
+      var perm = await geo.Geolocator.checkPermission();
+      if (perm == geo.LocationPermission.denied) {
+        perm = await geo.Geolocator.requestPermission();
+      }
+      if (perm == geo.LocationPermission.denied ||
+          perm == geo.LocationPermission.deniedForever) {
+        setState(() => error = tr('اسمح للتطبيق بالوصول إلى موقعك من الإعدادات.', 'Autorise la localisation dans les réglages.'));
+        return;
+      }
+      final pos = await geo.Geolocator.getCurrentPosition(
+        locationSettings: geo.LocationSettings(accuracy: geo.LocationAccuracy.high),
+      );
+      final lat = pos.latitude.toStringAsFixed(6);
+      final lng = pos.longitude.toStringAsFixed(6);
+      await sendLine(tr('📍 موقعي: https://maps.google.com/?q=$lat,$lng', '📍 Ma position : https://maps.google.com/?q=$lat,$lng'));
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  /// Shares one of the phone's contacts (name and first number).
+  Future<void> shareContact() async {
+    if (kIsWeb) return;
+    try {
+      if (!await fc.FlutterContacts.requestPermission(readonly: true)) {
+        setState(() => error = tr('اسمح للتطبيق بالوصول إلى جهات الاتصال.', 'Autorise l’accès aux contacts.'));
+        return;
+      }
+      final all = await fc.FlutterContacts.getContacts(withProperties: true);
+      final withPhone = all.where((c) => c.phones.isNotEmpty).toList();
+      if (!mounted) return;
+      final chosen = await showModalBottomSheet<fc.Contact>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.white,
+        builder: (_) => _ContactPickerSheet(contacts: withPhone),
+      );
+      if (chosen == null) return;
+      final name = chosen.displayName ?? '';
+      await sendLine('👤 $name — ${chosen.phones.first.number}');
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  /// A short event: a title and a date, sent as a highlighted line.
+  Future<void> createEvent() async {
+    final titleC = TextEditingController();
+    DateTime? date;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setD) => AlertDialog(
+          title: Text(tr('مناسبة جديدة', 'Nouvel événement')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: titleC,
+                decoration: InputDecoration(
+                  hintText: tr('عنوان المناسبة', 'Titre de l’événement'),
+                ),
+              ),
+              SizedBox(height: 12),
+              OutlinedButton.icon(
+                icon: Icon(Icons.calendar_today_rounded, size: 18),
+                label: Text(date == null ? tr('اختر التاريخ', 'Choisir la date') : _chatDateLabel(date!)),
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: date ?? DateTime.now(),
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(Duration(days: 730)),
+                  );
+                  if (d != null) setD(() => date = d);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr('إلغاء', 'Annuler')),
+            ),
+            FilledButton(
+              onPressed: () {
+                final t = titleC.text.trim();
+                if (t.isEmpty || date == null) return;
+                Navigator.pop(dialogContext, '$t — ${_chatDateLabel(date!)}');
+              },
+              child: Text(tr('إرسال', 'Envoyer')),
+            ),
+          ],
+        ),
+      ),
+    );
+    titleC.dispose();
+    if (result == null) return;
+    await sendLine('📅 ${tr('مناسبة', 'Événement')}: $result');
+  }
+
   /// A video from the gallery, or recorded with the camera. Up to 50 MB.
-  Future<void> pickVideo(ImageSource source) async {
+  Future<void> pickVideo(ImageSource source, {XFile? preset}) async {
     final g0 = group;
     final user = me;
     if (g0 == null || user == null) return;
@@ -317,7 +500,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       return;
     }
     try {
-      final picked = await ImagePicker().pickVideo(source: source);
+      final picked = preset ?? await ImagePicker().pickVideo(source: source);
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (bytes.length > 50 * 1024 * 1024) {
@@ -2111,13 +2294,203 @@ class _DaySeparator extends StatelessWidget {
 class _AttachOption {
   const _AttachOption({
     required this.icon,
+    required this.color,
     required this.label,
     required this.onTap,
   });
 
   final IconData icon;
+  final Color color;
   final String label;
   final VoidCallback onTap;
+}
+
+/// dd/mm/yyyy, for the event line.
+String _chatDateLabel(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// Searchable list of the phone's contacts (only those with a number).
+class _ContactPickerSheet extends StatefulWidget {
+  const _ContactPickerSheet({required this.contacts});
+
+  final List<fc.Contact> contacts;
+
+  @override
+  State<_ContactPickerSheet> createState() => _ContactPickerSheetState();
+}
+
+class _ContactPickerSheetState extends State<_ContactPickerSheet> {
+  String query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = query.trim().toLowerCase();
+    final list = widget.contacts
+        .where((c) => (c.displayName ?? '').toLowerCase().contains(q))
+        .toList();
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(12),
+              child: TextField(
+                onChanged: (v) => setState(() => query = v),
+                decoration: InputDecoration(
+                  hintText: tr('ابحث عن جهة اتصال', 'Chercher un contact'),
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: list.length,
+                itemBuilder: (context, i) {
+                  final c = list[i];
+                  final name = c.displayName ?? '';
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Color(0xFFE8F1FF),
+                      child: Text(
+                        name.isEmpty ? '?' : name.substring(0, 1),
+                        style: TextStyle(color: Color(0xFF1769FF), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    title: Text(name),
+                    subtitle: Text(c.phones.first.number),
+                    onTap: () => Navigator.pop(context, c),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The recent photos from the phone's gallery; a tap sends one.
+class _RecentMediaStrip extends StatefulWidget {
+  const _RecentMediaStrip({required this.onPick});
+
+  final void Function(Uint8List bytes, String name) onPick;
+
+  @override
+  State<_RecentMediaStrip> createState() => _RecentMediaStripState();
+}
+
+class _RecentMediaStripState extends State<_RecentMediaStrip> {
+  List<pm.AssetEntity> assets = [];
+  bool loaded = false;
+  bool denied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    if (kIsWeb) return;
+    try {
+      final state = await pm.PhotoManager.requestPermissionExtend();
+      if (!state.isAuth) {
+        if (mounted) setState(() { denied = true; loaded = true; });
+        return;
+      }
+      final paths = await pm.PhotoManager.getAssetPathList(
+        onlyAll: true,
+        type: pm.RequestType.image,
+      );
+      final list = paths.isEmpty
+          ? <pm.AssetEntity>[]
+          : await paths.first.getAssetListPaged(page: 0, size: 12);
+      if (mounted) {
+        setState(() {
+          assets = list;
+          denied = false;
+          loaded = true;
+        });
+      }
+    } on Object catch (_) {
+      if (mounted) setState(() { denied = true; loaded = true; });
+    }
+  }
+
+  Future<void> pick(pm.AssetEntity asset) async {
+    final bytes = await asset.originBytes;
+    if (bytes == null) return;
+    widget.onPick(bytes, asset.title ?? 'photo.jpg');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = chatLook.value.text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.photo_library_rounded, color: Color(0xFF2563EB), size: 20),
+            SizedBox(width: 8),
+            Text(
+              tr('الصور', 'Photos récentes'),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: text),
+            ),
+          ],
+        ),
+        SizedBox(height: 10),
+        if (!loaded)
+          SizedBox(
+            height: 96,
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (denied)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => pm.PhotoManager.openSetting(),
+              child: Text(tr('السماح بالوصول إلى الصور', 'Autoriser l’accès aux photos')),
+            ),
+          )
+        else if (assets.isEmpty)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              tr('لا توجد صور في الجهاز', 'Aucune photo sur le téléphone'),
+              style: TextStyle(fontSize: 12, color: Color(0xFF8794A8)),
+            ),
+          )
+        else
+          SizedBox(
+            height: 96,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: assets.length,
+              separatorBuilder: (context, index) => SizedBox(width: 6),
+              itemBuilder: (context, i) => GestureDetector(
+                onTap: () => pick(assets[i]),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: pm.AssetEntityImage(
+                      assets[i],
+                      isOriginal: false,
+                      thumbnailSize: pm.ThumbnailSize.square(200),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// Colours of the chat screen, shared by the bubbles.
