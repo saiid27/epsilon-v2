@@ -461,9 +461,13 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               ),
             ),
             if (!learn.isSubscribed) ...[
-              _UpgradeCard(
-                onTap: () => pushPage(context, const UpgradeScreen()),
-              ),
+              // A paid request under review is not a free account: no upsell.
+              if (learn.hasPendingPayment)
+                const _PendingPaymentCard()
+              else
+                _UpgradeCard(
+                  onTap: () => pushPage(context, const UpgradeScreen()),
+                ),
               const SizedBox(height: 3),
             ],
             const UniversityResultsCard(),
@@ -737,6 +741,64 @@ class UpgradeBanner extends StatelessWidget {
 }
 
 /// Upgrade entry on the home screen for students on the free plan.
+/// Shown while the admin checks the student's payment.
+class _PendingPaymentCard extends StatelessWidget {
+  const _PendingPaymentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Eps.blueSoft),
+        boxShadow: Eps.cardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Eps.blueSoft,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.hourglass_top_rounded,
+              color: Eps.blue,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('طلب الاشتراك قيد المراجعة', 'Demande en cours de vérification'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Eps.ink,
+                  ),
+                ),
+                Text(
+                  tr(
+                    'سيُفعَّل اشتراكك بعد تأكيد الإدارة للدفع.',
+                    'Votre abonnement sera activé après validation du paiement.',
+                  ),
+                  style: const TextStyle(fontSize: 9, color: Eps.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _UpgradeCard extends StatelessWidget {
   const _UpgradeCard({required this.onTap});
 

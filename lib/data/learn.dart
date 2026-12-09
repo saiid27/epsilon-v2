@@ -3153,6 +3153,13 @@ class LearnStore extends ChangeNotifier {
       groupSubs.any((g) => g.isActive) ||
       featureSubs.any((f) => f.isActive);
 
+  /// A paid request is waiting for the admin: the student is not a free
+  /// account, their payment is being checked.
+  bool get hasPendingPayment =>
+      subscriptions.any((s) => s.rawStatus == SubscriptionStatus.pending) ||
+      groupSubs.any((g) => g.isPending) ||
+      featureSubs.any((f) => f.isPending);
+
   List<EpsSubject> get activeSubjects => [
     for (final s in subjects)
       if (hasAccess(s.id)) s,
