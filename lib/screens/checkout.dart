@@ -2014,7 +2014,8 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       }
       final featureOrder = widget.featureOrder;
       if (featureOrder != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
@@ -2039,7 +2040,8 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       }
       final groupOrder = widget.groupOrder;
       if (groupOrder != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
@@ -2062,7 +2064,8 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       }
       final order = widget.order;
       if (order != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
