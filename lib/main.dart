@@ -162,7 +162,9 @@ Future<void> main() async {
   );
 
   final backendStatus = await BackendBootstrap.initialize();
-  await FirebasePush.init();
+  // Push setup runs in the background: on iOS it can wait for an APNs token
+  // (never available in the simulator), and it must not block the first screen.
+  unawaited(FirebasePush.init());
   runApp(EpsilonApp(backendStatus: backendStatus));
 }
 
@@ -180,7 +182,7 @@ class BackendBootstrap {
     );
     try {
       final repository = SupabaseRepository();
-      if (await repository.healthCheck()) {
+      if (await repository.healthCheck().timeout(const Duration(seconds: 12))) {
         return const BackendBootstrap(isReady: true);
       }
       return const BackendBootstrap(
