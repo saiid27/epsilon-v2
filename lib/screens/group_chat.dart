@@ -1381,8 +1381,6 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (chatLook.value.id == 'blue')
-                      CustomPaint(painter: _WallPatternPainter()),
                     ListView.builder(
                       controller: scroll,
                       padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
@@ -1672,11 +1670,12 @@ class _Bubble extends StatelessWidget {
   // Answers this message (a reply shows the message it answers).
   final VoidCallback? onReply;
 
+  // Readable on white and pale-blue bubbles (the old ones were for dark chats).
   static const _nameColors = [
-    Color(0xFF53BDEB),
-    Color(0xFFFFD279),
-    Color(0xFFFF7EB6),
-    Color(0xFF7AD17A),
+    Color(0xFF1D4ED8),
+    Color(0xFFB45309),
+    Color(0xFFBE185D),
+    Color(0xFF15803D),
   ];
 
   Color get nameColor =>
@@ -1733,6 +1732,11 @@ class _Bubble extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: mine ? _ChatStyle.outgoing : _ChatStyle.incoming,
                       borderRadius: BorderRadius.circular(9),
+                      // A thin edge keeps pale bubbles apart from the light wall.
+                      border: Border.all(
+                        color: mine ? Color(0xFF93C5FD) : Color(0xFFCBD5E1),
+                        width: 1,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1768,7 +1772,7 @@ class _Bubble extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF53BDEB),
+                                    color: Color(0xFF1D4ED8),
                                   ),
                                 ),
                                 Text(
@@ -1781,7 +1785,7 @@ class _Bubble extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     fontSize: 11,
-                                    color: Color(0xFFB0BEC5),
+                                    color: Color(0xFF475569),
                                   ),
                                 ),
                               ],
@@ -2478,26 +2482,6 @@ class _PendingVideoBubble extends StatelessWidget {
   }
 }
 
-/// A faint dot pattern on the dark wallpaper (our own, not a copy).
-class _WallPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0x142F5BD3);
-    const step = 34.0;
-    for (var y = 12.0; y < size.height; y += step) {
-      for (
-        var x = ((y ~/ step) % 2 == 0 ? 12.0 : 29.0);
-        x < size.width;
-        x += step
-      ) {
-        canvas.drawCircle(Offset(x, y), 2.2, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _WallPatternPainter old) => false;
-}
 
 /// Joins two lists of messages without duplicates, oldest first.
 List<EpsChatMessage> mergeMessages(
