@@ -1931,6 +1931,7 @@ class ReceiptUploadScreen extends StatefulWidget {
 
 class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   final refController = TextEditingController();
+  final whatsappController = TextEditingController();
   PickedNativeFile? file;
   bool sending = false;
   String? error;
@@ -1938,7 +1939,24 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   @override
   void dispose() {
     refController.dispose();
+    whatsappController.dispose();
     super.dispose();
+  }
+
+  /// The WhatsApp number typed by the student (trimmed).
+  String get whatsappValue => whatsappController.text.trim();
+
+  /// At least 8 digits: the admin needs a number that works on WhatsApp.
+  bool get whatsappValid =>
+      whatsappValue.replaceAll(RegExp(r'\D'), '').length >= 8;
+
+  /// Saves the WhatsApp number on the student's profile (best effort).
+  Future<void> _saveWhatsapp(LearnStore learn, String userId) async {
+    try {
+      await learn.repo.updateProfile(userId, {'whatsapp': whatsappValue});
+    } on Object {
+      // The payment still goes through; the number can be added later.
+    }
   }
 
   Future<void> pick() async {
@@ -1967,8 +1985,13 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
     final store = StoreScope.of(context);
     final fallbackMethod = store.paymentMethods.firstOrNull?.id;
     final picked = file;
-    if (picked == null) {
+    if (picked == null || !whatsappValid) {
       return;
+    }
+    // A signed-in student: keep the WhatsApp number now.
+    final signedInId = learn.userId;
+    if (signedInId != null) {
+      await _saveWhatsapp(learn, signedInId);
     }
     setState(() {
       sending = true;
@@ -2091,6 +2114,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         }
         final user = store.currentUser!;
         await learn.load(user.id);
+        await _saveWhatsapp(learn, user.id);
         learn.cart
           ..clear()
           ..addAll(cart);
@@ -2170,7 +2194,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         label: 'تم الدفع بنجاح',
         icon: Icons.check_circle_outline_rounded,
         loading: sending,
-        onPressed: file == null ? null : submit,
+        onPressed: file == null || !whatsappValid ? null : submit,
       ),
       children: [
         // The number to pay first, before the receipt is uploaded.
@@ -2198,6 +2222,23 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(Eps.radius),
+            boxShadow: Eps.cardShadow,
+          ),
+          child: TextField(
+            controller: whatsappController,
+            keyboardType: TextInputType.phone,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'رقم الواتساب (للتواصل معك)',
+              hintText: 'مثال: 22012345',
+            ),
           ),
         ),
         const SizedBox(height: 14),

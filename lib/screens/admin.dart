@@ -1622,6 +1622,21 @@ class _AdminConsoleState extends State<AdminConsole> {
             if (u['status'] != 'active')
               EpsBadge('${u['status']}', tone: EpsTone.gray),
           ],
+          extra: [
+            IconButton(
+              tooltip: 'الملف الشخصي للطالب',
+              icon: const Icon(Icons.person_search_rounded, size: 19),
+              onPressed: () => pushPage(
+                context,
+                AdminStudentProfile(
+                  student: u,
+                  subjects: rows('subjects'),
+                  lessons: rows('lessons'),
+                  subs: subs,
+                ),
+              ),
+            ),
+          ],
         ),
     ];
   }
