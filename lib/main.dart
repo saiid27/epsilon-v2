@@ -10203,7 +10203,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           const SizedBox(height: 16),
           const CreateLessonForm(),
           const SizedBox(height: 16),
-          const HomeBanner(),
           SectionCard(
             title: 'مجموعات موادي',
             icon: Icons.forum_rounded,

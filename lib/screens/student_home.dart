@@ -435,7 +435,6 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               onProfile: () => shell?.goTab(5),
               onBell: () => pushPage(context, const StudentNotificationsPage()),
             ),
-            const HomeBanner(),
             // Rate the app: visible on the main screen.
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1505,38 +1504,3 @@ class SectionsCard extends StatelessWidget {
   }
 }
 
-/// The student illustrations at the top of the home: the girl and the boy,
-/// cut out with no background, so they look like animated characters.
-class HomeBanner extends StatelessWidget {
-  const HomeBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(bottom: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: _StudentCutout('assets/home/cut_girl.png')),
-          SizedBox(width: 6),
-          Expanded(child: _StudentCutout('assets/home/cut_boy.png')),
-        ],
-      ),
-    );
-  }
-}
-
-class _StudentCutout extends StatelessWidget {
-  const _StudentCutout(this.asset);
-
-  final String asset;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 230,
-      child: Image.asset(asset, fit: BoxFit.contain),
-    );
-  }
-}
