@@ -637,7 +637,7 @@ class _OnboardingArt extends StatelessWidget {
                   children: [
                     if (slide.image != null)
                       SizedBox(
-                        height: 190,
+                        height: 138,
                         child: Image.asset(slide.image!, fit: BoxFit.contain),
                       )
                     else
