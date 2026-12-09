@@ -1954,6 +1954,12 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final code = animatedAvatarCodeOf(photo);
+    if (code != null) {
+      return ClipOval(
+        child: AnimatedStudentAvatar(code: code, size: radius * 2),
+      );
+    }
     final letter = name.trim().isEmpty ? '?' : name.trim().characters.first;
     return CircleAvatar(
       radius: radius,

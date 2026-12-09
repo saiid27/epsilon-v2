@@ -65,6 +65,7 @@ part 'screens/admin_all_prices.dart';
 part 'screens/admin_group_requests.dart';
 part 'screens/admin_feature_requests.dart';
 part 'screens/student_avatar.dart';
+part 'screens/animated_avatars.dart';
 part 'screens/feature_art.dart';
 part 'screens/reviews.dart';
 part 'screens/admin_groups.dart';

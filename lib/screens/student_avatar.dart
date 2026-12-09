@@ -19,7 +19,10 @@ class StudentAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget child;
-    if (photo.startsWith('data:')) {
+    final code = animatedAvatarCodeOf(photo);
+    if (code != null) {
+      child = AnimatedStudentAvatar(code: code, size: size);
+    } else if (photo.startsWith('data:')) {
       child = Image.memory(
         base64Decode(photo.split(',').last),
         fit: BoxFit.cover,

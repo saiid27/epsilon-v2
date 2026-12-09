@@ -4,6 +4,27 @@ part of '../main.dart';
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
+  /// The avatar inside the profile badge: an animated character, a photo, or
+  /// the first letter of the name.
+  static Widget _profileAvatarFace(String avatar, String name) {
+    final code = animatedAvatarCodeOf(avatar);
+    if (code != null) {
+      return AnimatedStudentAvatar(code: code, size: 66);
+    }
+    final bytes = imageBytesFromDataUri(avatar);
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.cover, width: 66, height: 66);
+    }
+    return Text(
+      firstLetter(name),
+      style: const TextStyle(
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    );
+  }
+
   Future<void> _changeAvatar(BuildContext context) async {
     final learn = LearnScope.read(context);
     final hasPhoto = learn.avatarUrl.isNotEmpty;
@@ -30,18 +51,19 @@ class ProfileTab extends StatelessWidget {
                 title: Text(hasPhoto ? 'تغيير الصورة' : 'إضافة صورة'),
                 onTap: () => Navigator.of(sheet).pop('pick'),
               ),
-              if (hasPhoto)
-                ListTile(
-                  leading: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Eps.red,
-                  ),
-                  title: const Text(
-                    'حذف الصورة',
-                    style: TextStyle(color: Eps.red),
-                  ),
-                  onTap: () => Navigator.of(sheet).pop('remove'),
+              ListTile(
+                leading: const Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: Eps.blue,
                 ),
+                title: const Text('اختيار شخصية متحركة'),
+                onTap: () => Navigator.of(sheet).pop('character'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.shuffle_rounded, color: Eps.blue),
+                title: const Text('شخصية عشوائية'),
+                onTap: () => Navigator.of(sheet).pop('random'),
+              ),
             ],
           ),
         ),
@@ -52,9 +74,24 @@ class ProfileTab extends StatelessWidget {
     }
     final messenger = ScaffoldMessenger.of(context);
     try {
-      if (action == 'remove') {
-        await learn.setAvatar('');
-        messenger.showSnackBar(const SnackBar(content: Text('تم حذف الصورة')));
+      if (action == 'random') {
+        await learn.setAvatar(randomAnimatedAvatarValue());
+        messenger.showSnackBar(
+          const SnackBar(content: Text('تم اختيار شخصية عشوائية')),
+        );
+        return;
+      }
+      if (action == 'character') {
+        final code = await pickAnimatedAvatar(
+          context,
+          animatedAvatarCodeOf(learn.avatarUrl),
+        );
+        if (code != null) {
+          await learn.setAvatar(animatedAvatarValue(code));
+          messenger.showSnackBar(
+            const SnackBar(content: Text('تم تحديث صورة الحساب')),
+          );
+        }
         return;
       }
       final picked = await NativeFilePicker.pickImage();
@@ -151,21 +188,10 @@ class ProfileTab extends StatelessWidget {
                               colors: [Color(0xFFF2C27C), Color(0xFFBD782A)],
                             ),
                           ),
-                          child: imageBytesFromDataUri(learn.avatarUrl) != null
-                              ? Image.memory(
-                                  imageBytesFromDataUri(learn.avatarUrl)!,
-                                  fit: BoxFit.cover,
-                                  width: 66,
-                                  height: 66,
-                                )
-                              : Text(
-                                  firstLetter(user.name),
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                          child: _profileAvatarFace(
+                            learn.avatarUrl,
+                            user.name,
+                          ),
                         ),
                         Positioned(
                           left: -4,

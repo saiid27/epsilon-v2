@@ -6,6 +6,7 @@ import 'dart:typed_data';
 // Tables are created by supabase/migrations/20261112_figma_redesign.sql.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'push.dart';
 import 'video_downloads.dart';
@@ -2852,6 +2853,10 @@ class LearnStore extends ChangeNotifier {
         _optional(repo.allSettings(), <String, String>{}),
       ]);
       profile = results[0] as EpsProfile?;
+      // A student without a photo gets a random animated character once.
+      if (profile != null && profile!.avatarUrl.isEmpty) {
+        unawaited(_assignRandomAvatar(id));
+      }
       subjects = (results[1]! as List<EpsSubject>)
           .where((s) => s.isActive)
           .toList();
@@ -3351,6 +3356,18 @@ class LearnStore extends ChangeNotifier {
     await saveProfile({'avatar_url': dataUri});
   }
 
+  /// Gives the student a random built-in character (saved once, then the
+  /// student may change it).
+  Future<void> _assignRandomAvatar(String id) async {
+    try {
+      await repo.updateProfile(id, {'avatar_url': randomAnimatedAvatarValue()});
+      profile = await repo.profile(id);
+      notifyListeners();
+    } on Object {
+      // Tried again on the next load.
+    }
+  }
+
   Future<void> saveProfile(Map<String, dynamic> values) async {
     if (!enabled) {
       return;
@@ -3397,4 +3414,18 @@ String? uuidOrNull(String? value) {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   ).hasMatch(v);
   return isUuid ? v : null;
+}
+
+/// Built-in animated characters are stored in avatar_url as 'avatar:N'.
+const int animatedAvatarCount = 8;
+
+String animatedAvatarValue(int code) => 'avatar:$code';
+
+String randomAnimatedAvatarValue() =>
+    animatedAvatarValue(Random().nextInt(animatedAvatarCount));
+
+/// The character index of an avatar value, or null if it is a photo or empty.
+int? animatedAvatarCodeOf(String value) {
+  if (!value.startsWith('avatar:')) return null;
+  return int.tryParse(value.substring('avatar:'.length));
 }
