@@ -47,6 +47,7 @@ flutter:
     - assets/art/
     - assets/sounds/
     - assets/fonts/
+    - assets/chat/
   fonts:
     - family: ElMessiri
       fonts:

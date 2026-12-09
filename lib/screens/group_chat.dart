@@ -1381,6 +1381,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    // The chat wallpaper behind the messages.
+                    if (chatLook.value.id == 'blue')
+                      Image.asset(
+                        'assets/chat/chat_wall.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stack) => SizedBox.shrink(),
+                      ),
                     ListView.builder(
                       controller: scroll,
                       padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
