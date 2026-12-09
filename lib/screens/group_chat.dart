@@ -1063,7 +1063,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       margin: EdgeInsets.fromLTRB(8, 0, 8, 6),
       padding: EdgeInsets.fromLTRB(4, 4, 4, 4),
       decoration: BoxDecoration(
-        color: _bar,
+        color: Color(0xFFE8F1FF),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
@@ -1086,7 +1086,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           Text(
             clock(elapsed),
             style: TextStyle(
-              color: Colors.white,
+              color: chatLook.value.text,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -1095,7 +1095,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             tooltip: paused ? tr(tr('متابعة التسجيل', 'Reprendre l’enregistrement'), 'Reprendre l’enregistrement') : tr(tr('إيقاف مؤقت', 'Pause'), 'Pause'),
             icon: Icon(
               paused ? Icons.mic_rounded : Icons.pause_rounded,
-              color: Colors.white,
+              color: chatLook.value.text,
             ),
             onPressed: togglePause,
           ),
@@ -1120,6 +1120,19 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     }
   }
 
+  // Playback speed cycles 1x → 1.5x → 2x → 1x.
+  double voiceRate = 1;
+
+  Future<void> cycleVoiceRate() async {
+    final next = voiceRate == 1 ? 1.5 : (voiceRate == 1.5 ? 2.0 : 1.0);
+    setState(() => voiceRate = next);
+    try {
+      await player.setPlaybackRate(next);
+    } on Object catch (_) {
+      // The note keeps playing at its current speed.
+    }
+  }
+
   Future<void> playVoice(String url) async {
     // Tapping the note that is playing stops it.
     if (playingVoice == url) {
@@ -1136,6 +1149,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         });
       }
       await player.play(UrlSource(url));
+      await player.setPlaybackRate(voiceRate);
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -1290,22 +1304,19 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         child: Column(
           children: [
             // Header: back, group name and state, and the lock for the teacher.
+            // Header (WhatsApp-style, Epsilon blue): back, group picture, name and
+            // online count, and a three-dot menu for the group's settings.
             Container(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [Color(0xFF155EEF), Color(0xFF2563EB)],
-                ),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(22),
-                ),
+                color: Colors.white,
+                border: Border(bottom: BorderSide(color: Color(0xFFE6EBF2))),
               ),
-              padding: EdgeInsets.fromLTRB(4, 6, 8, 8),
+              padding: EdgeInsets.fromLTRB(2, 4, 4, 6),
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.arrow_back_rounded, color: _accent),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   _GroupLogo(name: _title, color: _accent),
@@ -1322,37 +1333,47 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              color: chatLook.value.text,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
-                            '${online > 0 ? '$online متصل • ' : ''}${locked ? 'مقفلة • الأستاذ يتكلم' : 'مفتوحة للأسئلة'}',
-                            style: TextStyle(color: _muted, fontSize: 11),
+                            [
+                              if (online > 0) '$online متصل',
+                              locked ? 'مقفلة • الأستاذ يتكلم' : 'مفتوحة للأسئلة',
+                            ].join(' • '),
+                            style: TextStyle(color: _muted, fontSize: 12),
                           ),
                           ?renewBadge(),
                         ],
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: tr(tr('شكل المحادثة', 'Apparence de la conversation'), 'Apparence de la conversation'),
-                    icon: const Icon(
-                      Icons.palette_outlined,
-                      color: Colors.white,
-                    ),
-                    onPressed: pickLook,
-                  ),
-                  if (isStaff)
-                    IconButton(
-                      tooltip: locked ? tr(tr('فتح المجموعة', 'Ouvrir le groupe'), 'Ouvrir le groupe') : tr(tr('قفل المجموعة', 'Fermer le groupe'), 'Fermer le groupe'),
-                      icon: Icon(
-                        locked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                        color: Colors.white,
+                  PopupMenuButton<String>(
+                    tooltip: tr(tr('خيارات', 'Options'), 'Options'),
+                    icon: Icon(Icons.more_vert_rounded, color: chatLook.value.text),
+                    onSelected: (v) {
+                      if (v == 'look') pickLook();
+                      if (v == 'lock') toggleLock();
+                      if (v == 'info') openInfo();
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'info',
+                        child: Text(tr(tr('معلومات المجموعة', 'Infos du groupe'), 'Infos du groupe')),
                       ),
-                      onPressed: toggleLock,
-                    ),
+                      PopupMenuItem(
+                        value: 'look',
+                        child: Text(tr(tr('شكل المحادثة', 'Apparence de la conversation'), 'Apparence de la conversation')),
+                      ),
+                      if (isStaff)
+                        PopupMenuItem(
+                          value: 'lock',
+                          child: Text(locked ? tr(tr('فتح المجموعة', 'Ouvrir le groupe'), 'Ouvrir le groupe') : tr(tr('قفل المجموعة', 'Fermer le groupe'), 'Fermer le groupe')),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1464,6 +1485,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               : (i) => vote(m, i),
                           onLongPress: () => showReactions(m),
                           onPlay: playVoice,
+                          voiceRate: voiceRate,
+                          onRate: cycleVoiceRate,
                         );
                       },
                     ),
@@ -1475,7 +1498,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 margin: EdgeInsets.fromLTRB(10, 0, 10, 4),
                 padding: EdgeInsets.fromLTRB(10, 6, 4, 6),
                 decoration: BoxDecoration(
-                  color: _bar,
+                  color: Color(0xFFE8F1FF),
                   borderRadius: BorderRadius.circular(10),
                   border: Border(left: BorderSide(color: _accent, width: 4)),
                 ),
@@ -1519,7 +1542,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 margin: EdgeInsets.fromLTRB(12, 0, 12, 6),
                 padding: EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: _bar,
+                  color: Color(0xFFE8F1FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -1546,7 +1569,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     child: Container(
                       padding: EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
-                        color: _bar,
+                        color: Colors.white,
+                        border: Border.all(color: Color(0xFFE6EBF2)),
                         borderRadius: BorderRadius.circular(26),
                       ),
                       child: Row(
@@ -1564,17 +1588,20 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               minLines: 1,
                               maxLines: 4,
                               onChanged: (_) => setState(() {}),
-                              // The box sits on the look's bar color: light text.
-                              style: TextStyle(color: Colors.white),
-                              cursorColor: Colors.white,
+                              style: TextStyle(
+                                color: chatLook.value.text,
+                                fontSize: 16,
+                              ),
+                              cursorColor: _accent,
                               decoration: InputDecoration(
                                 // The app theme fills inputs with white: keep this one clear.
                                 filled: true,
                                 fillColor: Colors.transparent,
-                                hintText: isStaff
-                                    ? tr(tr('اكتب للمجموعة', 'Écrire au groupe'), 'Écrire au groupe')
-                                    : tr(tr('اطرح سؤالك', 'Pose ta question'), 'Pose ta question'),
-                                hintStyle: TextStyle(color: Colors.white70),
+                                hintText: tr(tr('اكتب رسالة للمجموعة...', 'Écris un message au groupe...'), 'Écris un message au groupe...'),
+                                hintStyle: TextStyle(
+                                  color: _muted,
+                                  fontSize: 16,
+                                ),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
@@ -1611,7 +1638,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                         : (typing ? () => send() : toggleRecording),
                     child: CircleAvatar(
                       radius: 24,
-                      backgroundColor: recording ? Color(0xFFE53935) : _accent,
+                      // Recording shows a green button, as in the reference.
+                      backgroundColor: recording ? Color(0xFF1F9D55) : _accent,
                       child: sending
                           ? SizedBox(
                               width: 18,
@@ -1648,6 +1676,8 @@ class _Bubble extends StatelessWidget {
     required this.reactions,
     required this.onLongPress,
     required this.onPlay,
+    this.voiceRate = 1,
+    this.onRate,
     this.playingVoice,
     this.openedVoices = const {},
     this.onReply,
@@ -1672,6 +1702,9 @@ class _Bubble extends StatelessWidget {
   final String avatarPhoto;
   final VoidCallback onLongPress;
   final void Function(String url) onPlay;
+  // Playback speed of the voice note that is playing (1, 1.5 or 2).
+  final double voiceRate;
+  final VoidCallback? onRate;
   final String? playingVoice;
   final Set<String> openedVoices;
   // Answers this message (a reply shows the message it answers).
@@ -1738,12 +1771,9 @@ class _Bubble extends StatelessWidget {
                     padding: EdgeInsets.fromLTRB(8, 6, 8, 6),
                     decoration: BoxDecoration(
                       color: mine ? _ChatStyle.outgoing : _ChatStyle.incoming,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(18),
                       // A thin edge keeps pale bubbles apart from the light wall.
-                      border: Border.all(
-                        color: mine ? Color(0xFF93C5FD) : Color(0xFFCBD5E1),
-                        width: 1,
-                      ),
+                      border: Border.all(color: Color(0xFFE6EBF2), width: 1),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1804,8 +1834,8 @@ class _Bubble extends StatelessWidget {
                             child: Text(
                               message.senderName,
                               style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
                                 color: nameColor,
                               ),
                             ),
@@ -1818,6 +1848,8 @@ class _Bubble extends StatelessWidget {
                             opened: openedVoices.contains(message.audioUrl),
                             onPlay: () => onPlay(message.audioUrl),
                             onReply: onReply,
+                            rate: voiceRate,
+                            onRate: onRate,
                           ),
                         if (message.fileUrl.isNotEmpty)
                           GestureDetector(
@@ -1913,8 +1945,8 @@ class _Bubble extends StatelessWidget {
                                 Text(
                                   message.body,
                                   style: TextStyle(
-                                    fontSize: 15,
-                                    height: 1.4,
+                                    fontSize: 16,
+                                    height: 1.45,
                                     fontWeight: message.isTopic
                                         ? FontWeight.w800
                                         : FontWeight.w500,
@@ -1932,7 +1964,7 @@ class _Bubble extends StatelessWidget {
                           child: Text(
                             message.edited ? tr(tr('معدّلة • $timeText', 'Modifié • $timeText'), 'Modifié • $timeText') : timeText,
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               color: mine ? chatLook.value.text.withValues(alpha: 0.7) : _muted,
                             ),
                           ),
@@ -2057,9 +2089,14 @@ class _VoiceRow extends StatelessWidget {
     required this.opened,
     required this.onPlay,
     this.onReply,
+    this.rate = 1,
+    this.onRate,
   });
 
   final VoidCallback? onReply;
+  // Playback speed, shown as a chip while this note plays.
+  final double rate;
+  final VoidCallback? onRate;
 
   final String seed;
   final int seconds;
@@ -2092,8 +2129,29 @@ class _VoiceRow extends StatelessWidget {
         SizedBox(width: 6),
         Text(
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          style: TextStyle(fontSize: 11, color: Color(0xFF8794A8)),
         ),
+        if (playing && onRate != null) ...[
+          SizedBox(width: 6),
+          GestureDetector(
+            onTap: onRate,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Color(0xFFE8F1FF),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                rate == 1.5 ? '1.5x' : (rate == 2 ? '2x' : '1x'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1769FF),
+                ),
+              ),
+            ),
+          ),
+        ],
         if (onReply != null)
           IconButton(
             tooltip: tr(tr('رد على الرسالة الصوتية', 'Répondre au message vocal'), 'Répondre au message vocal'),

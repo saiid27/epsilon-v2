@@ -37,13 +37,13 @@ class ChatLook {
     font: 'Cairo',
     // Epsilon palette: main background, primary blue header, white and light
     // blue bubbles, navy text, secondary grey-blue text, action blue accent.
-    wall: Color(0xFFF8FAFC),
-    bar: Color(0xFF155EEF),
+    wall: Color(0xFFF5F7FB),
+    bar: Color(0xFF1769FF),
     incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFDBEAFE),
-    text: Color(0xFF172554),
-    muted: Color(0xFF64748B),
-    accent: Color(0xFF2563EB),
+    outgoing: Color(0xFFE8F1FF),
+    text: Color(0xFF172B4D),
+    muted: Color(0xFF8794A8),
+    accent: Color(0xFF1769FF),
   );
 
   // One color for every chat.
