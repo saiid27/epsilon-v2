@@ -543,7 +543,7 @@ class _HomeHead extends StatelessWidget {
       ),
     );
     return SizedBox(
-      height: 88,
+      height: 98,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
