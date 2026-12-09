@@ -2012,6 +2012,39 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
             : 'image/jpeg';
         dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
       }
+      // Paid signup: the account is created with this receipt, whatever is
+      // bought (subjects, a group, a section feature or the assistant).
+      final pendingDraft = learn.signupDraft;
+      if (pendingDraft != null &&
+          learn.userId == null &&
+          store.currentUser == null) {
+        await store.registerFreeStudent(
+          name: pendingDraft.name,
+          phone: pendingDraft.phone,
+          password: pendingDraft.password,
+          referral: pendingDraft.referral,
+          pending: true,
+        );
+        if (!mounted) {
+          return;
+        }
+        final savedCart = {...learn.cart};
+        final signedIn = await store.login(
+          pendingDraft.phone,
+          pendingDraft.password,
+          allowPending: true,
+        );
+        if (!signedIn) {
+          throw StateError(store.lastError ?? 'تعذر الدخول إلى الحساب.');
+        }
+        final newUser = store.currentUser!;
+        await learn.load(newUser.id);
+        await _saveWhatsapp(learn, newUser.id);
+        learn.cart
+          ..clear()
+          ..addAll(savedCart);
+        learn.signupDraft = null;
+      }
       final featureOrder = widget.featureOrder;
       if (featureOrder != null) {
         // The learning data may not be loaded yet: use the signed-in account.
