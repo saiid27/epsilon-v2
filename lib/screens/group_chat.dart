@@ -1910,10 +1910,11 @@ class _Bubble extends StatelessWidget {
                                     height: 1.4,
                                     fontWeight: message.isTopic
                                         ? FontWeight.w800
-                                        : FontWeight.w400,
+                                        : FontWeight.w500,
+                                    // Dark navy on the white/blue bubbles (was a near-white for dark chats).
                                     color: message.isTopic
                                         ? Color(0xFF2563EB)
-                                        : Color(0xFFE9EDEF),
+                                        : chatLook.value.text,
                                   ),
                                 ),
                               ],
