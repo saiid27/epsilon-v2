@@ -2329,9 +2329,8 @@ class PaymentConfirmationScreen extends StatelessWidget {
       backgroundColor: Eps.bg,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 120, 22, 32),
+          padding: const EdgeInsets.fromLTRB(22, 40, 22, 32),
           children: [
-            const FeatureArt('assets/art/success_celebrate.png'),
             Center(
               child: Container(
                 width: 128,
@@ -2404,6 +2403,35 @@ class PaymentConfirmationScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 7, color: Eps.muted),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'إذا تأخر الرد، تواصل معنا على واتساب',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 8, color: Eps.muted),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF25D366),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => launchUrl(
+                Uri.parse(
+                  'https://wa.me/20522064?text=${Uri.encodeComponent('السلام عليكم، أرسلت وصل الدفع رقم #$ref وأريد متابعته')}',
+                ),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.chat_rounded, size: 18),
+              label: const Text(
+                'تواصل عبر واتساب 20522064',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontWeight: FontWeight.w900),
               ),
             ),
             const SizedBox(height: 15),
