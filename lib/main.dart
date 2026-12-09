@@ -13562,7 +13562,9 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
 
     final webController = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.black);
+      ..setBackgroundColor(
+        widget.kind == SecureContentKind.video ? Colors.white : Colors.black,
+      );
 
     if (webController.platform is AndroidWebViewController) {
       (webController.platform as AndroidWebViewController)
@@ -13597,11 +13599,20 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Lesson videos: white background with the Epsilon name; PDFs stay dark.
+    final isVideo = widget.kind == SecureContentKind.video;
+    final bg = isVideo ? Colors.white : Colors.black;
+    final fg = isVideo ? const Color(0xFF172554) : Colors.white;
+    final player = useNativeVideo
+        ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
+        : kIsWeb
+        ? webIframe(contentUrl)
+        : WebViewWidget(controller: controller!);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: bg,
+        foregroundColor: fg,
         title: Text(
           widget.title,
           maxLines: 1,
@@ -13609,11 +13620,27 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
       ),
-      body: useNativeVideo
-          ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
-          : kIsWeb
-          ? webIframe(contentUrl)
-          : WebViewWidget(controller: controller!),
+      body: Stack(
+        children: [
+          player,
+          if (isVideo)
+            const Positioned(
+              bottom: 14,
+              right: 16,
+              child: IgnorePointer(
+                child: Text(
+                  'Epsilon',
+                  style: TextStyle(
+                    color: Color(0x99172554),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
