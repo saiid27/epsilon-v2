@@ -1413,12 +1413,8 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   List<Widget> payments() {
     final students = {for (final u in rows('students')) '${u['id']}': u};
-    final subs = [...rows('subs')]
-      ..sort(
-        (a, b) => (a['status'] == 'pending' ? 0 : 1).compareTo(
-          b['status'] == 'pending' ? 0 : 1,
-        ),
-      );
+    // Only the requests waiting for review (قيد المراجعة).
+    final subs = rows('subs').where((s) => s['status'] == 'pending').toList();
     return [
       for (final s in subs)
         Builder(
