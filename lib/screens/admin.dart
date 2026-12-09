@@ -1660,6 +1660,15 @@ class _AdminConsoleState extends State<AdminConsole> {
           'quick': 'لعب سريع',
         },
       ),
+      const _Field(
+        'exam_format',
+        'طريقة الاختبار',
+        kind: _FieldKind.choice,
+        options: {
+          'app': 'أسئلة داخل التطبيق',
+          'pdf': 'PDF يحلّه الطالب ويرفع إجابته',
+        },
+      ),
       const _Field('xp_reward', 'نقاط XP', kind: _FieldKind.number),
       const _Field(
         'question_seconds',
@@ -1688,6 +1697,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           fields: fields,
           initial: {
             'kind': 'subject',
+            'exam_format': 'app',
             'xp_reward': 50,
             'question_seconds': 30,
             'time_limit_seconds': 300,
@@ -1713,10 +1723,45 @@ class _AdminConsoleState extends State<AdminConsole> {
           badges: [
             if (q['kind'] == 'daily')
               const EpsBadge('تحدي اليوم', tone: EpsTone.orange),
+            if (q['exam_format'] == 'pdf')
+              const EpsBadge('PDF', tone: EpsTone.blue),
             if (q['is_free'] == true)
               const EpsBadge('مجاني', tone: EpsTone.green),
           ],
           extra: [
+            if (q['exam_format'] == 'pdf') ...[
+              IconButton(
+                tooltip: 'رفع ملف الاختبار PDF',
+                icon: const Icon(Icons.upload_file_rounded, size: 19),
+                onPressed: () async {
+                  final picked = await NativeFilePicker.pickPdf();
+                  if (picked == null) return;
+                  await run(() async {
+                    final bytes =
+                        NativeFilePicker.webFiles[picked.path] ??
+                        await File(picked.path).readAsBytes();
+                    final url = await repo.uploadExamFile(
+                      bytes,
+                      'exams/${q['id']}',
+                    );
+                    await repo.update('quizzes', '${q['id']}', {
+                      'pdf_url': url,
+                    });
+                  }, 'تم رفع ملف الاختبار');
+                },
+              ),
+              IconButton(
+                tooltip: 'إجابات الطلاب والتصحيح',
+                icon: const Icon(Icons.inbox_rounded, size: 19),
+                onPressed: () => pushPage(
+                  context,
+                  AdminQuizSubmissions(
+                    quizId: '${q['id']}',
+                    title: '${q['title']}',
+                  ),
+                ),
+              ),
+            ],
             IconButton(
               tooltip: 'الأسئلة',
               icon: const Icon(Icons.quiz_outlined, size: 19),

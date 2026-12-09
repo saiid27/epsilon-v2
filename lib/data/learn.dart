@@ -772,7 +772,11 @@ class EpsQuiz {
       publishDate = _date(r['publish_date']),
       questionsCount = r['quiz_questions'] is List
           ? (r['quiz_questions'] as List).length
-          : _int(r['questions_count']);
+          : _int(r['questions_count']),
+      examFormat = _str(r['exam_format']).isEmpty
+          ? 'app'
+          : _str(r['exam_format']),
+      pdfUrl = _str(r['pdf_url']);
 
   final String id;
   final String? subjectId;
@@ -784,6 +788,39 @@ class EpsQuiz {
   final bool isFree;
   final DateTime? publishDate;
   final int questionsCount;
+  /// 'app' (questions in the app) or 'pdf' (solved on paper, answer uploaded).
+  final String examFormat;
+  final String pdfUrl;
+}
+
+/// A student's PDF answer to a PDF exam, and the grade once the admin sets it.
+class EpsQuizSubmission {
+  EpsQuizSubmission.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      quizId = _str(r['quiz_id']),
+      studentId = _str(r['student_id']),
+      studentName = _str((r['users'] as Map?)?['name']),
+      studentPhone = _str((r['users'] as Map?)?['phone']),
+      fileUrl = _str(r['file_url']),
+      fileName = _str(r['file_name']),
+      submittedAt = _date(r['submitted_at']),
+      grade = r['grade'] == null ? null : (r['grade'] as num).toDouble(),
+      maxGrade = (r['max_grade'] as num?)?.toDouble() ?? 20,
+      feedback = _str(r['feedback']),
+      gradedAt = _date(r['graded_at']);
+
+  final String id;
+  final String quizId;
+  final String studentId;
+  final String studentName;
+  final String studentPhone;
+  final String fileUrl;
+  final String fileName;
+  final DateTime? submittedAt;
+  final double? grade;
+  final double maxGrade;
+  final String feedback;
+  final DateTime? gradedAt;
 }
 
 class EpsQuestion {
@@ -2721,6 +2758,86 @@ class LearnRepository {
   Future<void> update(String table, String id, Map<String, dynamic> values) =>
       client.from(table).update(values).eq('id', id);
 
+  /// Uploads an exam file (a PDF) and returns its public address.
+  Future<String> uploadExamFile(Uint8List bytes, String folder) async {
+    final path = '$folder/${DateTime.now().millisecondsSinceEpoch}.pdf';
+    await client.storage
+        .from('exam-files')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: 'application/pdf', upsert: false),
+        );
+    return client.storage.from('exam-files').getPublicUrl(path);
+  }
+
+  /// The student's answer to one PDF exam, or null if none was sent yet.
+  Future<EpsQuizSubmission?> mySubmission(String quizId, String studentId) async {
+    final rows = _list(
+      await client
+          .from('quiz_submissions')
+          .select()
+          .eq('quiz_id', quizId)
+          .eq('student_id', studentId)
+          .limit(1),
+    );
+    return rows.isEmpty ? null : EpsQuizSubmission.fromRow(rows.first);
+  }
+
+  /// Sends (or replaces, while not graded) the student's PDF answer.
+  Future<void> submitQuizFile({
+    required String quizId,
+    required String studentId,
+    required String fileUrl,
+    required String fileName,
+  }) async {
+    await client.from('quiz_submissions').upsert({
+      'quiz_id': quizId,
+      'student_id': studentId,
+      'file_url': fileUrl,
+      'file_name': fileName,
+      'submitted_at': DateTime.now().toUtc().toIso8601String(),
+      'grade': null,
+      'feedback': '',
+      'graded_at': null,
+    }, onConflict: 'quiz_id,student_id');
+  }
+
+  /// Every answer to one PDF exam, with the student's name and phone (admin).
+  Future<List<EpsQuizSubmission>> quizSubmissions(String quizId) async => _list(
+    await client
+        .from('quiz_submissions')
+        .select('*, users(name, phone)')
+        .eq('quiz_id', quizId)
+        .order('submitted_at'),
+  ).map(EpsQuizSubmission.fromRow).toList();
+
+  /// Sets the grade and feedback, and tells the student in the app.
+  Future<void> gradeQuizSubmission({
+    required EpsQuizSubmission submission,
+    required String quizTitle,
+    required double grade,
+    required String feedback,
+  }) async {
+    await client
+        .from('quiz_submissions')
+        .update({
+          'grade': grade,
+          'feedback': feedback,
+          'graded_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', submission.id);
+    final shown = grade == grade.roundToDouble()
+        ? grade.toStringAsFixed(0)
+        : grade.toStringAsFixed(1);
+    await client.from('notifications').insert({
+      'user_id': submission.studentId,
+      'kind': 'quiz_grade',
+      'title': 'نتيجة الاختبار',
+      'body': '$quizTitle: $shown / ${submission.maxGrade.toStringAsFixed(0)}',
+    });
+  }
+
   Future<void> delete(String table, String id) =>
       client.from(table).delete().eq('id', id);
 }
@@ -2757,6 +2874,8 @@ class LearnStore extends ChangeNotifier {
   List<EpsLiveSession> liveSessions = [];
   Set<String> reminders = {};
   List<EpsQuiz> quizzes = [];
+  /// PDF exams (solved on paper); kept apart from the in-app quizzes.
+  List<EpsQuiz> pdfExams = [];
   List<EpsAttempt> attempts = [];
   List<EpsAnnouncement> announcements = [];
   List<EpsNotice> notices = [];
@@ -2877,7 +2996,15 @@ class LearnStore extends ChangeNotifier {
       pdfs = results[8]! as List<EpsPdf>;
       liveSessions = results[9]! as List<EpsLiveSession>;
       reminders = results[10]! as Set<String>;
-      quizzes = results[11]! as List<EpsQuiz>;
+      final allQuizzes = results[11]! as List<EpsQuiz>;
+      quizzes = [
+        for (final q in allQuizzes)
+          if (q.examFormat != 'pdf') q,
+      ];
+      pdfExams = [
+        for (final q in allQuizzes)
+          if (q.examFormat == 'pdf') q,
+      ];
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
@@ -3045,6 +3172,9 @@ class LearnStore extends ChangeNotifier {
 
   List<EpsQuiz> quizzesFor(String subjectId) =>
       quizzes.where((q) => q.subjectId == subjectId).toList();
+
+  List<EpsQuiz> pdfExamsFor(String subjectId) =>
+      pdfExams.where((q) => q.subjectId == subjectId).toList();
 
   List<EpsLiveSession> liveFor(String subjectId) =>
       liveSessions.where((s) => s.subjectId == subjectId).toList();

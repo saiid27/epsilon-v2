@@ -531,6 +531,11 @@ class SubjectQuizzesPage extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 7),
             child: QuizRow(quiz: q),
           ),
+        for (final e in learn.pdfExamsFor(subject.id))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: PdfExamRow(exam: e),
+          ),
       ],
     );
   }
