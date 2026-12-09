@@ -2414,7 +2414,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
             const SizedBox(height: 8),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF25D366),
+                backgroundColor: const Color(0xFF1747D6),
                 foregroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(
