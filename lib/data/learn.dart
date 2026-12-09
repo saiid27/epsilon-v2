@@ -1679,11 +1679,17 @@ class LearnRepository {
     // The newest [limit] messages (oldest first), or the ones before [before].
     int? limit,
     DateTime? before,
+    // With [before]: the message id breaks ties, so messages sharing the same
+    // time are not skipped when paging back.
+    String? beforeId,
   }) async {
     if (limit != null) {
       var q = client.from('chat_messages').select().eq('group_id', groupId);
       if (before != null) {
-        q = q.lt('created_at', before.toUtc().toIso8601String());
+        final ts = before.toUtc().toIso8601String();
+        q = beforeId == null
+            ? q.lt('created_at', ts)
+            : q.or('created_at.lt.$ts,and(created_at.eq.$ts,id.lt.$beforeId)');
       }
       final rows = _list(
         await q.order('created_at', ascending: false).limit(limit),

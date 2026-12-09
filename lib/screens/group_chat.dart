@@ -540,14 +540,24 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final g = group;
     if (g == null || loadingOlder || !hasOlder || messages.isEmpty) return;
     loadingOlder = true;
-    final before = messages.first.createdAt;
+    final oldest = messages.first;
     final oldExtent = scroll.hasClients ? scroll.position.maxScrollExtent : 0;
     try {
-      final older = await repo.chatMessages(g.id, limit: 40, before: before);
+      final older = await repo.chatMessages(
+        g.id,
+        limit: 40,
+        before: oldest.createdAt,
+        beforeId: oldest.id,
+      );
       if (older.isEmpty) {
         hasOlder = false;
       }
-      if (mounted && older.isNotEmpty) {
+      final known = {for (final m in messages) m.id};
+      // A page with nothing new means no more history: stop asking.
+      if (older.every((m) => known.contains(m.id))) {
+        hasOlder = false;
+      }
+      if (mounted && older.any((m) => !known.contains(m.id))) {
         setState(() => messages = mergeMessages(older, messages));
         // Keep the reading position where it was.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -564,6 +574,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         );
     } finally {
       loadingOlder = false;
+      // Refresh the "load older" row (it hides when there is no more history).
+      if (mounted) setState(() {});
     }
   }
 
