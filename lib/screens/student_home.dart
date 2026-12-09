@@ -468,6 +468,7 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
             ],
             const UniversityResultsCard(),
             const SectionsCard(),
+            const HomeToolsRow(),
             const ArchiveCard(),
             const SizedBox(height: 4),
             if (heroes.isNotEmpty) ...[
@@ -1504,3 +1505,69 @@ class SectionsCard extends StatelessWidget {
   }
 }
 
+
+/// Two study tools on the home screen: the university timetable and the GPA calculator.
+class HomeToolsRow extends StatelessWidget {
+  const HomeToolsRow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Row(
+        children: [
+          Expanded(
+            child: _HomeTool(
+              icon: Icons.calendar_month_outlined,
+              title: 'جدولي الجامعي',
+              onTap: () => pushPage(context, const TimetableScreen()),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: _HomeTool(
+              icon: Icons.calculate_outlined,
+              title: 'حاسبة المعدل',
+              onTap: () => pushPage(context, const GpaScreen()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeTool extends StatelessWidget {
+  const _HomeTool({required this.icon, required this.title, required this.onTap});
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return FlatCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Eps.blueSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: Eps.blue, size: 22),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+          ),
+        ],
+      ),
+    );
+  }
+}

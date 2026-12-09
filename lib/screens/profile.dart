@@ -382,22 +382,10 @@ class ProfileTab extends StatelessWidget {
               onTap: () => pushPage(context, const RateAppScreen()),
             ),
             _MenuRow(
-              icon: Icons.calendar_month_outlined,
-              title: 'جدولي الجامعي',
-              subtitle: 'حصص غداً تُرسل لك كل ليلة الساعة 9 مساءً',
-              onTap: () => pushPage(context, const TimetableScreen()),
-            ),
-            _MenuRow(
               icon: Icons.card_giftcard_outlined,
               title: 'ادعُ صديقاً',
               subtitle: 'كودك: ${profile?.referralCode ?? ''}',
               onTap: () => pushPage(context, const ReferralScreen()),
-            ),
-            _MenuRow(
-              icon: Icons.calculate_outlined,
-              title: 'حاسبة المعدل',
-              subtitle: 'احسب معدلك وما تحتاجه في الاستدراك',
-              onTap: () => pushPage(context, const GpaScreen()),
             ),
             _MenuRow(
               icon: Icons.emoji_events_outlined,
