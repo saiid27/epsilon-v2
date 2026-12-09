@@ -349,7 +349,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       margin: EdgeInsets.only(top: 3),
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: Color(0xFFF5B942),
+        color: Color(0xFF2563EB),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
@@ -1279,7 +1279,16 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           children: [
             // Header: back, group name and state, and the lock for the teacher.
             Container(
-              color: _bar,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [Color(0xFF155EEF), Color(0xFF2563EB)],
+                ),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(22),
+                ),
+              ),
               padding: EdgeInsets.fromLTRB(4, 6, 8, 8),
               child: Row(
                 children: [
@@ -1559,7 +1568,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               tooltip: tr(tr('موضوع الحصة', 'Sujet de la séance'), 'Sujet de la séance'),
                               icon: Icon(
                                 Icons.campaign_rounded,
-                                color: topicMode ? Color(0xFFF5B942) : _muted,
+                                color: topicMode ? Color(0xFF2563EB) : _muted,
                               ),
                               onPressed: sending
                                   ? null
@@ -1875,7 +1884,7 @@ class _Bubble extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w900,
-                                      color: Color(0xFFF5B942),
+                                      color: Color(0xFF2563EB),
                                     ),
                                   ),
                                 Text(
@@ -1887,7 +1896,7 @@ class _Bubble extends StatelessWidget {
                                         ? FontWeight.w800
                                         : FontWeight.w400,
                                     color: message.isTopic
-                                        ? Color(0xFFF5B942)
+                                        ? Color(0xFF2563EB)
                                         : Color(0xFFE9EDEF),
                                   ),
                                 ),
@@ -1948,7 +1957,7 @@ class _Avatar extends StatelessWidget {
     final letter = name.trim().isEmpty ? '?' : name.trim().characters.first;
     return CircleAvatar(
       radius: radius,
-      backgroundColor: Color(0xFF00A884),
+      backgroundColor: Color(0xFF2563EB),
       backgroundImage: photo.isNotEmpty ? NetworkImage(photo) : null,
       child: photo.isEmpty
           ? Text(
@@ -1990,7 +1999,7 @@ class _DaySeparator extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 12, color: Color(0xFF8696A0)),
+          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
         ),
       ),
     );
@@ -2040,8 +2049,8 @@ class _VoiceRow extends StatelessWidget {
           child: CircleAvatar(
             radius: 19,
             backgroundColor: playing
-                ? Color(0xFFF5B942)
-                : (opened ? Color(0xFF3B5B7A) : Color(0xFF00A884)),
+                ? Color(0xFF2563EB)
+                : (opened ? Color(0xFF94A3B8) : Color(0xFF2563EB)),
             child: Icon(
               playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               color: Colors.white,
@@ -2053,13 +2062,13 @@ class _VoiceRow extends StatelessWidget {
         SizedBox(width: 6),
         Text(
           '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-          style: TextStyle(fontSize: 11, color: Color(0xFF8696A0)),
+          style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
         ),
         if (onReply != null)
           IconButton(
             tooltip: tr(tr('رد على الرسالة الصوتية', 'Répondre au message vocal'), 'Répondre au message vocal'),
             visualDensity: VisualDensity.compact,
-            icon: Icon(Icons.reply_rounded, size: 20, color: Color(0xFF8696A0)),
+            icon: Icon(Icons.reply_rounded, size: 20, color: Color(0xFF64748B)),
             onPressed: onReply,
           ),
         if (opened) ...[
@@ -2069,7 +2078,7 @@ class _VoiceRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              color: playing ? Color(0xFFF5B942) : Color(0xFF8696A0),
+              color: playing ? Color(0xFF2563EB) : Color(0xFF64748B),
             ),
           ),
         ],
@@ -2086,7 +2095,7 @@ class _WavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Color(0xFF8696A0)
+      ..color = Color(0xFF2563EB)
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 2.4;
     final bars = 28;
