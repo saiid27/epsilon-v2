@@ -253,6 +253,9 @@ class _RegistrationCard extends StatelessWidget {
 Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
   final store = StoreScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  // iPad needs the share sheet anchored to a place on screen, or it throws.
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   try {
     final fontBytes = await rootBundle.load('assets/fonts/SFArabic.ttf');
     final arabic = pw.Font.ttf(fontBytes);
@@ -338,6 +341,7 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
     await share.SharePlus.instance.share(
       share.ShareParams(
         files: [share.XFile(file.path, mimeType: 'application/pdf')],
+        sharePositionOrigin: origin,
       ),
     );
   } on Object catch (e) {
