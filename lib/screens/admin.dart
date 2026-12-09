@@ -585,6 +585,17 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   // Sections -------------------------------------------------------------
 
+  /// A stat card that opens its detail page when tapped.
+  Widget _tappableCard(
+    BuildContext context,
+    Widget card,
+    Widget Function() page,
+  ) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => pushPage(context, page()),
+    child: card,
+  );
+
   List<Widget> overview(bool wide) {
     final subs = rows('subs');
     final active = subs.where((s) => s['status'] == 'active').toList();
@@ -618,36 +629,91 @@ class _AdminConsoleState extends State<AdminConsole> {
         .map((s) => '${s['student_id']}')
         .toSet()
         .length;
+    // Each card opens the list of what it counts.
     final cards = [
-      _StatCard(
-        Icons.group_outlined,
-        'الطلاب',
-        '${rows('students').length}',
-        '+$newStudents هذا الشهر',
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.group_outlined,
+          'الطلاب',
+          '${rows('students').length}',
+          '+$newStudents هذا الشهر',
+        ),
+        () => AdminDetails.students(rows('students')),
       ),
-      _StatCard(
-        Icons.person_pin_circle_outlined,
-        'الطلاب النشطون',
-        '$activeStudents',
-        'لديهم اشتراك ساري',
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.person_pin_circle_outlined,
+          'الطلاب النشطون',
+          '$activeStudents',
+          'لديهم اشتراك ساري',
+        ),
+        () => AdminDetails.activeStudents(
+          subs,
+          rows('students'),
+          rows('subjects'),
+          now,
+        ),
       ),
-      _StatCard(
-        Icons.check_rounded,
-        'الاشتراكات النشطة',
-        '${active.length}',
-        '${rows('subjects').length} مواد',
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.check_rounded,
+          'الاشتراكات النشطة',
+          '${active.length}',
+          '${rows('subjects').length} مواد',
+        ),
+        () => AdminDetails.activeSubscriptions(
+          subs,
+          rows('students'),
+          rows('subjects'),
+        ),
       ),
-      _StatCard(
-        Icons.receipt_long_outlined,
-        'وصولات بانتظار المراجعة',
-        '$pending',
-        pending > 0 ? 'تحتاج إجراء' : 'لا شيء معلق',
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.receipt_long_outlined,
+          'وصولات بانتظار المراجعة',
+          '$pending',
+          pending > 0 ? 'تحتاج إجراء' : 'لا شيء معلق',
+        ),
+        () => AdminDetails.pendingReceipts(
+          subs,
+          rows('students'),
+          rows('subjects'),
+        ),
       ),
-      _StatCard(
-        Icons.account_balance_wallet_outlined,
-        'إيراد الشهر',
-        'MRU ${formatMru(revenue)}',
-        'الاشتراكات المقبولة',
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.account_balance_wallet_outlined,
+          'إيراد الشهر',
+          'MRU ${formatMru(revenue)}',
+          'الاشتراكات المقبولة',
+        ),
+        () => AdminDetails.monthRevenue(
+          subs,
+          rows('students'),
+          rows('subjects'),
+          monthStart,
+        ),
+      ),
+      _tappableCard(
+        context,
+        _StatCard(
+          Icons.category_outlined,
+          'الأقسام',
+          '${rows('courses').length}',
+          'الطلاب في كل قسم',
+        ),
+        () => AdminDetails.sections(
+          rows('courses'),
+          subs,
+          rows('students'),
+          rows('subjects'),
+          now,
+        ),
       ),
     ];
     final maxValue = bySubject.values.fold<int>(1, max);
