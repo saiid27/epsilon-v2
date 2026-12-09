@@ -254,8 +254,15 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (c) => SafeArea(
+      // Opens tall enough to show the gallery strip without scrolling.
+      builder: (c) => DraggableScrollableSheet(
+        initialChildSize: 0.8,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (_, scrollController) => SafeArea(
         child: SingleChildScrollView(
+          controller: scrollController,
           padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -294,6 +301,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
