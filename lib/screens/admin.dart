@@ -1512,6 +1512,11 @@ class _AdminConsoleState extends State<AdminConsole> {
   List<Widget> students() {
     final subs = rows('subs');
     return [
+      _openPage(
+        context,
+        'أرصدة الطلاب والاشتراكات',
+        AdminStudentBalances(students: rows('students'), subs: rows('subs')),
+      ),
       for (final u in rows('students'))
         rowTile(
           leading: CircleAvatar(
@@ -2200,5 +2205,122 @@ class _AdminLessonViewer extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Each student's status (subscription) and assistant balance left today and
+/// this month. The balances are fetched on demand, one student at a time.
+class AdminStudentBalances extends StatefulWidget {
+  const AdminStudentBalances({
+    required this.students,
+    required this.subs,
+    super.key,
+  });
+
+  final List<Map<String, dynamic>> students;
+  final List<Map<String, dynamic>> subs;
+
+  @override
+  State<AdminStudentBalances> createState() => _AdminStudentBalancesState();
+}
+
+class _AdminStudentBalancesState extends State<AdminStudentBalances> {
+  final balances = <String, ({int dailyLeftPct, int monthlyLeftPct})?>{};
+  bool checking = false;
+  int done = 0;
+
+  List<EpsSubscription> subsOf(String studentId) => [
+    for (final s in widget.subs)
+      if (EpsSubscription.fromRow(s).studentId == studentId)
+        EpsSubscription.fromRow(s),
+  ];
+
+  String statusOf(String studentId) {
+    final subs = subsOf(studentId);
+    final active = subs
+        .where((s) => s.status == SubscriptionStatus.active)
+        .length;
+    if (active > 0) return 'مشترك ($active مادة)';
+    if (subs.any((s) => s.status == SubscriptionStatus.pending)) {
+      return 'طلب قيد المراجعة';
+    }
+    return 'الخطة المجانية';
+  }
+
+  Future<void> checkBalances() async {
+    final repo = LearnScope.read(context).repo;
+    setState(() {
+      checking = true;
+      done = 0;
+    });
+    for (final u in widget.students) {
+      final id = '${u['id']}';
+      final b = await repo.assistantBalance(id);
+      if (!mounted) return;
+      setState(() {
+        balances[id] = b;
+        done++;
+      });
+    }
+    if (mounted) setState(() => checking = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final students = [...widget.students]
+      ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    return EpsPage(
+      title: 'أرصدة الطلاب والاشتراكات',
+      children: [
+        EpsPrimaryButton(
+          label: checking
+              ? 'جارٍ التحديث ($done/${widget.students.length})'
+              : 'تحديث الأرصدة',
+          icon: Icons.refresh_rounded,
+          loading: checking,
+          onPressed: checking ? () {} : checkBalances,
+        ),
+        const SizedBox(height: 12),
+        if (students.isEmpty)
+          const Text(
+            'لا يوجد طلاب بعد.',
+            style: TextStyle(fontSize: 10, color: Eps.muted),
+          ),
+        for (final u in students)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FlatCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${u['name'] ?? 'طالب'} • ${u['phone'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    statusOf('${u['id']}'),
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                  Text(
+                    _balanceText('${u['id']}'),
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _balanceText(String id) {
+    if (!balances.containsKey(id)) return 'الرصيد: لم يُحدَّث بعد';
+    final b = balances[id];
+    if (b == null) return 'الرصيد: غير معروف';
+    return 'الرصيد: يومي ${b.dailyLeftPct}% • شهري ${b.monthlyLeftPct}%';
   }
 }
