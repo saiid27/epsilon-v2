@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 // Data layer for the Figma redesign features: subjects catalog, per-subject
 // subscriptions, plans, lesson progress, PDFs, live sessions, quizzes,
@@ -1864,6 +1865,39 @@ class LearnRepository {
   }
 
   /// Uploads a payment receipt as a file and returns its public address.
+  /// Moves receipts saved inline in the database (base64 images) to the
+  /// receipts bucket, one row at a time. Returns how many were moved.
+  Future<int> moveInlineReceipts({void Function(int moved)? onProgress}) async {
+    const tables = [
+      'subject_subscriptions',
+      'group_subscriptions',
+      'section_feature_subscriptions',
+      'assistant_subscriptions',
+    ];
+    final header = RegExp(r'^data:image/([a-z]+);base64,');
+    var moved = 0;
+    for (final table in tables) {
+      final ids = _list(await client.from(table).select('id'));
+      for (final r in ids) {
+        final id = '${r['id']}';
+        final row = await client
+            .from(table)
+            .select('receipt_url')
+            .eq('id', id)
+            .maybeSingle();
+        final uri = '${row?['receipt_url'] ?? ''}';
+        final m = header.firstMatch(uri);
+        if (m == null) continue;
+        final bytes = base64Decode(uri.substring(m.end).trim());
+        final url = await uploadPaymentReceipt(bytes, m.group(1)!);
+        await client.from(table).update({'receipt_url': url}).eq('id', id);
+        moved++;
+        onProgress?.call(moved);
+      }
+    }
+    return moved;
+  }
+
   Future<String> uploadPaymentReceipt(Uint8List bytes, String extension) async {
     final ext = extension.toLowerCase() == 'png'
         ? 'png'
@@ -1875,7 +1909,8 @@ class LearnRepository {
       'webp' => 'image/webp',
       _ => 'image/jpeg',
     };
-    final path = 'receipts/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final path =
+        'receipts/${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1 << 30)}.$ext';
     await client.storage
         .from('payment-receipts')
         .uploadBinary(

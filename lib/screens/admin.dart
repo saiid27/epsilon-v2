@@ -1628,6 +1628,47 @@ class _AdminConsoleState extends State<AdminConsole> {
       ),
   ];
 
+  Future<void> moveReceipts() async {
+    final progress = ValueNotifier<int>(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        content: ValueListenableBuilder<int>(
+          valueListenable: progress,
+          builder: (_, n, _) => Row(
+            children: [
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text('جارٍ نقل الوصولات… تم نقل $n')),
+            ],
+          ),
+        ),
+      ),
+    );
+    String message;
+    try {
+      final moved = await repo.moveInlineReceipts(
+        onProgress: (n) => progress.value = n,
+      );
+      message = moved == 0
+          ? 'لا توجد وصولات مخزّنة داخل قاعدة البيانات'
+          : 'تم نقل $moved وصل إلى التخزين';
+    } on Object catch (e) {
+      message =
+          'توقف النقل بعد ${progress.value} وصل: ${friendlyApiError(e)}';
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> showReceipt(String subscriptionId) async {
     final String url;
     try {
@@ -1677,6 +1718,14 @@ class _AdminConsoleState extends State<AdminConsole> {
       (batches[key] ??= []).add(sub);
     }
     return [
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+          label: const Text('نقل صور الوصولات القديمة إلى التخزين'),
+          onPressed: moveReceipts,
+        ),
+      ),
       for (final batch in batches.values)
         Builder(
           builder: (context) {
