@@ -352,6 +352,7 @@ class _AdminConsoleState extends State<AdminConsole> {
         loading = false;
         error = null;
       });
+      unawaited(loadOverviewExtras());
     } on Object catch (e) {
       setState(() {
         loading = false;
@@ -361,6 +362,63 @@ class _AdminConsoleState extends State<AdminConsole> {
   }
 
   List<Map<String, dynamic>> rows(String key) => data[key] ?? const [];
+
+  /// What the overview needs beyond the main load. Each table is loaded on its
+  /// own so a missing one (e.g. expenses before its migration) hides only its
+  /// part of the page.
+  Future<void> loadOverviewExtras() async {
+    final c = repo.client;
+    Future<List<Map<String, dynamic>>> get(
+      Future<Object?> Function() query,
+    ) async {
+      try {
+        final v = await query();
+        return v is List
+            ? v.whereType<Map>().map(Map<String, dynamic>.from).toList()
+            : <Map<String, dynamic>>[];
+      } on Object {
+        return <Map<String, dynamic>>[];
+      }
+    }
+
+    final r = await Future.wait([
+      get(() => c.from('center_students').select().order('name')),
+      get(
+        () => c
+            .from('center_payments')
+            .select()
+            .order('paid_at', ascending: false),
+      ),
+      get(
+        () => c
+            .from('group_subscriptions')
+            .select(
+              'id,student_id,group_id,amount,status,expires_at,reviewed_at,created_at',
+            ),
+      ),
+      get(() => c.from('chat_groups').select('id,name,subject_id')),
+      get(
+        () => c
+            .from('section_feature_subscriptions')
+            .select(
+              'id,student_id,course_id,feature,amount,status,expires_at,reviewed_at,created_at',
+            ),
+      ),
+      get(
+        () => c.from('expenses').select().order('spent_at', ascending: false),
+      ),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      data
+        ..['center_students'] = r[0]
+        ..['center_payments'] = r[1]
+        ..['group_subs'] = r[2]
+        ..['groups'] = r[3]
+        ..['feature_subs'] = r[4]
+        ..['expenses'] = r[5];
+    });
+  }
 
   String universityResultsUrl = LearnStore.defaultUniversityResultsUrl;
 
@@ -677,234 +735,32 @@ class _AdminConsoleState extends State<AdminConsole> {
     child: card,
   );
 
-  List<Widget> overview(bool wide) {
-    final subs = rows('subs');
-    final active = subs.where((s) => s['status'] == 'active').toList();
-    final pending = subs.where((s) => s['status'] == 'pending').length;
-    final monthStart = DateTime(DateTime.now().year, DateTime.now().month);
-    final revenue = active
-        .where(
-          (s) => (DateTime.tryParse('${s['reviewed_at']}') ?? DateTime(2000))
-              .isAfter(monthStart),
-        )
-        .fold<int>(0, (sum, s) => sum + ((s['amount'] as num?)?.toInt() ?? 0));
-    final newStudents = rows('students')
-        .where(
-          (s) => (DateTime.tryParse('${s['created_at']}') ?? DateTime(2000))
-              .isAfter(monthStart),
-        )
-        .length;
-    final bySubject = <String, int>{};
-    for (final s in active) {
-      bySubject['${s['subject_id']}'] =
-          (bySubject['${s['subject_id']}'] ?? 0) +
-          ((s['amount'] as num?)?.toInt() ?? 0);
-    }
-    // Active students: at least one subject subscription that has not expired.
-    final now = DateTime.now();
-    final activeStudents = active
-        .where((s) {
-          final exp = DateTime.tryParse('${s['expires_at']}');
-          return exp == null || exp.isAfter(now);
-        })
-        .map((s) => '${s['student_id']}')
-        .toSet()
-        .length;
-    // Each card opens the list of what it counts.
-    final cards = [
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.group_outlined,
-          'الطلاب',
-          '${rows('students').length}',
-          '+$newStudents هذا الشهر',
-        ),
-        () => AdminDetails.students(rows('students')),
-      ),
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.person_pin_circle_outlined,
-          'الطلاب النشطون',
-          '$activeStudents',
-          'لديهم اشتراك ساري',
-        ),
-        () => AdminDetails.activeStudents(
-          subs,
-          rows('students'),
-          rows('subjects'),
-          now,
-        ),
-      ),
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.check_rounded,
-          'الاشتراكات النشطة',
-          '${active.length}',
-          '${rows('subjects').length} مواد',
-        ),
-        () => AdminDetails.activeSubscriptions(
-          subs,
-          rows('students'),
-          rows('subjects'),
-        ),
-      ),
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.receipt_long_outlined,
-          'وصولات بانتظار المراجعة',
-          '$pending',
-          pending > 0 ? 'تحتاج إجراء' : 'لا شيء معلق',
-        ),
-        () => AdminDetails.pendingReceipts(
-          subs,
-          rows('students'),
-          rows('subjects'),
-        ),
-      ),
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.account_balance_wallet_outlined,
-          'إيراد الشهر',
-          'MRU ${formatMru(revenue)}',
-          'الاشتراكات المقبولة',
-        ),
-        () => AdminDetails.monthRevenue(
-          subs,
-          rows('students'),
-          rows('subjects'),
-          monthStart,
-        ),
-      ),
-      _tappableCard(
-        context,
-        _StatCard(
-          Icons.category_outlined,
-          'الأقسام',
-          '${rows('courses').length}',
-          'الطلاب في كل قسم',
-        ),
-        () => AdminDetails.sections(
-          rows('courses'),
-          subs,
-          rows('students'),
-          rows('subjects'),
-          now,
-        ),
-      ),
-    ];
-    final maxValue = bySubject.values.fold<int>(1, max);
-    return [
-      wide
-          ? Row(
-              children: [
-                for (final c in cards) ...[
-                  Expanded(child: c),
-                  if (c != cards.last) const SizedBox(width: 14),
-                ],
-              ],
-            )
-          : GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.3,
-              children: cards,
-            ),
-      const SizedBox(height: 18),
-      FlatCard(
-        radius: 20,
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'الإيراد حسب المادة',
-                        style: TextStyle(fontSize: 14, color: Eps.ink),
-                      ),
-                      Text(
-                        'مقارنة الاشتراكات النشطة',
-                        style: TextStyle(fontSize: 8, color: Eps.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.bar_chart_rounded, color: Eps.ink),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 260,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final s in rows('subjects'))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Container(
-                            width: 46,
-                            height:
-                                20 +
-                                190 * (bySubject['${s['id']}'] ?? 0) / maxValue,
-                            decoration: BoxDecoration(
-                              color: EpsSubject.fromRow(s).color,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(10),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: 80,
-                            child: Text(
-                              '${s['name']}',
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 7,
-                                color: Eps.ink,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            formatMru(bySubject['${s['id']}'] ?? 0),
-                            style: const TextStyle(
-                              fontFamily: Eps.fontNum,
-                              fontSize: 7,
-                              fontWeight: FontWeight.w700,
-                              color: Eps.blue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      // The other admin tools, grouped, on the first screen.
-      const SizedBox(height: 22),
-      ...adminToolWidgets(context),
-    ];
+  List<Widget> overview(bool wide) => [
+    AdminOverview(rows: rows, wide: wide, onAddExpense: addExpense),
+    // The other admin tools, grouped, on the first screen.
+    const SizedBox(height: 22),
+    ...adminToolWidgets(context),
+  ];
+
+  Future<void> addExpense() async {
+    final values = await _editDialog(
+      context,
+      title: 'مصروف جديد',
+      fields: const [
+        _Field('label', 'البيان (مثال: كهرباء، أجرة أستاذ)', required: true),
+        _Field('amount', 'المبلغ (MRU)', kind: _FieldKind.number, required: true),
+        _Field('spent_at', 'التاريخ', kind: _FieldKind.dateTime),
+      ],
+      initial: {'spent_at': DateTime.now().toUtc().toIso8601String()},
+    );
+    if (values == null) return;
+    await run(() async {
+      await repo.client.from('expenses').insert({
+        'label': values['label'],
+        'amount': values['amount'],
+        'spent_at': values['spent_at'],
+      });
+    }, 'تمت إضافة المصروف');
   }
 
   Widget addButton(String label, VoidCallback onTap) => Align(
