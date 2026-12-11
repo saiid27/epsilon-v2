@@ -140,18 +140,35 @@ class _LessonScreenState extends State<LessonScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: AspectRatio(
-                          aspectRatio: 16 / 9,
-                          child: ColoredBox(
-                            color: Colors.black,
-                            child: _InlineLessonVideo(
-                              key: ValueKey(lesson.url),
-                              url: lesson.url,
+                      // Cap the video height so the Résumés / Exercices
+                      // cards stay visible below it, even on wide screens
+                      // where the video iframe would swallow scrolling.
+                      LayoutBuilder(
+                        builder: (context, box) {
+                          final maxH = MediaQuery.sizeOf(context).height * 0.45;
+                          var w = box.maxWidth;
+                          var h = w * 9 / 16;
+                          if (h > maxH) {
+                            h = maxH;
+                            w = h * 16 / 9;
+                          }
+                          return Center(
+                            child: SizedBox(
+                              width: w,
+                              height: h,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: ColoredBox(
+                                  color: Colors.black,
+                                  child: _InlineLessonVideo(
+                                    key: ValueKey(lesson.url),
+                                    url: lesson.url,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
@@ -197,7 +214,7 @@ class _LessonScreenState extends State<LessonScreen> {
                       onTap: () => openLessonFile(
                         context,
                         '${lesson.title} - Résumés',
-                        lesson.pdfUrl,
+                        lesson.resumesPdfUrl,
                       ),
                       child: Row(
                         children: [
@@ -229,7 +246,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  lesson.pdfUrl.isEmpty
+                                  lesson.resumesPdfUrl.isEmpty
                                       ? 'لم يُرفع بعد'
                                       : 'ملخص الدرس كاملاً',
                                   style: const TextStyle(
