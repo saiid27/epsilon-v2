@@ -4,7 +4,7 @@ part of '../main.dart';
 
 const _adminNavy = Color(0xFF14204D);
 
-enum _FieldKind { text, multiline, number, toggle, choice, dateTime }
+enum _FieldKind { text, multiline, number, toggle, choice, dateTime, file }
 
 class _Field {
   const _Field(
@@ -36,9 +36,11 @@ Future<Map<String, dynamic>?> _editDialog(
     for (final f in fields)
       if (f.kind == _FieldKind.text ||
           f.kind == _FieldKind.multiline ||
-          f.kind == _FieldKind.number)
+          f.kind == _FieldKind.number ||
+          f.kind == _FieldKind.file)
         f.key: TextEditingController(text: '${initial[f.key] ?? ''}'),
   };
+  var uploading = '';
   return showDialog<Map<String, dynamic>>(
     context: context,
     builder: (context) => StatefulBuilder(
@@ -116,6 +118,79 @@ Future<Map<String, dynamic>?> _editDialog(
                             ).toUtc().toIso8601String(),
                           );
                         },
+                      ),
+                      // A link typed in, or a PDF uploaded to storage.
+                      _FieldKind.file => TextField(
+                        controller: controllers[f.key],
+                        textDirection: TextDirection.ltr,
+                        decoration: InputDecoration(
+                          labelText: f.label,
+                          hintText: 'الصق رابطاً أو ارفع ملفاً',
+                          suffixIcon: uploading == f.key
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : TextButton.icon(
+                                  icon: const Icon(
+                                    Icons.upload_file_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('رفع ملف'),
+                                  onPressed: uploading.isNotEmpty
+                                      ? null
+                                      : () async {
+                                          final picked =
+                                              await NativeFilePicker.pickPdf();
+                                          if (picked == null ||
+                                              !context.mounted) {
+                                            return;
+                                          }
+                                          final repo = LearnScope.read(
+                                            context,
+                                          ).repo;
+                                          setState(() => uploading = f.key);
+                                          try {
+                                            final bytes =
+                                                NativeFilePicker
+                                                    .webFiles[picked.path] ??
+                                                await File(
+                                                  picked.path,
+                                                ).readAsBytes();
+                                            final url = await repo
+                                                .uploadExamFile(
+                                                  bytes,
+                                                  'admin/${f.key}',
+                                                );
+                                            controllers[f.key]!.text = url;
+                                            controllers['size_text']?.text =
+                                                '${(bytes.length / 1048576).toStringAsFixed(1)} MB';
+                                          } on Object catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'تعذر رفع الملف: ${friendlyApiError(e)}',
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          } finally {
+                                            if (context.mounted) {
+                                              setState(() => uploading = '');
+                                            }
+                                          }
+                                        },
+                                ),
+                        ),
                       ),
                       _ => TextField(
                         controller: controllers[f.key],
@@ -1065,8 +1140,12 @@ class _AdminConsoleState extends State<AdminConsole> {
     const _Field('unit', 'الوحدة'),
     const _Field('url', 'رابط الفيديو'),
     const _Field('duration', 'المدة (08:12)'),
-    const _Field('pdf_url', 'رابط ملخص PDF'),
-    const _Field('exercises_url', 'رابط التمارين المحلولة PDF'),
+    const _Field('pdf_url', 'ملخص الدرس PDF', kind: _FieldKind.file),
+    const _Field(
+      'exercises_url',
+      'التمارين المحلولة PDF',
+      kind: _FieldKind.file,
+    ),
     const _Field('description', 'الشرح', kind: _FieldKind.multiline),
     const _Field('key_idea', 'الفكرة الأساسية', kind: _FieldKind.multiline),
     const _Field('example', 'مثال تطبيقي (معادلة)'),
@@ -1887,7 +1966,12 @@ class _AdminConsoleState extends State<AdminConsole> {
         options: subjectOptions,
         required: true,
       ),
-      const _Field('url', 'رابط الملف', required: true),
+      const _Field(
+        'url',
+        'الملف',
+        kind: _FieldKind.file,
+        required: true,
+      ),
       const _Field('page_count', 'عدد الصفحات', kind: _FieldKind.number),
       const _Field('size_text', 'الحجم (2.4 MB)'),
       const _Field('is_free', 'مجاني', kind: _FieldKind.toggle),
