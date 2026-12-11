@@ -269,7 +269,8 @@ class _LessonScreenState extends State<LessonScreen> {
                   const SizedBox(height: 10),
                 ],
                 // Exercices + Corrigés Card
-                if (learn.exercisesFor(lesson.id).isNotEmpty) ...[
+                if (lesson.exercisesUrl.isNotEmpty ||
+                    learn.exercisesFor(lesson.id).isNotEmpty) ...[
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -285,7 +286,16 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      onTap: () => setState(() {}),
+                      onTap: lesson.exercisesUrl.isEmpty
+                          ? () => setState(() {})
+                          : () => pushPage(
+                              context,
+                              SecureContentViewerPage(
+                                title: '${lesson.title} - تمارين',
+                                url: lesson.exercisesUrl,
+                                kind: SecureContentKind.pdf,
+                              ),
+                            ),
                       child: Row(
                         children: [
                           Container(
@@ -316,7 +326,9 @@ class _LessonScreenState extends State<LessonScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
+                                  lesson.exercisesUrl.isNotEmpty
+                                      ? 'تمارين مختارة محلولة بصيغة PDF'
+                                      : '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF8794A8),

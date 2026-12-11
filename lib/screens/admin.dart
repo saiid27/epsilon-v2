@@ -1061,6 +1061,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     const _Field('url', 'رابط الفيديو'),
     const _Field('duration', 'المدة (08:12)'),
     const _Field('pdf_url', 'رابط ملخص PDF'),
+    const _Field('exercises_url', 'رابط التمارين المحلولة PDF'),
     const _Field('description', 'الشرح', kind: _FieldKind.multiline),
     const _Field('key_idea', 'الفكرة الأساسية', kind: _FieldKind.multiline),
     const _Field('example', 'مثال تطبيقي (معادلة)'),
@@ -1132,6 +1133,26 @@ class _AdminConsoleState extends State<AdminConsole> {
     ),
   );
 
+  Future<void> uploadLessonPdf(
+    Map<String, dynamic> l,
+    String column,
+    String folder,
+    String done,
+  ) async {
+    final picked = await NativeFilePicker.pickPdf();
+    if (picked == null) return;
+    await run(() async {
+      final bytes =
+          NativeFilePicker.webFiles[picked.path] ??
+          await File(picked.path).readAsBytes();
+      final url = await repo.uploadExamFile(
+        bytes,
+        'lessons/${l['id']}/$folder',
+      );
+      await repo.update('lessons', '${l['id']}', {column: url});
+    }, done);
+  }
+
   Widget lessonRow(Map<String, dynamic> l) => rowTile(
     title: '${l['title']}',
     subtitle: [
@@ -1167,6 +1188,33 @@ class _AdminConsoleState extends State<AdminConsole> {
         tooltip: 'التمارين',
         icon: const Icon(Icons.receipt_long_outlined, size: 19),
         onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
+      ),
+      IconButton(
+        tooltip: '${l['pdf_url'] ?? ''}'.isEmpty
+            ? 'رفع ملخص الدرس PDF'
+            : 'استبدال ملخص الدرس PDF',
+        icon: Icon(
+          Icons.picture_as_pdf_rounded,
+          size: 19,
+          color: '${l['pdf_url'] ?? ''}'.isEmpty ? null : Eps.green,
+        ),
+        onPressed: () => uploadLessonPdf(l, 'pdf_url', 'resume', 'تم رفع الملخص'),
+      ),
+      IconButton(
+        tooltip: '${l['exercises_url'] ?? ''}'.isEmpty
+            ? 'رفع التمارين المحلولة PDF'
+            : 'استبدال التمارين المحلولة PDF',
+        icon: Icon(
+          Icons.assignment_turned_in_rounded,
+          size: 19,
+          color: '${l['exercises_url'] ?? ''}'.isEmpty ? null : Eps.green,
+        ),
+        onPressed: () => uploadLessonPdf(
+          l,
+          'exercises_url',
+          'exercises',
+          'تم رفع التمارين',
+        ),
       ),
     ],
     onEdit: () async {
