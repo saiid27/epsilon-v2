@@ -194,16 +194,11 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      onTap: lesson.pdfUrl.isEmpty
-                          ? null
-                          : () => pushPage(
-                              context,
-                              SecureContentViewerPage(
-                                title: '${lesson.title} - ملخص',
-                                url: lesson.pdfUrl,
-                                kind: SecureContentKind.pdf,
-                              ),
-                            ),
+                      onTap: () => openLessonFile(
+                        context,
+                        '${lesson.title} - Résumés',
+                        lesson.pdfUrl,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -235,7 +230,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   lesson.pdfUrl.isEmpty
-                                      ? 'سيُضاف قريباً'
+                                      ? 'لم يُرفع بعد'
                                       : 'ملخص الدرس كاملاً',
                                   style: const TextStyle(
                                     fontSize: 10,
@@ -273,15 +268,15 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      onTap: lesson.exercisesUrl.isEmpty
-                          ? () => setState(() {})
-                          : () => pushPage(
+                      // In-app exercises (listed below) count as filled too.
+                      onTap:
+                          lesson.exercisesUrl.isEmpty &&
+                              learn.exercisesFor(lesson.id).isNotEmpty
+                          ? null
+                          : () => openLessonFile(
                               context,
-                              SecureContentViewerPage(
-                                title: '${lesson.title} - تمارين',
-                                url: lesson.exercisesUrl,
-                                kind: SecureContentKind.pdf,
-                              ),
+                              '${lesson.title} - Exercices',
+                              lesson.exercisesUrl,
                             ),
                       child: Row(
                         children: [
@@ -316,7 +311,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                   lesson.exercisesUrl.isNotEmpty
                                       ? 'تمارين مختارة محلولة بصيغة PDF'
                                       : learn.exercisesFor(lesson.id).isEmpty
-                                      ? 'سيُضاف قريباً'
+                                      ? 'لم يُرفع بعد'
                                       : '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
                                   style: const TextStyle(
                                     fontSize: 10,

@@ -1394,6 +1394,10 @@ class SchoolStore extends ChangeNotifier {
       subject: (data['subject'] as String?) ?? 'مادة عامة',
       createdAt: _dateFromApi(data['createdAt']),
       isPublished: (data['isPublished'] as bool?) ?? true,
+      resumesPdfUrl: '${data['resumes_pdf_url'] ?? ''}'.trim().isNotEmpty
+          ? '${data['resumes_pdf_url']}'
+          : '${data['pdf_url'] ?? data['pdfUrl'] ?? ''}',
+      exercisesUrl: '${data['exercises_url'] ?? data['exercisesUrl'] ?? ''}',
     );
   }
 
@@ -13715,28 +13719,82 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
             ),
           const SizedBox(height: 20),
 
-          // Resumes PDF Card
-          if (widget.resumesPdfUrl.isNotEmpty)
-            _FileCard(
-              icon: Icons.picture_as_pdf_rounded,
-              title: 'Resumes PDF',
-              subtitle: 'Téléchargez les résumés du cours',
-              onTap: () => _openFile(widget.resumesPdfUrl, 'resumes.pdf'),
+          // Both cards are always there; each opens its page (empty until
+          // the admin uploads the file).
+          _FileCard(
+            icon: Icons.picture_as_pdf_rounded,
+            title: 'Résumés PDF',
+            subtitle: widget.resumesPdfUrl.isEmpty
+                ? 'لم يُرفع بعد'
+                : 'ملخص الدرس',
+            onTap: () => openLessonFile(
+              context,
+              '${widget.title} - Résumés',
+              widget.resumesPdfUrl,
             ),
-          if (widget.resumesPdfUrl.isNotEmpty) const SizedBox(height: 12),
-
-          // Exercises Card
-          if (widget.exercisesUrl.isNotEmpty)
-            _FileCard(
-              icon: Icons.assignment_turned_in_rounded,
-              title: 'Exercices + Corriger sur le cour',
-              subtitle: 'Entraînez-vous et vérifiez vos réponses',
-              onTap: () => _openFile(widget.exercisesUrl, 'exercices.pdf'),
+          ),
+          const SizedBox(height: 12),
+          _FileCard(
+            icon: Icons.assignment_turned_in_rounded,
+            title: 'Exercices + Corrigés',
+            subtitle: widget.exercisesUrl.isEmpty
+                ? 'لم يُرفع بعد'
+                : 'تمارين مختارة محلولة',
+            onTap: () => openLessonFile(
+              context,
+              '${widget.title} - Exercices',
+              widget.exercisesUrl,
             ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// Opens a lesson file (summary or exercises). Before the admin uploads it,
+/// the page opens empty with a short note.
+void openLessonFile(BuildContext context, String title, String url) {
+  if (url.trim().isNotEmpty) {
+    pushPage(
+      context,
+      SecureContentViewerPage(
+        title: title,
+        url: url,
+        kind: SecureContentKind.pdf,
+      ),
+    );
+    return;
+  }
+  pushPage(
+    context,
+    Scaffold(
+      backgroundColor: Eps.bg,
+      appBar: EpsilonAppBar(title: title, showLogout: false),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.hourglass_empty_rounded, size: 46, color: Eps.muted),
+              SizedBox(height: 12),
+              Text(
+                'لم يُرفع هذا الملف بعد',
+                style: TextStyle(fontSize: 15, color: Eps.ink),
+              ),
+              SizedBox(height: 4),
+              Text(
+                'سيظهر هنا بمجرد أن ترفعه الإدارة.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11, color: Eps.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _VideoPlayerWidget extends StatefulWidget {
