@@ -36,6 +36,7 @@ import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import 'data/learn.dart';
 import 'data/push.dart';
+import 'data/retry_http.dart';
 import 'data/video_downloads.dart';
 import 'platform/web_tools.dart';
 import 'supabase_repository.dart';
@@ -167,6 +168,7 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
+    httpClient: RetryingHttpClient(),
   );
 
   final backendStatus = await BackendBootstrap.initialize();
@@ -358,6 +360,12 @@ String friendlyApiError(Object error) {
 
   final text = error.toString().toLowerCase();
 
+  if (text.contains('load failed') ||
+      text.contains('failed to fetch') ||
+      text.contains('clientexception') ||
+      text.contains('socketexception')) {
+    return 'تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.';
+  }
   if (text.contains('unauthenticated') || text.contains('not-signed-in')) {
     return 'انتهت جلسة الإدارة. سجل الخروج ثم ادخل من جديد وحاول مرة أخرى.';
   }
