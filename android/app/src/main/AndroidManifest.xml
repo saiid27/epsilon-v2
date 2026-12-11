@@ -27,6 +27,11 @@
         android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Firebase messages use the app's high-importance channel, so they
+             drop down at the top of the screen. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="epsilon_notifications" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -47,6 +47,13 @@ Deno.serve(async (req) => {
     const ids: string[] = Array.isArray(body.user_ids) ? body.user_ids : [];
     const title = String(body.title ?? '');
     const text = String(body.body ?? '');
+    // Optional extra data for the app (all values must be strings for FCM).
+    const data: Record<string, string> = {};
+    if (body.data && typeof body.data === 'object') {
+      for (const [k, v] of Object.entries(body.data)) data[k] = String(v);
+    }
+    // {name} in the title or text becomes the student's first name.
+    const personal = title.includes('{name}') || text.includes('{name}');
     if (ids.length === 0 || !title) {
       return Response.json({ sent: 0, failed: 0 });
     }
@@ -54,12 +61,27 @@ Deno.serve(async (req) => {
     const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
     const { data: rows, error } = await supabase
       .from('users')
-      .select('push_token')
+      .select('push_token, name')
       .in('id', ids)
       .neq('push_token', '');
     if (error) throw error;
-    const tokens = [...new Set((rows ?? []).map((r) => r.push_token as string))].filter(Boolean);
+    // One message per device, with that student's first name.
+    const byToken = new Map<string, string>();
+    for (const r of rows ?? []) {
+      const t = String(r.push_token ?? '');
+      if (t && !byToken.has(t)) {
+        byToken.set(t, String(r.name ?? '').trim().split(/\s+/)[0] ?? '');
+      }
+    }
+    const tokens = [...byToken.keys()];
     if (tokens.length === 0) return Response.json({ sent: 0, failed: 0 });
+    const tagOf = (a: string, b: string) => {
+      let h = 0;
+      for (const c of a + '|' + b) h = (h * 31 + c.charCodeAt(0)) | 0;
+      return 'eps' + (h >>> 0).toString(36);
+    };
+    const fill = (v: string, name: string) =>
+      personal ? v.replaceAll('{name}', name || 'بطل').replace(/\s+([،,!؟?])/g, '$1') : v;
 
     const sa: ServiceAccount = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
     const access = await googleAccessToken(sa);
@@ -67,7 +89,9 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     let failed = 0;
-    for (const token of tokens) {
+    let firstError = '';
+    const sendOne = async (token: string) => {
+      const name = byToken.get(token) ?? '';
       const res = await fetch(url, {
         method: 'POST',
         headers: {
@@ -77,15 +101,38 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: {
             token,
-            notification: { title, body: text },
-            android: { priority: 'high' },
+            notification: { title: fill(title, name), body: fill(text, name) },
+            ...(Object.keys(data).length ? { data } : {}),
+            // The app's high-importance channel, so the message drops down
+            // at the top of the screen (heads-up) with sound. The tag keeps
+            // one copy if the same message arrives twice.
+            android: {
+              priority: 'high',
+              notification: {
+                channel_id: 'epsilon_notifications',
+                notification_priority: 'PRIORITY_HIGH',
+                default_sound: true,
+                tag: data.tag || tagOf(title, text),
+              },
+            },
+            apns: {
+              headers: { 'apns-priority': '10' },
+              payload: { aps: { sound: 'default' } },
+            },
           },
         }),
       });
       if (res.ok) sent++;
-      else failed++;
+      else {
+        failed++;
+        if (!firstError) firstError = `${res.status} ${(await res.text()).slice(0, 300)}`;
+      }
+    };
+    // A few at a time, so a large class does not hit the time limit.
+    for (let i = 0; i < tokens.length; i += 10) {
+      await Promise.all(tokens.slice(i, i + 10).map(sendOne));
     }
-    return Response.json({ sent, failed });
+    return Response.json({ sent, failed, project: sa.project_id, ...(firstError ? { error: firstError } : {}) });
   } catch (e) {
     return new Response(`push failed: ${e}`, { status: 500 });
   }

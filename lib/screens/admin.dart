@@ -280,6 +280,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('إدارة المجموعات', Icons.groups_2_rounded),
     ('مجموعات الدردشة', Icons.forum_outlined),
     ('الإعلانات', Icons.campaign_outlined),
+    ('الرسائل اليومية', Icons.notifications_active_outlined),
     // التعليم والمحتوى
     ('المواد', Icons.menu_book_outlined),
     ('الأساتذة', Icons.group_outlined),
@@ -470,6 +471,7 @@ class _AdminConsoleState extends State<AdminConsole> {
       ('ملفات PDF العامة', listPage(pdfs())),
     ]),
     'الإعلانات' => listPage(announcements()),
+    'الرسائل اليومية' => embedded(label, const AdminDailyPushPage()),
     'ملفات الطلاب' => listPage(studentFilesReview()),
     'الذكاء الاصطناعي' => embedded(label, const AdminAiOps()),
     'الأقسام' => embedded(label, const AdminSections()),
@@ -1773,6 +1775,15 @@ class _AdminConsoleState extends State<AdminConsole> {
           ],
           extra: [
             IconButton(
+              tooltip: 'تسجيل خروج الطالب من جلسته',
+              icon: const Icon(Icons.logout_rounded, size: 19, color: Eps.red),
+              onPressed: () => endStudentSession(
+                context,
+                '${u['id']}',
+                '${u['name'] ?? 'الطالب'}',
+              ),
+            ),
+            IconButton(
               tooltip: 'الملف الشخصي للطالب',
               icon: const Icon(Icons.person_search_rounded, size: 19),
               onPressed: () => pushPage(
@@ -2079,7 +2090,7 @@ class _Sidebar extends StatefulWidget {
     (
       'المجموعات والتواصل',
       Icons.forum_rounded,
-      ['إدارة المجموعات', 'مجموعات الدردشة', 'الإعلانات'],
+      ['إدارة المجموعات', 'مجموعات الدردشة', 'الإعلانات', 'الرسائل اليومية'],
     ),
     (
       'التعليم والمحتوى',

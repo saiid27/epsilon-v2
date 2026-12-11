@@ -439,6 +439,16 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
                 icon: const Icon(Icons.chat_rounded, size: 18),
                 label: const Text('تذكير بالدفع (واتساب)'),
               ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(foregroundColor: Eps.red),
+                onPressed: () => endStudentSession(
+                  context,
+                  p.id,
+                  p.name.isEmpty ? 'الطالب' : p.name,
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text('تسجيل خروج من الجلسة'),
+              ),
             ],
           ),
         ],

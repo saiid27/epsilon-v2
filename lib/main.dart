@@ -78,6 +78,7 @@ part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
 part 'screens/admin_student_profile.dart';
 part 'screens/admin_subscribers.dart';
+part 'screens/admin_daily_push.dart';
 part 'screens/pdf_exams.dart';
 part 'screens/admin_exam_submissions.dart';
 part 'screens/feature_art.dart';
@@ -178,6 +179,9 @@ Future<void> main() async {
   final backendStatus = await BackendBootstrap.initialize();
   // Push setup runs in the background: on iOS it can wait for an APNs token
   // (never available in the simulator), and it must not block the first screen.
+  FirebasePush.showInApp = (id, title, body) => unawaited(
+    PushNotifications.showLocalNotification(id: id, title: title, body: body),
+  );
   unawaited(FirebasePush.init());
   runApp(EpsilonApp(backendStatus: backendStatus));
 }
@@ -194,18 +198,9 @@ class BackendBootstrap {
         debugPrint('Local notifications initialization skipped: $error');
       }),
     );
-    try {
-      final repository = SupabaseRepository();
-      if (await repository.healthCheck().timeout(const Duration(seconds: 12))) {
-        return const BackendBootstrap(isReady: true);
-      }
-      return const BackendBootstrap(
-        isReady: false,
-        errorMessage: 'Supabase غير جاهز. شغّل ملف SQL أولاً.',
-      );
-    } on Object catch (error) {
-      return BackendBootstrap(isReady: false, errorMessage: error.toString());
-    }
+    // No network check before the first screen: on a slow connection it
+    // showed a white screen, then ran the app with no data at all.
+    return const BackendBootstrap(isReady: true);
   }
 }
 
@@ -1291,6 +1286,10 @@ class SchoolStore extends ChangeNotifier {
     }
     try {
       final repository = _repository as SupabaseRepository;
+      if (!await repository.sessionValid()) {
+        _endSessionHere();
+        return;
+      }
       final notificationsData = await repository.get('/api/notifications');
       _replaceNotificationsFromApi(notificationsData, alertNew: true);
       notifyListeners();
@@ -1496,7 +1495,7 @@ class SchoolStore extends ChangeNotifier {
   AccountStatus _statusFromString(String? value) {
     return switch (value) {
       'active' => AccountStatus.active,
-      'blocked' => AccountStatus.blocked,
+      'blocked' || 'frozen' => AccountStatus.blocked,
       'rejected' => AccountStatus.rejected,
       _ => AccountStatus.pending,
     };
@@ -1672,6 +1671,28 @@ class SchoolStore extends ChangeNotifier {
     currentUser = match.first;
     notifyListeners();
     return true;
+  }
+
+  /// Called when the admin ended this account's session (see
+  /// SupabaseRepository.endSessionOf). Set by the app to reset the screens.
+  VoidCallback? onSessionEnded;
+
+  void _endSessionHere() {
+    currentUser = null;
+    users.clear();
+    lessons.clear();
+    _notificationPollTimer?.cancel();
+    _notificationPollTimer = null;
+    notifyListeners();
+    onSessionEnded?.call();
+  }
+
+  /// Checks right away (e.g. when the app comes back to the screen).
+  Future<void> checkSession() async {
+    if (!backendEnabled || currentUser == null) return;
+    if (!await (_repository as SupabaseRepository).sessionValid()) {
+      _endSessionHere();
+    }
   }
 
   void logout() {
@@ -3057,6 +3078,9 @@ class EpsilonApp extends StatefulWidget {
   State<EpsilonApp> createState() => _EpsilonAppState();
 }
 
+final epsilonNavigatorKey = GlobalKey<NavigatorState>();
+final epsilonMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 class _EpsilonAppState extends State<EpsilonApp> {
   late final SchoolStore store = SchoolStore(
     backendEnabled: widget.backendStatus.isReady,
@@ -3064,6 +3088,39 @@ class _EpsilonAppState extends State<EpsilonApp> {
   late final LearnStore learn = LearnStore(
     enabled: widget.backendStatus.isReady,
   );
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    store.onSessionEnded = () {
+      learn.clear();
+      epsilonNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+      epsilonMessengerKey.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text('أنهت الإدارة جلستك. سجّل الدخول من جديد.'),
+          duration: Duration(seconds: 6),
+        ),
+      );
+    };
+    _life = AppLifecycleListener(
+      onResume: () {
+        unawaited(store.checkSession());
+        // A load that failed on a bad connection is tried again.
+        if (learn.userId != null &&
+            !learn.loading &&
+            (learn.error != null || learn.subjects.isEmpty)) {
+          unawaited(learn.refresh());
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3075,6 +3132,8 @@ class _EpsilonAppState extends State<EpsilonApp> {
           animation: store,
           builder: (context, _) {
             return MaterialApp(
+              navigatorKey: epsilonNavigatorKey,
+              scaffoldMessengerKey: epsilonMessengerKey,
               debugShowCheckedModeBanner: false,
               title: 'Epsilon Academy',
               locale: Locale(store.languageCode),
@@ -12732,25 +12791,53 @@ class AccountActionButton extends StatelessWidget {
 
 /// Ends the account's signed-in session on every device.
 Future<void> signOutAccount(BuildContext context, AppUser user) async {
-  final learn = LearnScope.read(context);
+  await endStudentSession(context, user.id, user.name);
+}
+
+/// Asks, then signs the account out of every device. The open app returns to
+/// the login screen within half a minute.
+Future<void> endStudentSession(
+  BuildContext context,
+  String userId,
+  String name,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('تسجيل خروج الحساب؟'),
+      content: Text(
+        'سيُسجَّل خروج $name من التطبيق على هاتفه خلال نصف دقيقة، '
+        'ويمكنه الدخول من جديد بكلمة المرور (من هاتف آخر أيضاً).',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Eps.red),
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('تسجيل الخروج'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
   try {
-    await learn.repo.updateRowBy(
-      table: 'users',
-      column: 'id',
-      key: user.id,
-      values: {'active_device_id': null},
+    final full = await SupabaseRepository().endSessionOf(userId);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          full
+              ? 'تم تسجيل خروج $name'
+              : 'تم تحرير الجهاز، لكن الخروج الفوري يحتاج عمود session_epoch '
+                    '(نفّذ ملف SQL الخاص به).',
+        ),
+      ),
     );
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('تم إنهاء جلسة ${user.name}')));
-    }
   } on Object catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
-    }
+    messenger.showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
   }
 }
 
