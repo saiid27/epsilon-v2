@@ -1888,13 +1888,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   fit: StackFit.expand,
                   children: [
                     // The chat wallpaper behind the messages.
-                    if (chatLook.value.id == 'blue')
-                      Image.asset(
-                        'assets/chat/chat_wall.jpg',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stack) =>
-                            SizedBox.shrink(),
-                      ),
+                    const RepaintBoundary(
+                      child: CustomPaint(painter: _ChatWallPainter()),
+                    ),
                     ListView.builder(
                       controller: scroll,
                       padding: EdgeInsets.fromLTRB(10, 10, 10, 10),
@@ -2094,13 +2090,21 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                               onChanged: (_) => setState(() {}),
                               style: TextStyle(
                                 color: chatLook.value.text,
-                                fontSize: 16,
+                                fontSize: 15,
                               ),
                               cursorColor: _accent,
                               decoration: InputDecoration(
-                                // The app theme fills inputs with white: keep this one clear.
+                                // The app theme fills inputs with white and
+                                // draws a box: keep this one clear and flat.
                                 filled: true,
                                 fillColor: Colors.transparent,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                hintMaxLines: 1,
                                 hintText: tr(
                                   tr(
                                     'اكتب رسالة للمجموعة...',
@@ -2110,7 +2114,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                                 ),
                                 hintStyle: TextStyle(
                                   color: _muted,
-                                  fontSize: 16,
+                                  fontSize: 14,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 border: InputBorder.none,
                                 isDense: true,
@@ -3477,4 +3482,64 @@ class _ChatVideoDownloadState extends State<_ChatVideoDownload> {
       ],
     );
   }
+}
+
+/// The chat background: light Epsilon blue with faint math symbols.
+class _ChatWallPainter extends CustomPainter {
+  const _ChatWallPainter();
+
+  static const _symbols = [
+    'ε',
+    '∑',
+    'π',
+    '√',
+    '∫',
+    '÷',
+    'Δ',
+    '∞',
+    'x²',
+    '≈',
+    'α',
+    '%',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFFEAF2FF),
+    );
+    const step = 64.0;
+    var n = 0;
+    for (var y = 18.0; y < size.height + step; y += step) {
+      final row = (y / step).floor();
+      for (
+        var x = (row.isOdd ? step / 2 : 0) + 14.0;
+        x < size.width + step;
+        x += step
+      ) {
+        final symbol = _symbols[n % _symbols.length];
+        n += 7;
+        final tp = TextPainter(
+          text: TextSpan(
+            text: symbol,
+            style: const TextStyle(
+              color: Color(0x241769FF),
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.rotate(((n % 5) - 2) * 0.12);
+        tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatWallPainter oldDelegate) => false;
 }
