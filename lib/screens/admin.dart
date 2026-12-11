@@ -230,9 +230,14 @@ class _AdminConsoleState extends State<AdminConsole> {
         c.from('users').select().eq('role', 'teacher').order('created_at'),
         c.from('lessons').select().order('created_at', ascending: false),
         c.from('live_sessions').select().order('starts_at', ascending: false),
+        // Receipts are large images: they are fetched one at a time on demand.
         c
             .from('subject_subscriptions')
-            .select()
+            .select(
+              'id,request_ref,student_id,subject_id,plan_code,access,amount,'
+              'payment_method_id,transaction_ref,status,rejection_reason,'
+              'starts_at,expires_at,created_at,reviewed_at',
+            )
             .order('created_at', ascending: false),
         c
             .from('users')
@@ -1544,6 +1549,41 @@ class _AdminConsoleState extends State<AdminConsole> {
       ),
   ];
 
+  Future<void> showReceipt(String subscriptionId) async {
+    final String url;
+    try {
+      final row = await repo.client
+          .from('subject_subscriptions')
+          .select('receipt_url')
+          .eq('id', subscriptionId)
+          .single();
+      url = '${row['receipt_url'] ?? ''}';
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تحميل الوصل: ${friendlyApiError(e)}')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('لا يوجد وصل لهذا الطلب')));
+      return;
+    }
+    final bytes = imageBytesFromDataUri(url);
+    await showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        child: InteractiveViewer(
+          child: bytes != null ? Image.memory(bytes) : Image.network(url),
+        ),
+      ),
+    );
+  }
+
   List<Widget> payments() {
     final students = {for (final u in rows('students')) '${u['id']}': u};
     // Only the requests waiting for review (قيد المراجعة). Subjects sent with
@@ -1551,9 +1591,10 @@ class _AdminConsoleState extends State<AdminConsole> {
     final batches = <String, List<EpsSubscription>>{};
     for (final s in rows('subs').where((s) => s['status'] == 'pending')) {
       final sub = EpsSubscription.fromRow(s);
-      final key = sub.receiptUrl.isEmpty
-          ? sub.id
-          : '${sub.studentId}|${sub.receiptUrl.hashCode}';
+      // Older requests have one number per subject but share the send time.
+      final key = sub.ref.startsWith('EPS-') || sub.ref.isEmpty
+          ? '${sub.studentId}|${sub.createdAt.toIso8601String().substring(0, 19)}'
+          : '${sub.studentId}|${sub.ref}';
       (batches[key] ??= []).add(sub);
     }
     return [
@@ -1578,23 +1619,11 @@ class _AdminConsoleState extends State<AdminConsole> {
               ].join(' • '),
               badges: [EpsBadge(badge.$1, tone: badge.$2)],
               extra: [
-                if (sub.receiptUrl.isNotEmpty)
-                  IconButton(
-                    tooltip: 'عرض الوصل',
-                    icon: const Icon(Icons.image_outlined, size: 19),
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (c) => Dialog(
-                        child: InteractiveViewer(
-                          child: imageBytesFromDataUri(sub.receiptUrl) != null
-                              ? Image.memory(
-                                  imageBytesFromDataUri(sub.receiptUrl)!,
-                                )
-                              : Image.network(sub.receiptUrl),
-                        ),
-                      ),
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'عرض الوصل',
+                  icon: const Icon(Icons.image_outlined, size: 19),
+                  onPressed: () => showReceipt(sub.id),
+                ),
                 IconButton(
                   tooltip: batch.length > 1 ? 'قبول الكل' : 'قبول',
                   icon: const Icon(
