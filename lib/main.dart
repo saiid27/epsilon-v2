@@ -198,18 +198,9 @@ class BackendBootstrap {
         debugPrint('Local notifications initialization skipped: $error');
       }),
     );
-    try {
-      final repository = SupabaseRepository();
-      if (await repository.healthCheck().timeout(const Duration(seconds: 12))) {
-        return const BackendBootstrap(isReady: true);
-      }
-      return const BackendBootstrap(
-        isReady: false,
-        errorMessage: 'Supabase غير جاهز. شغّل ملف SQL أولاً.',
-      );
-    } on Object catch (error) {
-      return BackendBootstrap(isReady: false, errorMessage: error.toString());
-    }
+    // No network check before the first screen: on a slow connection it
+    // showed a white screen, then ran the app with no data at all.
+    return const BackendBootstrap(isReady: true);
   }
 }
 
@@ -3113,7 +3104,15 @@ class _EpsilonAppState extends State<EpsilonApp> {
       );
     };
     _life = AppLifecycleListener(
-      onResume: () => unawaited(store.checkSession()),
+      onResume: () {
+        unawaited(store.checkSession());
+        // A load that failed on a bad connection is tried again.
+        if (learn.userId != null &&
+            !learn.loading &&
+            (learn.error != null || learn.subjects.isEmpty)) {
+          unawaited(learn.refresh());
+        }
+      },
     );
   }
 
