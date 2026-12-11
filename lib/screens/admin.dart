@@ -263,7 +263,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('اشتراكات المساعد', Icons.auto_awesome_rounded),
     ('كل الأسعار', Icons.price_change_outlined),
     // إدارة المحتوى
-    ('الطلاب', Icons.school_outlined),
+    ('حسابات الطلاب', Icons.school_outlined),
     ('الاختبارات', Icons.sports_esports_outlined),
     ('الملفات', Icons.description_outlined),
     ('الإعلانات', Icons.campaign_outlined),
@@ -606,66 +606,60 @@ class _AdminConsoleState extends State<AdminConsole> {
                   onRefresh: load,
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-                    children: switch (section) {
-                      0 => overview(wide),
-                      1 => subjects(),
-                      2 => teachers(),
-                      3 => lessons(),
-                      4 => live(),
-                      5 => payments(),
-                      6 => students(),
-                      7 => quizzes(),
-                      8 => pdfs(),
-                      9 => announcements(),
-                      10 => studentFilesReview(),
-                      // Same order as the sidebar labels above.
-                      11 => plans(),
-                      12 => [
+                    // Matched by the menu label, so the page always
+                    // fits the item pressed whatever the menu order.
+                    children: switch (sections[section].$1) {
+                      'نظرة عامة' => overview(wide),
+                      'المواد' => subjects(),
+                      'الأساتذة' => teachers(),
+                      'الدروس' => lessons(),
+                      'البث المباشر' => live(),
+                      'طلبات الدفع' => payments(),
+                      'طلبات الخدمات' => [
+                        _openPage(
+                          context,
+                          'طلبات الخدمات',
+                          const AdminPaymentRequests(),
+                        ),
+                      ],
+                      'الخطط والأسعار' => plans(),
+                      'اشتراكات المساعد' => [
                         _openPage(
                           context,
                           'اشتراكات المساعد',
                           const AssistantRequestsAdmin(),
                         ),
                       ],
-                      13 => [
-                        _openPage(
-                          context,
-                          'المرفقات',
-                          const AdminAttachments(),
-                        ),
-                      ],
-                      14 => [
-                        _openPage(
-                          context,
-                          'الذكاء الاصطناعي',
-                          const AdminAiOps(),
-                        ),
-                      ],
-                      15 => [
-                        _openPage(context, 'الأقسام', const AdminSections()),
-                      ],
-                      16 => [
+                      'كل الأسعار' => [
                         _openPage(
                           context,
                           'كل الأسعار',
                           const AdminAllPrices(),
                         ),
                       ],
-                      17 => [
+                      'حسابات الطلاب' => students(),
+                      'الاختبارات' => quizzes(),
+                      'الملفات' => pdfs(),
+                      'الإعلانات' => announcements(),
+                      'ملفات الطلاب' => studentFilesReview(),
+                      'المرفقات' => [
                         _openPage(
                           context,
-                          'طلبات المجموعات',
-                          const AdminGroupRequests(),
+                          'المرفقات',
+                          const AdminAttachments(),
                         ),
                       ],
-                      18 => [
+                      'الذكاء الاصطناعي' => [
                         _openPage(
                           context,
-                          'طلبات الباقات',
-                          const AdminFeatureRequests(),
+                          'الذكاء الاصطناعي',
+                          const AdminAiOps(),
                         ),
                       ],
-                      19 => [
+                      'الأقسام' => [
+                        _openPage(context, 'الأقسام', const AdminSections()),
+                      ],
+                      'مجموعات الدردشة' => [
                         EpsPrimaryButton(
                           label: 'مجموعات الدردشة',
                           icon: Icons.forum_rounded,
@@ -673,35 +667,35 @@ class _AdminConsoleState extends State<AdminConsole> {
                               pushPage(context, const ChatListScreen()),
                         ),
                       ],
-                      20 => [
+                      'تقييمات الطلاب' => [
                         _openPage(
                           context,
                           'تقييمات الطلاب',
                           const AdminReviews(),
                         ),
                       ],
-                      21 => [
+                      'إدارة المجموعات' => [
                         _openPage(
                           context,
                           'إدارة المجموعات',
                           const AdminGroups(),
                         ),
                       ],
-                      22 => [
+                      'تسجيل الطلاب' => [
                         _openPage(
                           context,
                           'تسجيل الطلاب',
                           const AdminRegistrationsPage(),
                         ),
                       ],
-                      23 => [
+                      'الطلاب الحضوريون' => [
                         _openPage(
                           context,
                           'الطلاب الحضوريون',
                           const AdminCenterStudentsPage(),
                         ),
                       ],
-                      _ => plans(),
+                      _ => overview(wide),
                     },
                   ),
                 ),
