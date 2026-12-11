@@ -102,7 +102,9 @@ class AppDownloads {
     required String source,
     String remoteUrl = '',
   }) async {
-    final docs = await getApplicationDocumentsDirectory();
+    // The app's private folder: not the gallery, the Files app or shared
+    // storage, so the files can only be used inside Epsilon.
+    final docs = await getApplicationSupportDirectory();
     final dir = Directory('${docs.path}/downloads');
     if (!dir.existsSync()) dir.createSync(recursive: true);
     var clean = name.replaceAll(RegExp(r'[\\/:*?"<>|\r\n]+'), '_').trim();
@@ -178,16 +180,10 @@ class AppDownloads {
   }
 }
 
-/// Opens a downloaded file: images and (on iPhone) PDFs inside the app, other
-/// files through the phone's "open with" sheet.
+/// Opens a downloaded file inside the app only (images and PDFs). Files are
+/// never handed to other apps.
 Future<void> openAppDownload(BuildContext context, AppDownload d) async {
-  if (d.isImage || (d.isPdf && Platform.isIOS)) {
-    pushPage(context, _LocalFileViewer(download: d));
-    return;
-  }
-  await share.SharePlus.instance.share(
-    share.ShareParams(files: [share.XFile(d.path, mimeType: d.mime)]),
-  );
+  pushPage(context, _LocalFileViewer(download: d));
 }
 
 class _LocalFileViewer extends StatefulWidget {
@@ -200,40 +196,75 @@ class _LocalFileViewer extends StatefulWidget {
 }
 
 class _LocalFileViewerState extends State<_LocalFileViewer> {
-  WebViewController? controller;
+  static const secureChannel = MethodChannel('epsilon/secure_window');
+  pdfx.PdfControllerPinch? pdf;
+
+  AppDownload get d => widget.download;
 
   @override
   void initState() {
     super.initState();
-    if (!widget.download.isImage) {
-      controller = WebViewController()
-        ..setBackgroundColor(Colors.white)
-        ..loadFile(widget.download.path);
+    // Same protection as lesson content: no screenshots on Android.
+    secureChannel.invokeMethod<void>('enable').catchError((Object _) {});
+    if (d.isPdf) {
+      pdf = pdfx.PdfControllerPinch(
+        document: pdfx.PdfDocument.openFile(d.path),
+      );
     }
   }
 
   @override
+  void dispose() {
+    pdf?.dispose();
+    secureChannel.invokeMethod<void>('disable').catchError((Object _) {});
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final d = widget.download;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: 'مشاركة / فتح بتطبيق آخر',
-            icon: const Icon(Icons.ios_share_rounded),
-            onPressed: () => share.SharePlus.instance.share(
-              share.ShareParams(files: [share.XFile(d.path, mimeType: d.mime)]),
+    final Widget body;
+    if (d.isImage) {
+      body = InteractiveViewer(
+        maxScale: 6,
+        child: Center(child: Image.file(File(d.path))),
+      );
+    } else if (pdf != null) {
+      body = pdfx.PdfViewPinch(
+        controller: pdf!,
+        builders: pdfx.PdfViewPinchBuilders<pdfx.DefaultBuilderOptions>(
+          options: const pdfx.DefaultBuilderOptions(),
+          documentLoaderBuilder: (_) =>
+              const Center(child: CircularProgressIndicator()),
+          pageLoaderBuilder: (_) =>
+              const Center(child: CircularProgressIndicator()),
+          errorBuilder: (_, _) => const Center(
+            child: Text(
+              'تعذر عرض الملف',
+              style: TextStyle(color: Colors.white),
             ),
           ),
-        ],
+        ),
+      );
+    } else {
+      body = const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'هذا النوع من الملفات لا يمكن عرضه داخل التطبيق.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: const Color(0xFF1F2937),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF111827),
+        foregroundColor: Colors.white,
+        title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: d.isImage
-          ? InteractiveViewer(
-              maxScale: 6,
-              child: Center(child: Image.file(File(d.path))),
-            )
-          : WebViewWidget(controller: controller!),
+      body: body,
     );
   }
 }
