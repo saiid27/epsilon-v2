@@ -853,66 +853,162 @@ class LessonRow extends StatelessWidget {
       if (lesson.url.isNotEmpty) tr('فيديو', 'Vidéo') else tr('درس', 'Cours'),
       if (lesson.duration.isNotEmpty) lesson.duration,
     ].join(' • ');
-    return GestureDetector(
-      onTap: () => open
-          ? pushPage(context, LessonScreen(lessonId: lesson.id))
-          : showLockedSheet(context, lesson.subjectId),
-      child: Container(
-        height: 53,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: Eps.line),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 31,
-              height: 31,
-              decoration: BoxDecoration(
-                color: done || !open ? const Color(0xFFE5F8EF) : Eps.blueSoft,
-                borderRadius: BorderRadius.circular(9),
+    void guard(VoidCallback action) =>
+        open ? action() : showLockedSheet(context, lesson.subjectId);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: Eps.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 31,
+                height: 31,
+                decoration: BoxDecoration(
+                  color: done || !open ? const Color(0xFFE5F8EF) : Eps.blueSoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  done
+                      ? Icons.check_rounded
+                      : open
+                      ? Icons.menu_book_rounded
+                      : Icons.lock_outline_rounded,
+                  size: 16,
+                  color: done || !open ? Eps.green : Eps.blue,
+                ),
               ),
-              child: Icon(
-                done
-                    ? Icons.check_rounded
-                    : open
-                    ? Icons.play_arrow_rounded
-                    : Icons.lock_outline_rounded,
-                size: 16,
-                color: done || !open ? Eps.green : Eps.blue,
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lesson.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: Eps.ink,
+                        height: 1.5,
+                      ),
+                    ),
+                    Text(
+                      meta,
+                      style: const TextStyle(
+                        fontSize: 7,
+                        color: Eps.muted,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    lesson.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Eps.ink,
-                      height: 1.5,
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _LessonActionButton(
+                  icon: Icons.play_circle_fill_rounded,
+                  label: tr('الفيديو', 'Vidéo'),
+                  color: Eps.blue,
+                  filled: true,
+                  onTap: () => guard(
+                    () => pushPage(context, LessonScreen(lessonId: lesson.id)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _LessonActionButton(
+                  icon: Icons.description_rounded,
+                  label: 'Résumés',
+                  color: const Color(0xFF7C3AED),
+                  onTap: () => guard(
+                    () => openLessonFile(
+                      context,
+                      '${lesson.title} - Résumés',
+                      lesson.resumesPdfUrl,
                     ),
                   ),
-                  Text(
-                    meta,
-                    style: const TextStyle(
-                      fontSize: 7,
-                      color: Eps.muted,
-                      height: 1.5,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _LessonActionButton(
+                  icon: Icons.edit_note_rounded,
+                  label: 'Exercices',
+                  color: const Color(0xFFEA580C),
+                  onTap: () => guard(
+                    () => openLessonFile(
+                      context,
+                      '${lesson.title} - Exercices',
+                      lesson.exercisesUrl,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LessonActionButton extends StatelessWidget {
+  const _LessonActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: filled ? color : color.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: onTap,
+        child: SizedBox(
+          height: 32,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14, color: filled ? Colors.white : color),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: filled ? Colors.white : color,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
