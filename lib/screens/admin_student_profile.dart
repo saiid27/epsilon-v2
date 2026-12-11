@@ -131,6 +131,64 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
     _ => s,
   };
 
+  String _date(Object? v) {
+    final d = DateTime.tryParse('${v ?? ''}');
+    return d == null ? '-' : _ymd(d);
+  }
+
+  /// One subscription: subject, status, start and end, with an edit button.
+  Widget _subLine(Map<String, dynamic> x) {
+    final full = '${x['access'] ?? 'full'}' != 'groups';
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_subjectName(x['subject_id'])}'
+                  '${full ? '' : ' (المجموعة فقط)'}: '
+                  '${_subStatusLabel('${x['status'] ?? ''}')}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Eps.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'من ${_date(x['starts_at'] ?? x['created_at'])} '
+                  'إلى ${_date(x['expires_at'])}',
+                  style: const TextStyle(fontSize: 10, color: Eps.muted),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'تعديل التواريخ والحالة',
+            icon: const Icon(Icons.edit_calendar_rounded, size: 19),
+            onPressed: () async {
+              final saved = await editSubscriptionDialog(
+                context,
+                table: 'subject_subscriptions',
+                id: '${x['id']}',
+                title: _subjectName(x['subject_id']),
+                startsAt: DateTime.tryParse(
+                  '${x['starts_at'] ?? x['created_at'] ?? ''}',
+                ),
+                expiresAt: DateTime.tryParse('${x['expires_at'] ?? ''}'),
+                status: '${x['status'] ?? ''}',
+                defaultMonths: full ? 12 : 1,
+              );
+              if (saved != null && mounted) setState(() => x.addAll(saved));
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _card(List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: FlatCard(
@@ -237,12 +295,7 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
                 style: TextStyle(fontSize: 10, color: Eps.muted),
               ),
             ),
-          for (final x in mySubs)
-            _line(
-              _subjectName(x['subject_id']),
-              '${_subStatusLabel('${x['status'] ?? ''}')}'
-              '${x['expires_at'] == null ? '' : ' · ينتهي ${'${x['expires_at']}'.substring(0, 10)}'}',
-            ),
+          for (final x in mySubs) _subLine(x),
         ]),
         _card([
           const Text(
