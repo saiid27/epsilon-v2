@@ -89,12 +89,7 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
     try {
       final c = repo.client;
       final r = await Future.wait([
-        _safe(
-          c
-              .from('users')
-              .select('id,name,phone,whatsapp')
-              .eq('role', 'student'),
-        ),
+        _safe(c.from('users').select().eq('role', 'student')),
         _safe(c.from('subject_subscriptions').select()),
         _safe(c.from('section_feature_subscriptions').select()),
         _safe(c.from('group_subscriptions').select()),

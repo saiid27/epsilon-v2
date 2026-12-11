@@ -186,37 +186,57 @@ class SupabaseRepository {
       final row = existing.first;
       // An earlier signup that never got its code verified: start again.
       if (row['status'] == 'pending' && row['role'] == 'student') {
-        await client
-            .from('users')
-            .update({
-              'name': name.trim(),
-              'password': password,
-              'status': 'active',
-              'faculty': faculty,
-              'course_id': courseId.isEmpty ? null : courseId,
-              'profile_completed': true,
-              if (whatsapp.trim().isNotEmpty) 'whatsapp': whatsapp.trim(),
-              if (referral.trim().isNotEmpty)
-                'referred_by': referral.trim().toUpperCase(),
-            })
-            .eq('id', row['id'] as Object);
+        await _withoutMissingWhatsapp(
+          (withWhatsapp) => client
+              .from('users')
+              .update({
+                'name': name.trim(),
+                'password': password,
+                'status': 'active',
+                'faculty': faculty,
+                'course_id': courseId.isEmpty ? null : courseId,
+                'profile_completed': true,
+                if (withWhatsapp && whatsapp.trim().isNotEmpty)
+                  'whatsapp': whatsapp.trim(),
+                if (referral.trim().isNotEmpty)
+                  'referred_by': referral.trim().toUpperCase(),
+              })
+              .eq('id', row['id'] as Object),
+        );
         return;
       }
       throw const SupabaseAppException('رقم الهاتف مسجل مسبقاً.');
     }
-    await client.from('users').insert({
-      'name': name.trim(),
-      'phone': phone.trim(),
-      'password': password,
-      'role': 'student',
-      'status': pending ? 'pending' : 'active',
-      'faculty': faculty,
-      'course_id': courseId.isEmpty ? null : courseId,
-      'profile_completed': true,
-      if (whatsapp.trim().isNotEmpty) 'whatsapp': whatsapp.trim(),
-      if (referral.trim().isNotEmpty)
-        'referred_by': referral.trim().toUpperCase(),
-    });
+    await _withoutMissingWhatsapp(
+      (withWhatsapp) => client.from('users').insert({
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'password': password,
+        'role': 'student',
+        'status': pending ? 'pending' : 'active',
+        'faculty': faculty,
+        'course_id': courseId.isEmpty ? null : courseId,
+        'profile_completed': true,
+        if (withWhatsapp && whatsapp.trim().isNotEmpty)
+          'whatsapp': whatsapp.trim(),
+        if (referral.trim().isNotEmpty)
+          'referred_by': referral.trim().toUpperCase(),
+      }),
+    );
+  }
+
+  /// Saves with the WhatsApp number, or without it when the database does
+  /// not have that column yet (its migration not run): the signup and the
+  /// payment never fail because of it.
+  Future<void> _withoutMissingWhatsapp(
+    Future<Object?> Function(bool withWhatsapp) save,
+  ) async {
+    try {
+      await save(true);
+    } on PostgrestException catch (e) {
+      if (!e.message.contains("'whatsapp'")) rethrow;
+      await save(false);
+    }
   }
 
   Future<void> requestOtp({
