@@ -193,7 +193,11 @@ class _LessonScreenState extends State<LessonScreen> {
                       style: TextStyle(color: Eps.muted),
                     ),
                   ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+                if (subscribed && !kIsWeb) ...[
+                  LessonOfflineBar(lesson: lesson),
+                  const SizedBox(height: 12),
+                ],
                 // Résumés PDF Card (shown even before the file is uploaded)
                 ...[
                   Container(

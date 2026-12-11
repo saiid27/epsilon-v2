@@ -92,6 +92,27 @@ class _AuthScreenState extends State<AuthScreen> {
                             : tr('أنشئ حساباً', 'Créer un compte'),
                         onTap: () => setMode(!registerMode),
                       ),
+                      // Without internet the student can still open the
+                      // videos and files saved on the phone.
+                      if (!registerMode && !kIsWeb) ...[
+                        const SizedBox(height: 10),
+                        Center(
+                          child: TextButton.icon(
+                            onPressed: () =>
+                                pushPage(context, const DownloadsLogPage()),
+                            icon: const Icon(
+                              Icons.download_for_offline_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              tr(
+                                'التنزيلات (بدون إنترنت)',
+                                'Téléchargements (hors ligne)',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       // The free signup card is for the login page only.
                       if (!registerMode) ...[
                         const SizedBox(height: 17),

@@ -361,7 +361,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
       if (data is! Map) return;
       if (data['status'] == 'start') {
         messenger.showSnackBar(
-          const SnackBar(content: Text('جارِ حفظ الملف في سجل التنزيلات...')),
+          const SnackBar(content: Text('جارِ حفظ الملف في التنزيلات...')),
         );
         return;
       }
@@ -384,7 +384,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('تم حفظ "${item.name}" في سجل التنزيلات'),
+            content: Text('تم حفظ "${item.name}" في التنزيلات'),
             action: SnackBarAction(
               label: 'فتح',
               onPressed: () => openAppDownload(context, item),
@@ -441,7 +441,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
                           children: [
                             EpsIconButton(
                               icon: Icons.download_rounded,
-                              tooltip: 'سجل التنزيلات',
+                              tooltip: 'التنزيلات',
                               onTap: () =>
                                   pushPage(context, const DownloadsLogPage()),
                             ),

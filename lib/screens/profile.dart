@@ -395,8 +395,8 @@ class ProfileTab extends StatelessWidget {
             if (!kIsWeb)
               _MenuRow(
                 icon: Icons.download_rounded,
-                title: 'سجل التنزيلات',
-                subtitle: 'الملفات التي نزّلتها، محفوظة على هاتفك',
+                title: 'التنزيلات',
+                subtitle: 'فيديوهات وملفات محفوظة على هاتفك، تعمل بدون إنترنت',
                 onTap: () => pushPage(context, const DownloadsLogPage()),
               ),
             _MenuRow(

@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:record/record.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -13681,7 +13682,6 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -13741,6 +13741,27 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
 /// Opens a lesson file (summary or exercises). Before the admin uploads it,
 /// the page opens empty with a short note.
 void openLessonFile(BuildContext context, String title, String url) {
+  if (url.trim().isNotEmpty && !kIsWeb) {
+    // A copy saved for offline use opens from the phone.
+    unawaited(
+      AppDownloads.localFor(url).then((local) {
+        if (!context.mounted) return;
+        if (local != null) {
+          unawaited(openAppDownload(context, local));
+        } else {
+          pushPage(
+            context,
+            SecureContentViewerPage(
+              title: title,
+              url: url,
+              kind: SecureContentKind.pdf,
+            ),
+          );
+        }
+      }),
+    );
+    return;
+  }
   if (url.trim().isNotEmpty) {
     pushPage(
       context,
