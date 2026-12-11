@@ -9,7 +9,12 @@ class _SubItem {
     required this.isVideo,
     required this.expiresAt,
     required this.active,
+    this.startsAt,
+    this.status = 'active',
   });
+
+  final DateTime? startsAt;
+  final String status;
 
   /// The table the row lives in, so renewing updates the right one.
   final String table;
@@ -132,6 +137,8 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
             label: groupOnly ? 'مجموعة $subject' : subject,
             isVideo: !groupOnly,
             expiresAt: DateTime.tryParse('${s['expires_at'] ?? ''}'),
+            startsAt: DateTime.tryParse('${s['starts_at'] ?? ''}'),
+            status: status,
             active: status == 'active',
           ),
         );
@@ -152,6 +159,8 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
             label: isVideo ? 'فيديوهات $course' : 'مجموعات $course',
             isVideo: isVideo,
             expiresAt: DateTime.tryParse('${s['expires_at'] ?? ''}'),
+            startsAt: DateTime.tryParse('${s['starts_at'] ?? ''}'),
+            status: status,
             active: status == 'active',
           ),
         );
@@ -167,6 +176,8 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
             label: groups['${s['group_id']}'] ?? 'مجموعة',
             isVideo: false,
             expiresAt: DateTime.tryParse('${s['expires_at'] ?? ''}'),
+            startsAt: DateTime.tryParse('${s['starts_at'] ?? ''}'),
+            status: status,
             active: status == 'active',
           ),
         );
@@ -304,7 +315,8 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
         : days == null
         ? ('بدون تاريخ انتهاء', Eps.green)
         : (
-            'حتى ${dateText(i.expiresAt!)} • باقي $days يوم',
+            '${i.startsAt == null ? '' : 'من ${dateText(i.startsAt!)} '}'
+                'إلى ${dateText(i.expiresAt!)} • باقي $days يوم',
             i.endingSoon ? Eps.orangeInk : Eps.green,
           );
     return Padding(
@@ -323,13 +335,34 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
               style: const TextStyle(fontSize: 12, color: Eps.ink),
             ),
           ),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              color: color,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              text,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+          ),
+          IconButton(
+            tooltip: 'تعديل التواريخ والحالة',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.edit_calendar_rounded, size: 18),
+            onPressed: () async {
+              final saved = await editSubscriptionDialog(
+                context,
+                table: i.table,
+                id: i.id,
+                title: i.label,
+                startsAt: i.startsAt,
+                expiresAt: i.expiresAt,
+                status: i.status,
+                defaultMonths: i.renewMonths,
+              );
+              if (saved != null) await load();
+            },
           ),
         ],
       ),
@@ -588,5 +621,167 @@ class _AdminSubscribersPageState extends State<AdminSubscribersPage> {
               ),
             ),
     );
+  }
+}
+
+String _ymd(DateTime d) {
+  final l = d.toLocal();
+  return '${l.year}-${l.month.toString().padLeft(2, '0')}-'
+      '${l.day.toString().padLeft(2, '0')}';
+}
+
+/// The admin edits one subscription: its start, its end and its status.
+/// Returns the saved values, or null when cancelled.
+Future<Map<String, dynamic>?> editSubscriptionDialog(
+  BuildContext context, {
+  required String table,
+  required String id,
+  required String title,
+  DateTime? startsAt,
+  DateTime? expiresAt,
+  required String status,
+  int defaultMonths = 12,
+}) async {
+  var start = (startsAt ?? DateTime.now()).toLocal();
+  var end =
+      (expiresAt ??
+              DateTime(start.year, start.month + defaultMonths, start.day))
+          .toLocal();
+  var state = status.isEmpty ? 'active' : status;
+  String error = '';
+  final result = await showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setDialog) {
+        Future<void> pick(bool isStart) async {
+          final picked = await showDatePicker(
+            context: c,
+            initialDate: isStart ? start : end,
+            firstDate: DateTime(2020),
+            lastDate: DateTime(2040),
+          );
+          if (picked == null) return;
+          setDialog(() {
+            if (isStart) {
+              start = picked;
+            } else {
+              end = picked;
+            }
+            error = '';
+          });
+        }
+
+        void addFromStart(int months) => setDialog(() {
+          end = DateTime(start.year, start.month + months, start.day);
+          error = '';
+        });
+
+        Widget dateRow(String label, DateTime d, bool isStart) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            isStart ? Icons.play_arrow_rounded : Icons.stop_rounded,
+            color: Eps.blue,
+          ),
+          title: Text(label),
+          subtitle: Text(_ymd(d)),
+          trailing: const Icon(Icons.edit_calendar_rounded),
+          onTap: () => pick(isStart),
+        );
+
+        return AlertDialog(
+          title: Text('تعديل الاشتراك: $title'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                dateRow('تاريخ البدء', start, true),
+                dateRow('تاريخ الانتهاء', end, false),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final m in const [
+                      (1, 'شهر'),
+                      (3, '3 أشهر'),
+                      (6, '6 أشهر'),
+                      (12, 'سنة'),
+                    ])
+                      ActionChip(
+                        label: Text('${m.$2} من البدء'),
+                        onPressed: () => addFromStart(m.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: state,
+                  decoration: const InputDecoration(labelText: 'الحالة'),
+                  items: const [
+                    DropdownMenuItem(value: 'active', child: Text('نشط')),
+                    DropdownMenuItem(value: 'expired', child: Text('منتهٍ')),
+                    DropdownMenuItem(
+                      value: 'pending',
+                      child: Text('بانتظار المراجعة'),
+                    ),
+                    DropdownMenuItem(value: 'rejected', child: Text('مرفوض')),
+                  ],
+                  onChanged: (v) => setDialog(() => state = v ?? state),
+                ),
+                if (error.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(error, style: const TextStyle(color: Eps.red)),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!end.isAfter(start)) {
+                  setDialog(
+                    () => error = 'تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء.',
+                  );
+                  return;
+                }
+                Navigator.pop(c, {
+                  'status': state,
+                  'starts_at': DateTime(
+                    start.year,
+                    start.month,
+                    start.day,
+                  ).toUtc().toIso8601String(),
+                  'expires_at': DateTime(
+                    end.year,
+                    end.month,
+                    end.day,
+                    23,
+                    59,
+                  ).toUtc().toIso8601String(),
+                });
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (result == null || !context.mounted) return null;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await LearnScope.read(
+      context,
+    ).repo.client.from(table).update(result).eq('id', id);
+    messenger.showSnackBar(const SnackBar(content: Text('تم حفظ الاشتراك')));
+    return result;
+  } on Object catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('تعذر الحفظ: ${friendlyApiError(e)}')),
+    );
+    return null;
   }
 }

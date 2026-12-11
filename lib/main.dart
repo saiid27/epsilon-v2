@@ -14011,19 +14011,27 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   late final bool useNativeVideo;
   late final bool isImage =
       widget.kind == SecureContentKind.pdf && isImageFileUrl(widget.url);
+  // Phone PDFs from our storage render natively from a cache, not through
+  // the slow Google viewer.
+  late final bool nativePdf =
+      widget.kind == SecureContentKind.pdf &&
+      !isImage &&
+      widget.url.trim().startsWith('http') &&
+      !widget.url.contains('drive.google.com') &&
+      !widget.url.contains('docs.google.com');
   WebViewController? controller;
 
   @override
   void initState() {
     super.initState();
     enableSecureWindow();
-    if (isImage) {
+    if (isImage || nativePdf) {
       contentUrl = widget.url;
       useNativeVideo = false;
       return;
     }
     contentUrl = widget.kind == SecureContentKind.pdf
-        ? pdfViewerUrl(widget.url)
+        ? (kIsWeb ? webPdfUrl(widget.url) : pdfViewerUrl(widget.url))
         : toVideoViewerUrl(widget.url);
     useNativeVideo =
         widget.kind == SecureContentKind.video && isDirectVideoUrl(contentUrl);
@@ -14082,9 +14090,16 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   Widget build(BuildContext context) {
     // Lesson videos: white background with the Epsilon name; PDFs stay dark.
     final isVideo = widget.kind == SecureContentKind.video;
-    final bg = isVideo ? Colors.white : Colors.black;
-    final fg = isVideo ? const Color(0xFF172554) : Colors.white;
-    final player = isImage
+    final light = isVideo || nativePdf || kIsWeb;
+    final bg = nativePdf || (kIsWeb && !isVideo)
+        ? const Color(0xFFE9EDF3)
+        : isVideo
+        ? Colors.white
+        : Colors.black;
+    final fg = light ? const Color(0xFF172554) : Colors.white;
+    final player = nativePdf
+        ? CachedPdfView(url: widget.url)
+        : isImage
         ? InteractiveViewer(
             maxScale: 6,
             child: Center(
@@ -14852,6 +14867,23 @@ String priceSuffix(String value) {
 /// Shows a PDF inside the app. A phone browser cannot show PDFs in the app
 /// (it downloads them and leaves the app), so the file is shown by Google's
 /// viewer in the same web view.
+/// On the web the browser's own PDF viewer opens our files directly, which
+/// is much faster than the Google viewer. Drive links keep their preview.
+String webPdfUrl(String url) {
+  final t = url.trim();
+  if (!t.startsWith('http')) return t;
+  // Phone browsers cannot show a PDF inside the page.
+  final phone =
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+  if (phone ||
+      t.contains('drive.google.com') ||
+      t.contains('docs.google.com')) {
+    return pdfViewerUrl(t);
+  }
+  return '$t#view=FitH';
+}
+
 String pdfViewerUrl(String url) {
   final trimmed = url.trim();
   if (!trimmed.startsWith('http')) return trimmed;

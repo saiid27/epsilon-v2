@@ -607,6 +607,9 @@ class _LessonOfflineBarState extends State<LessonOfflineBar> {
     final v = await VideoDownloads.localPathFor(lesson.id);
     final r = await AppDownloads.localFor(resumeUrl);
     final x = await AppDownloads.localFor(exercisesUrl);
+    // Get the lesson files ready so they open instantly.
+    if (r == null) PdfCache.prefetch(resumeUrl);
+    if (x == null) PdfCache.prefetch(exercisesUrl);
     if (!mounted) return;
     setState(() {
       videoSaved = v != null;
@@ -856,6 +859,270 @@ class DownloadsCard extends StatelessWidget {
             ),
             const Icon(Icons.chevron_left_rounded, color: Eps.muted, size: 20),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A private cache of lesson PDFs on the phone. The first open downloads the
+/// file once; every later open (and a prefetch from the lesson page) is
+/// instant. Separate from the student's own download log.
+class PdfCache {
+  PdfCache._();
+
+  static final Map<String, Future<File>> _inFlight = {};
+
+  static String _key(String url) {
+    // Stable across app runs, unlike String.hashCode.
+    // Two 32-bit FNV-1a passes (safe on the web too) → 16 hex chars.
+    var a = 0x811c9dc5, b = 0x01000193;
+    for (final c in url.codeUnits) {
+      a = ((a ^ c) * 0x01000193) & 0xffffffff;
+      b = ((b ^ c) * 0x811c9dc5 + 7) & 0xffffffff;
+    }
+    return '${a.toRadixString(16)}${b.toRadixString(16)}${url.length}';
+  }
+
+  static Future<File> _file(String url) async {
+    final dir = Directory(
+      '${(await getApplicationSupportDirectory()).path}/pdf_cache',
+    );
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    return File('${dir.path}/${_key(url)}.pdf');
+  }
+
+  /// The cached copy, or null when the file has not been fetched yet.
+  static Future<File?> cached(String url) async {
+    final f = await _file(url);
+    return f.existsSync() && f.lengthSync() > 0 ? f : null;
+  }
+
+  /// Returns the file on the phone, downloading it first if needed.
+  static Future<File> fetch(
+    String url, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final hit = await cached(url);
+    if (hit != null) return hit;
+    return _inFlight[url] ??= _download(
+      url,
+      onProgress,
+    ).whenComplete(() => _inFlight.remove(url));
+  }
+
+  /// On the web the files stay in memory for this visit.
+  static final Map<String, Uint8List> _memory = {};
+
+  static Future<Uint8List> fetchBytes(
+    String url, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final hit = _memory[url];
+    if (hit != null) return hit;
+    final client = http.Client();
+    try {
+      final res = await client
+          .send(http.Request('GET', Uri.parse(url)))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
+      final total = res.contentLength ?? 0;
+      final out = BytesBuilder(copy: false);
+      await for (final chunk in res.stream.timeout(
+        const Duration(seconds: 30),
+      )) {
+        out.add(chunk);
+        if (total > 0) onProgress?.call(out.length / total);
+      }
+      final data = out.takeBytes();
+      if (_memory.length > 12) _memory.remove(_memory.keys.first);
+      return _memory[url] = data;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Warms the cache in the background (lesson page → its files).
+  static void prefetch(String url) {
+    if (kIsWeb || url.trim().isEmpty || isImageFileUrl(url)) return;
+    unawaited(fetch(url).then((_) {}, onError: (Object _) {}));
+  }
+
+  static Future<File> _download(
+    String url,
+    void Function(double)? onProgress,
+  ) async {
+    final target = await _file(url);
+    final part = File('${target.path}.part');
+    final client = http.Client();
+    try {
+      final res = await client
+          .send(http.Request('GET', Uri.parse(url)))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) {
+        throw StateError('HTTP ${res.statusCode}');
+      }
+      final total = res.contentLength ?? 0;
+      var got = 0;
+      final sink = part.openWrite();
+      try {
+        await for (final chunk in res.stream.timeout(
+          const Duration(seconds: 30),
+        )) {
+          sink.add(chunk);
+          got += chunk.length;
+          if (total > 0) onProgress?.call(got / total);
+        }
+      } finally {
+        await sink.close();
+      }
+      await part.rename(target.path);
+      return target;
+    } catch (_) {
+      if (part.existsSync()) part.deleteSync();
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
+}
+
+/// Shows a lesson PDF natively: downloads once with a progress bar, then
+/// opens from the phone's cache.
+class CachedPdfView extends StatefulWidget {
+  const CachedPdfView({required this.url, super.key});
+
+  final String url;
+
+  @override
+  State<CachedPdfView> createState() => _CachedPdfViewState();
+}
+
+class _CachedPdfViewState extends State<CachedPdfView> {
+  pdfx.PdfControllerPinch? controller;
+  double? progress;
+  String error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      error = '';
+      progress = null;
+    });
+    try {
+      if (kIsWeb) {
+        final data = await PdfCache.fetchBytes(
+          widget.url,
+          onProgress: (p) {
+            if (mounted) setState(() => progress = p);
+          },
+        );
+        if (!mounted) return;
+        setState(
+          () => controller = pdfx.PdfControllerPinch(
+            document: pdfx.PdfDocument.openData(data),
+          ),
+        );
+        return;
+      }
+      final local = await AppDownloads.localFor(widget.url);
+      final path =
+          local?.path ??
+          (await PdfCache.fetch(
+            widget.url,
+            onProgress: (p) {
+              if (mounted) setState(() => progress = p);
+            },
+          )).path;
+      if (!mounted) return;
+      setState(
+        () => controller = pdfx.PdfControllerPinch(
+          document: pdfx.PdfDocument.openFile(path),
+        ),
+      );
+    } on Object catch (e) {
+      if (mounted) setState(() => error = friendlyApiError(e));
+    }
+  }
+
+  @override
+  void dispose() {
+    controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    if (error.isNotEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded, size: 42, color: Eps.muted),
+              const SizedBox(height: 10),
+              const Text(
+                'تعذر تحميل الملف. تحقق من الإنترنت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Eps.ink, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('إعادة المحاولة'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (c == null) {
+      final p = progress;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.picture_as_pdf_rounded,
+                size: 44,
+                color: Eps.blue,
+              ),
+              const SizedBox(height: 14),
+              LinearProgressIndicator(value: p),
+              const SizedBox(height: 8),
+              Text(
+                p == null
+                    ? 'جارٍ تجهيز الملف…'
+                    : 'جارٍ التحميل ${(p * 100).round()}%',
+                style: const TextStyle(color: Eps.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return pdfx.PdfViewPinch(
+      controller: c,
+      padding: 8,
+      backgroundDecoration: const BoxDecoration(color: Color(0xFFE9EDF3)),
+      builders: pdfx.PdfViewPinchBuilders<pdfx.DefaultBuilderOptions>(
+        options: const pdfx.DefaultBuilderOptions(),
+        documentLoaderBuilder: (_) =>
+            const Center(child: CircularProgressIndicator()),
+        pageLoaderBuilder: (_) =>
+            const Center(child: CircularProgressIndicator()),
+        errorBuilder: (_, _) => const Center(
+          child: Text('تعذر عرض الملف', style: TextStyle(color: Eps.ink)),
         ),
       ),
     );

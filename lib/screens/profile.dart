@@ -3668,6 +3668,179 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
   Map<String, String> facultyLabels = {};
   String? faculty;
   String? track;
+  final search = TextEditingController();
+  String query = '';
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Map<String, String> get _labels => facultyLabels.isNotEmpty
+      ? facultyLabels
+      : const {
+          'FST': 'كلية العلوم والتقنيات',
+          'LAW': 'كلية القانون',
+          'ECO': 'كلية الاقتصاد',
+          'FLSH': 'كلية الآداب والعلوم الإنسانية',
+          'MED': 'كلية الطب',
+        };
+
+  static String _norm(String v) => v
+      .toLowerCase()
+      .replaceAll(RegExp('[أإآ]'), 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .trim();
+
+  /// Search over faculties, tracks and files (title, subject, description).
+  List<Widget> _searchResults() {
+    final q = _norm(query);
+    final labels = _labels;
+    bool hit(String v) => _norm(v).contains(q);
+    final codes = <String>{
+      ...facultyOrder,
+      ...labels.keys,
+      for (final f in shared)
+        if (f.faculty.isNotEmpty) f.faculty,
+    };
+    final facultyHits = [
+      for (final c in codes)
+        if (hit(c) || hit(labels[c] ?? '')) c,
+    ];
+    final trackHits = <(String, String)>{
+      for (final f in shared)
+        if (f.track.isNotEmpty && hit(f.track)) (f.faculty, f.track),
+      for (final t in _StudentFileUploadScreenState.medicineTracks)
+        if (hit(t)) ('MED', t),
+      for (final t in _StudentFileUploadScreenState.defaultTracks)
+        if (hit(t) && !shared.any((f) => f.track == t)) ('', t),
+    }.toList();
+    final fileHits = [
+      for (final f in shared)
+        if (hit(f.title) || hit(f.subjectName) || hit(f.description)) f,
+    ];
+
+    Widget place({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required VoidCallback? onOpen,
+      required String facultyCode,
+      required String trackName,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: FlatCard(
+        onTap: onOpen,
+        child: Row(
+          children: [
+            EpsMark(icon: icon, tone: EpsTone.blue, size: 38),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Eps.ink,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 9, color: Eps.muted),
+                  ),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => upload(faculty: facultyCode, track: trackName),
+              icon: const Icon(Icons.upload_file_rounded, size: 17),
+              label: const Text('ارفع هنا'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final out = <Widget>[];
+    if (facultyHits.isNotEmpty) {
+      out.add(const HomeSectionTitle('الكليات'));
+      for (final c in facultyHits) {
+        out.add(
+          place(
+            icon: Icons.account_balance_rounded,
+            title: labels[c] ?? c,
+            subtitle: '${shared.where((f) => f.faculty == c).length} ملف',
+            facultyCode: c,
+            trackName: '',
+            onOpen: () => setState(() {
+              faculty = c;
+              track = null;
+              search.clear();
+              query = '';
+            }),
+          ),
+        );
+      }
+    }
+    if (trackHits.isNotEmpty) {
+      out.add(const HomeSectionTitle('الأقسام والتخصصات'));
+      for (final (c, t) in trackHits) {
+        out.add(
+          place(
+            icon: Icons.category_rounded,
+            title: t,
+            subtitle: [
+              if (c.isNotEmpty) labels[c] ?? c,
+              '${shared.where((f) => f.track == t && (c.isEmpty || f.faculty == c)).length} ملف',
+            ].join(' • '),
+            facultyCode: c,
+            trackName: t,
+            onOpen: c.isEmpty
+                ? null
+                : () => setState(() {
+                    faculty = c;
+                    track = t;
+                    search.clear();
+                    query = '';
+                  }),
+          ),
+        );
+      }
+    }
+    if (fileHits.isNotEmpty) {
+      out.add(const HomeSectionTitle('الملفات والدروس'));
+      for (final f in fileHits) {
+        out.add(_StudentFileTile(file: f));
+      }
+    }
+    if (out.isEmpty) {
+      out.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Text(
+                'لا توجد نتائج لـ «$query».',
+                style: const TextStyle(fontSize: 11, color: Eps.muted),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => upload(),
+                icon: const Icon(Icons.upload_file_rounded),
+                label: const Text('ارفع أول ملف'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return out;
+  }
 
   Future<void> load() async {
     final learn = LearnScope.read(context);
@@ -3710,15 +3883,7 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
     final learn = LearnScope.read(context);
     final profileFaculty = learn.profile?.faculty ?? '';
     // Known faculties first; the offline list keeps the grid from being empty.
-    final labels = facultyLabels.isNotEmpty
-        ? facultyLabels
-        : const {
-            'FST': 'كلية العلوم والتقنيات',
-            'LAW': 'كلية القانون',
-            'ECO': 'كلية الاقتصاد',
-            'FLSH': 'كلية الآداب والعلوم الإنسانية',
-            'MED': 'كلية الطب',
-          };
+    final labels = _labels;
     final codes = <String>{
       ...facultyOrder,
       ...labels.keys,
@@ -3741,9 +3906,8 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
           crossAxisCount: 2,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.25,
+          childAspectRatio: 1.6,
           children: [
-            const FeatureArt('assets/art/tablet_files.png'),
             for (final code in codes)
               _LibraryCard(
                 title: labels[code] ?? code,
@@ -3793,6 +3957,14 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
       return [
         back,
         const SizedBox(height: 6),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => upload(faculty: chosen),
+            icon: const Icon(Icons.upload_file_rounded, size: 17),
+            label: Text('ارفع ملفاً في $chosenName'),
+          ),
+        ),
         GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -3828,7 +4000,15 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
     ];
     return [
       back,
-      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: () =>
+              upload(faculty: chosen, track: track == '*' ? '' : track!),
+          icon: const Icon(Icons.upload_file_rounded, size: 17),
+          label: const Text('ارفع ملفاً هنا'),
+        ),
+      ),
       if (files.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
@@ -3841,9 +4021,15 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
     ];
   }
 
-  Future<void> upload() async {
+  Future<void> upload({String faculty = '', String track = ''}) async {
     final sent = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const StudentFileUploadScreen()),
+      MaterialPageRoute(
+        builder: (_) => StudentFileUploadScreen(
+          initialFaculty: faculty,
+          initialFacultyLabel: _labels[faculty] ?? faculty,
+          initialTrack: track,
+        ),
+      ),
     );
     if (sent == true) {
       await load();
@@ -3879,7 +4065,27 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
         EpsPrimaryButton(
           label: 'ارفع ملفاً',
           icon: Icons.upload_file_rounded,
-          onPressed: upload,
+          onPressed: () => upload(),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: search,
+          onChanged: (v) => setState(() => query = v.trim()),
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'ابحث عن كلية أو قسم أو درس…',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'مسح',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setState(() {
+                      search.clear();
+                      query = '';
+                    }),
+                  ),
+          ),
         ),
         const SizedBox(height: 14),
         if (loading)
@@ -3889,6 +4095,8 @@ class _StudentFilesScreenState extends State<StudentFilesScreen> {
           )
         else if (error.isNotEmpty)
           Text(error, style: const TextStyle(color: Eps.red, fontSize: 10))
+        else if (query.isNotEmpty)
+          ..._searchResults()
         else ...[
           const HomeSectionTitle('الملفات المشتركة'),
           // The library always shows the faculties; empty ones say so inside.
@@ -3926,7 +4134,7 @@ class _LibraryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: Eps.blue,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -3935,10 +4143,14 @@ class _LibraryCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: highlighted ? Eps.blue : Eps.line,
-              width: highlighted ? 1.5 : 1,
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF3B6FF0), Color(0xFF1E40AF)],
             ),
+            border: highlighted
+                ? Border.all(color: const Color(0xFFFBBF24), width: 2)
+                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3951,17 +4163,27 @@ class _LibraryCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
-                  color: Eps.ink,
+                  color: Colors.white,
                   height: 1.4,
                 ),
               ),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 9,
-                  color: highlighted ? Eps.blue : Eps.muted,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.folder_rounded,
+                    size: 13,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    highlighted ? '$subtitle • كليتك' : subtitle,
+                    style: const TextStyle(
+                      fontSize: 9,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -3987,11 +4209,15 @@ class _StudentFileTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: FlatCard(
-        onTap: file.url.isEmpty || (mine && file.status != 'approved')
+        onTap: file.url.isEmpty
             ? null
             : () => pushPage(
                 context,
-                _ArchiveViewerScreen(title: file.title, url: file.url),
+                _ArchiveViewerScreen(
+                  title: file.title,
+                  url: file.url,
+                  image: !file.isPdf,
+                ),
               ),
         child: Row(
           children: [
@@ -4042,8 +4268,8 @@ class _StudentFileTile extends StatelessWidget {
                 ],
               ),
             ),
-            if (!mine || file.status == 'approved')
-              const Icon(Icons.open_in_new_rounded, color: Eps.ink, size: 16),
+            if (file.url.isNotEmpty)
+              const Icon(Icons.visibility_outlined, color: Eps.blue, size: 18),
           ],
         ),
       ),
@@ -4058,7 +4284,17 @@ const addNewChoice = '__add_new__';
 /// (or types one that is missing); the administration checks them before the
 /// file is published, and the student confirms they own the rights to share it.
 class StudentFileUploadScreen extends StatefulWidget {
-  const StudentFileUploadScreen({super.key});
+  const StudentFileUploadScreen({
+    this.initialFaculty = '',
+    this.initialFacultyLabel = '',
+    this.initialTrack = '',
+    super.key,
+  });
+
+  /// Filled when the student uploads from a faculty or track in the archive.
+  final String initialFaculty;
+  final String initialFacultyLabel;
+  final String initialTrack;
 
   @override
   State<StudentFileUploadScreen> createState() =>
@@ -4096,6 +4332,8 @@ class _StudentFileUploadScreenState extends State<StudentFileUploadScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialFaculty.isNotEmpty) faculty = widget.initialFaculty;
+    if (widget.initialTrack.isNotEmpty) track = widget.initialTrack;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final learn = LearnScope.read(context);
       if (!learn.enabled) {
@@ -4295,6 +4533,16 @@ class _StudentFileUploadScreenState extends State<StudentFileUploadScreen> {
           items: [
             for (final f in faculties)
               DropdownMenuItem(value: f.name, child: Text(f.label)),
+            if (widget.initialFaculty.isNotEmpty &&
+                !faculties.any((f) => f.name == widget.initialFaculty))
+              DropdownMenuItem(
+                value: widget.initialFaculty,
+                child: Text(
+                  widget.initialFacultyLabel.isEmpty
+                      ? widget.initialFaculty
+                      : widget.initialFacultyLabel,
+                ),
+              ),
             addItem('+ كلية غير موجودة'),
           ],
           onChanged: (v) => setState(() {
@@ -4313,7 +4561,10 @@ class _StudentFileUploadScreenState extends State<StudentFileUploadScreen> {
           isExpanded: true,
           decoration: const InputDecoration(hintText: 'اختر التخصص'),
           items: [
-            for (final t in trackOptions)
+            for (final t in {
+              ...trackOptions,
+              if (widget.initialTrack.isNotEmpty) widget.initialTrack,
+            })
               DropdownMenuItem(value: t, child: Text(t)),
             addItem('+ تخصص غير موجود'),
           ],
@@ -4448,10 +4699,15 @@ class SoftIconButton extends StatelessWidget {
 
 /// Opens an archive file inside the app (secure in-app viewer), not in the browser.
 class _ArchiveViewerScreen extends StatelessWidget {
-  const _ArchiveViewerScreen({required this.title, required this.url});
+  const _ArchiveViewerScreen({
+    required this.title,
+    required this.url,
+    this.image = false,
+  });
 
   final String title;
   final String url;
+  final bool image;
 
   @override
   Widget build(BuildContext context) {
@@ -4472,11 +4728,14 @@ class _ArchiveViewerScreen extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: SecureContentViewerPage(
-                      title: title,
-                      url: url,
-                      kind: SecureContentKind.pdf,
-                    ),
+                    child: image || isImageFileUrl(url)
+                        ? InteractiveViewer(
+                            maxScale: 6,
+                            child: Center(
+                              child: Image.network(url, fit: BoxFit.contain),
+                            ),
+                          )
+                        : CachedPdfView(url: url),
                   ),
                 ),
               ),
