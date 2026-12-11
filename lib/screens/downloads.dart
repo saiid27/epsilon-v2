@@ -874,13 +874,14 @@ class PdfCache {
   static final Map<String, Future<File>> _inFlight = {};
 
   static String _key(String url) {
-    // FNV-1a: stable across app runs, unlike String.hashCode.
-    var h = 0xcbf29ce484222325;
+    // Stable across app runs, unlike String.hashCode.
+    // Two 32-bit FNV-1a passes (safe on the web too) → 16 hex chars.
+    var a = 0x811c9dc5, b = 0x01000193;
     for (final c in url.codeUnits) {
-      h ^= c;
-      h = (h * 0x100000001b3) & 0x7fffffffffffffff;
+      a = ((a ^ c) * 0x01000193) & 0xffffffff;
+      b = ((b ^ c) * 0x811c9dc5 + 7) & 0xffffffff;
     }
-    return h.toRadixString(16);
+    return '${a.toRadixString(16)}${b.toRadixString(16)}${url.length}';
   }
 
   static Future<File> _file(String url) async {
