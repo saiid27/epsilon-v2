@@ -118,6 +118,11 @@ class NativeFilePicker {
 
   static Future<PickedNativeFile?> pickPdf() => _pickFile('pdf');
 
+  /// A PDF or a photo (PNG, JPG, WebP) in one picker on the web.
+  static Future<PickedNativeFile?> pickPdfOrImage() async => kIsWeb
+      ? _pickFile('pdf_or_image')
+      : await pickPdf() ?? await pickImage();
+
   /// A document: PDF, Word, PowerPoint, Excel, text or zip.
   static Future<PickedNativeFile?> pickDocument() => _pickFile('document');
 
@@ -129,6 +134,8 @@ class NativeFilePicker {
       final picked = await pickWebFile(switch (type) {
         'image' => 'image/*',
         'pdf' => '.pdf,application/pdf',
+        'pdf_or_image' =>
+          '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp',
         'document' => '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip',
         _ => '.xlsx,.xls,.csv',
       });

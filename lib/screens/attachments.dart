@@ -244,8 +244,7 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
       setState(() => error = 'اكتب عنواناً للملف.');
       return;
     }
-    final picked =
-        await NativeFilePicker.pickPdf() ?? await NativeFilePicker.pickImage();
+    final picked = await NativeFilePicker.pickPdfOrImage();
     if (picked == null) return;
     setState(() {
       busy = true;
