@@ -151,39 +151,21 @@ class QuizzesTab extends StatefulWidget {
 }
 
 class _QuizzesTabState extends State<QuizzesTab> {
-  int? myRank;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _loadRank();
-  }
-
-  Future<void> _loadRank() async {
-    final learn = LearnScope.read(context);
-    if (learn.userId == null) {
-      return;
-    }
-    try {
-      final board = learn.enabled
-          ? await learn.repo.leaderboard()
-          : learn.demoLeaders;
-      final i = board.indexWhere((e) => e.studentId == learn.userId);
-      if (mounted) {
-        setState(() => myRank = i < 0 ? null : i + 1);
-      }
-    } on Object {
-      // Rank is optional.
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    final daily = learn.dailyQuiz;
-    final subjects = learn.subjects
-        .where((s) => learn.quizzesFor(s.id).isNotEmpty)
-        .toList();
+    // Exams are files (PDF or photo) sent by the admin: the student solves
+    // them on paper and uploads the answer. Subjects the student can open
+    // come first.
+    final subjects =
+        learn.subjects.where((s) => learn.pdfExamsFor(s.id).isNotEmpty).toList()
+          ..sort((a, b) {
+            final x = learn.hasAccess(a.id) ? 0 : 1;
+            final y = learn.hasAccess(b.id) ? 0 : 1;
+            return x.compareTo(y);
+          });
+    final general = learn.pdfExams.where((e) => e.subjectId == null).toList();
+    final count = learn.pdfExams.length;
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
@@ -192,321 +174,70 @@ class _QuizzesTabState extends State<QuizzesTab> {
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
           children: [
             const FeatureArt('assets/art/quiz_badge.png'),
-            TabTitle(
-              small: 'اختبر معلوماتك',
-              title: 'الاختبارات',
-              action: XpPill(xp: learn.totalXp),
-            ),
-            if (daily != null)
-              _DailyCard(quiz: daily, streak: learn.profile?.activeStreak ?? 0),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _ModeCard(
-                    icon: Icons.sports_esports_outlined,
-                    title: 'لعب سريع',
-                    subtitle: 'أسئلة عشوائية',
-                    onTap: () {
-                      final pool = learn.quizzes
-                          .where(
-                            (q) =>
-                                q.questionsCount > 0 &&
-                                (q.subjectId == null
-                                    ? learn.isSubscribed
-                                    : learn.hasAccess(q.subjectId)),
-                          )
-                          .toList();
-                      if (pool.isEmpty) {
-                        return;
-                      }
-                      final q = pool[Random().nextInt(pool.length)];
-                      pushPage(context, QuestionScreen(quizId: q.id));
-                    },
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ModeCard(
-                    icon: Icons.group_outlined,
-                    title: 'تحدّ صديقاً',
-                    subtitle: 'شارك رمز اللعب',
-                    onTap: () {
-                      final code = (learn.userId ?? '').substring(
-                        0,
-                        min(6, (learn.userId ?? '').length),
-                      );
-                      share.SharePlus.instance.share(
-                        share.ShareParams(
-                          text:
-                              'تحداك صديقك في Epsilon Education! حمّل التطبيق وأدخل رمز اللعب: ${code.toUpperCase()}',
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-            if (subjects.isNotEmpty) const HomeSectionTitle('حسب المادة'),
-            for (final s in subjects)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: _ListRow(
-                  leading: SubjectMark(subject: s, size: 40, fontSize: 16),
-                  title: s.name,
-                  subtitle: '${learn.quizzesFor(s.id).length} اختبارات متاحة',
-                  onTap: () =>
-                      pushPage(context, SubjectQuizzesPage(subject: s)),
-                ),
-              ),
-            const SizedBox(height: 5),
-            GestureDetector(
-              onTap: () => pushPage(context, const LeaderboardScreen()),
-              child: Container(
-                height: 45,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Eps.orangeSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFF8DDA3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.emoji_events_outlined,
-                      color: Color(0xFFD78500),
-                      size: 19,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'لوحة المتصدرين',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF986000),
-                              height: 1.5,
-                            ),
-                          ),
-                          Text(
-                            myRank == null
-                                ? 'شارك في الاختبارات لتظهر في الترتيب'
-                                : 'أنت في المركز $myRank هذا الأسبوع',
-                            style: const TextStyle(
-                              fontSize: 7,
-                              color: Eps.muted,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Color(0xFF986000),
-                      size: 17,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DailyCard extends StatelessWidget {
-  const _DailyCard({required this.quiz, required this.streak});
-
-  final EpsQuiz quiz;
-  final int streak;
-
-  @override
-  Widget build(BuildContext context) {
-    final minutes = (quiz.timeLimitSeconds / 60).ceil();
-    return GestureDetector(
-      onTap: () => pushPage(context, QuestionScreen(quizId: quiz.id)),
-      child: Container(
-        height: 174,
-        padding: const EdgeInsets.fromLTRB(17, 17, 17, 17),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(21),
-          gradient: const LinearGradient(
-            begin: Alignment(-1, -0.84),
-            end: Alignment(1, 0.84),
-            colors: [Color(0xFF153274), Color(0xFF295AB7)],
-          ),
-        ),
-        child: Stack(
-          children: [
-            const Positioned(
-              left: -10,
-              bottom: -14,
-              child: Icon(
-                Icons.bolt_rounded,
-                size: 60,
-                color: Color(0x14FFFFFF),
-              ),
-            ),
-            Positioned(
-              left: -60,
-              top: -60,
-              child: Container(
-                width: 130,
-                height: 130,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x10FFFFFF), width: 18),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 83,
-                  decoration: BoxDecoration(
-                    color: const Color(0x18FFFFFF),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.local_fire_department_rounded,
-                        color: Color(0xFFF1B91C),
-                        size: 19,
-                      ),
-                      Text(
-                        '$streak',
-                        style: const TextStyle(
-                          fontFamily: Eps.fontNum,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const Text(
-                        'أيام',
-                        style: TextStyle(fontSize: 7, color: Color(0xFFDCE6FF)),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const EpsBadge('تحدي اليوم', tone: EpsTone.orange),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'هل أنت مستعد؟',
-                        style: TextStyle(fontSize: 18, color: Colors.white),
-                      ),
-                      Text(
-                        '${quiz.questionsCount} أسئلة • ${quiz.xpReward} XP • ${minutes == 2 ? 'دقيقتان' : '$minutes دقائق'}',
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: Color(0xFFCEDAF5),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Row(
-                        children: [
-                          Text(
-                            'ابدأ التحدي',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: Eps.line),
-        ),
-        child: Row(
-          children: [
+            const TabTitle(small: 'حلّ وارفع إجابتك', title: 'الاختبارات'),
             Container(
-              width: 42,
-              height: 42,
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Eps.blueSoft,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: Eps.blue, size: 21),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: const Row(
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Eps.ink,
+                  Icon(Icons.info_outline_rounded, color: Eps.blue, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تُرسل الإدارة الاختبار ملفاً أو صورة. افتحه، حلّه على ورقة، ثم صوّر إجابتك أو ارفعها PDF.',
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: Eps.ink,
+                        height: 1.7,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 7, color: Eps.muted),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 6),
+            if (count == 0)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Column(
+                  children: [
+                    Icon(Icons.assignment_outlined, size: 46, color: Eps.muted),
+                    SizedBox(height: 10),
+                    Text(
+                      'لا توجد اختبارات بعد',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: Eps.ink,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'ستظهر هنا بمجرد أن ترسلها الإدارة.',
+                      style: TextStyle(fontSize: 10, color: Eps.muted),
+                    ),
+                  ],
+                ),
+              ),
+            for (final s in subjects) ...[
+              HomeSectionTitle(s.name),
+              for (final e in learn.pdfExamsFor(s.id))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: PdfExamRow(exam: e),
+                ),
+            ],
+            if (general.isNotEmpty) ...[
+              const HomeSectionTitle('اختبارات عامة'),
+              for (final e in general)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: PdfExamRow(exam: e),
+                ),
+            ],
           ],
         ),
       ),
