@@ -16,6 +16,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../supabase_config.dart';
@@ -2985,6 +2986,37 @@ class LearnStore extends ChangeNotifier {
   bool loading = false;
   String? error;
 
+  /// Whether the student's subscriptions came back from the server in this
+  /// session. Until then the subjects they could open last time (kept on the
+  /// device) stay open, so a subscribed subject never flashes as locked
+  /// after signing in.
+  bool accessKnown = false;
+  Set<String> _cachedAccess = {};
+
+  static String _accessKey(String id) => 'eps_access_$id';
+
+  Future<void> _restoreAccess(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _cachedAccess = (prefs.getStringList(_accessKey(id)) ?? const []).toSet();
+    } on Object {
+      _cachedAccess = {};
+    }
+  }
+
+  Future<void> _saveAccess(String id) async {
+    try {
+      final open = [
+        for (final s in subjects)
+          if (canWatch(s.id)) s.id,
+      ];
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_accessKey(id), open);
+    } on Object {
+      // Only a speed-up: nothing to do if the device cannot store it.
+    }
+  }
+
   /// Subjects chosen in the catalog before checkout.
   final Set<String> cart = {};
   String selectedPlanCode = 'yearly';
@@ -3048,6 +3080,9 @@ class LearnStore extends ChangeNotifier {
     userId = id;
     if (!enabled) {
       return;
+    }
+    if (!accessKnown) {
+      await _restoreAccess(id);
     }
     loading = true;
     error = null;
@@ -3122,6 +3157,8 @@ class LearnStore extends ChangeNotifier {
           appSettings['universityResultsUrl']?.trim().isNotEmpty == true
           ? appSettings['universityResultsUrl']!.trim()
           : defaultUniversityResultsUrl;
+      accessKnown = true;
+      unawaited(_saveAccess(id));
       // Not needed to show the app: runs in the background.
       unawaited(FirebasePush.saveFor(id));
       _syncReminders();
@@ -3183,6 +3220,8 @@ class LearnStore extends ChangeNotifier {
   void clear() {
     userId = null;
     profile = null;
+    accessKnown = false;
+    _cachedAccess = {};
     subscriptions = [];
     completedLessonIds = {};
     attempts = [];
@@ -3210,10 +3249,12 @@ class LearnStore extends ChangeNotifier {
 
   bool hasAccess(String? subjectId) =>
       subjectId != null &&
-      subscriptions.any(
-        (s) =>
-            s.subjectId == subjectId && s.status == SubscriptionStatus.active,
-      );
+      (subscriptions.any(
+            (s) =>
+                s.subjectId == subjectId &&
+                s.status == SubscriptionStatus.active,
+          ) ||
+          (!accessKnown && _cachedAccess.contains(subjectId)));
 
   /// Days left before the student's monthly group subscription ends, when it
   /// is 5 days or less (null otherwise).

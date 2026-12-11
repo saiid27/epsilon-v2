@@ -408,7 +408,9 @@ class _ActiveSubjectTile extends StatelessWidget {
     final learn = LearnScope.of(context);
     final progress = learn.progressFor(subject.id);
     final teacher = learn.teacherById(subject.teacherId);
-    final locked = !learn.canWatch(subject.id);
+    // No lock until the subscriptions are known: a subscribed subject must
+    // never show as locked while they load after signing in.
+    final locked = learn.accessKnown && !learn.canWatch(subject.id);
     return FlatCard(
       radius: 16,
       onTap: () {
