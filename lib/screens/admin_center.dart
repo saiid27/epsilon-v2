@@ -63,6 +63,7 @@ class _AdminCenterStudentsPageState extends State<AdminCenterStudentsPage> {
               children: [
                 TextField(
                   controller: name,
+                  inputFormatters: [nameInputFormatter],
                   decoration: const InputDecoration(labelText: 'الاسم'),
                 ),
                 TextField(

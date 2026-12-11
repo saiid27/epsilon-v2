@@ -9352,6 +9352,7 @@ class _CreateStudentFormState extends State<CreateStudentForm> {
         children: [
           TextField(
             controller: nameController,
+            inputFormatters: [nameInputFormatter],
             decoration: const InputDecoration(labelText: 'اسم الطالب'),
           ),
           const SizedBox(height: 10),

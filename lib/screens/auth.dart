@@ -250,6 +250,13 @@ class AuthLabel extends StatelessWidget {
   }
 }
 
+final _digits = RegExp(r'[0-9\u0660-\u0669\u06F0-\u06F9]');
+
+/// Blocks digits (Latin and Arabic) in a person's name, typed or pasted.
+final nameInputFormatter = FilteringTextInputFormatter.deny(_digits);
+
+bool nameHasDigits(String name) => _digits.hasMatch(name);
+
 /// Bordered input box (`.auth-field`) with optional error state.
 class AuthField extends StatefulWidget {
   const AuthField({
@@ -882,9 +889,7 @@ class _RegisterCardState extends State<RegisterCard> {
 
   bool get nameInvalid {
     final name = nameController.text.trim();
-    if (name.isEmpty) return true;
-    // Check if name contains only letters and spaces (no numbers)
-    return RegExp(r'[0-9]').hasMatch(name);
+    return name.isEmpty || nameHasDigits(name);
   }
   bool get phoneInvalid => phoneController.text.trim().length != 8;
   bool get passwordInvalid => passwordController.text.length < 6;
@@ -981,8 +986,9 @@ class _RegisterCardState extends State<RegisterCard> {
           hint: tr('مثال: محمد الأمين', 'Exemple : Mohamed El Amine'),
           textInputAction: TextInputAction.next,
           leading: const Icon(Icons.person_outline_rounded),
+          inputFormatters: [nameInputFormatter],
           error: submitted && nameInvalid
-              ? (RegExp(r'[0-9]').hasMatch(nameController.text.trim())
+              ? (nameHasDigits(nameController.text)
                   ? tr('الاسم لا يجب أن يحتوي على أرقام', 'Le nom ne doit pas contenir de chiffres')
                   : tr('الاسم الكامل مطلوب', 'Le nom complet est requis'))
               : null,

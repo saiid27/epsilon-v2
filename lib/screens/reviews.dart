@@ -430,6 +430,7 @@ class _AdminReviewsState extends State<AdminReviews> {
               children: [
                 TextField(
                   controller: name,
+                  inputFormatters: [nameInputFormatter],
                   decoration: const InputDecoration(labelText: 'اسم الطالب'),
                 ),
                 TextField(
