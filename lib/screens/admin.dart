@@ -1959,7 +1959,7 @@ class _AdminConsoleState extends State<AdminConsole> {
   }
 }
 
-class _Sidebar extends StatelessWidget {
+class _Sidebar extends StatefulWidget {
   const _Sidebar({
     required this.index,
     required this.pending,
@@ -1970,8 +1970,127 @@ class _Sidebar extends StatelessWidget {
   final int pending;
   final ValueChanged<int> onSelect;
 
+  /// The menu groups: a title, an icon and the section indexes inside.
+  static const groups = <(String, IconData, List<int>)>[
+    ('الرئيسية', Icons.home_rounded, [0]),
+    ('الدفع والاشتراكات', Icons.payments_rounded, [5, 6, 7, 8, 9]),
+    ('الطلاب', Icons.school_rounded, [10, 14, 21, 22, 19]),
+    ('المجموعات والتواصل', Icons.forum_rounded, [20, 18, 13]),
+    (
+      'التعليم والمحتوى',
+      Icons.menu_book_rounded,
+      [1, 2, 3, 4, 11, 12, 15, 17, 16],
+    ),
+  ];
+
+  @override
+  State<_Sidebar> createState() => _SidebarState();
+}
+
+class _SidebarState extends State<_Sidebar> {
+  /// Groups the admin opened; the group of the current section is always open.
+  final open = <int>{};
+
+  Widget item(int i, {bool nested = true}) => Padding(
+    padding: EdgeInsetsDirectional.only(bottom: 4, start: nested ? 14 : 0),
+    child: Material(
+      color: i == widget.index ? Eps.blue : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => widget.onSelect(i),
+        child: SizedBox(
+          height: 40,
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Icon(
+                _AdminConsoleState.sections[i].$2,
+                color: Colors.white,
+                size: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _AdminConsoleState.sections[i].$1,
+                  style: const TextStyle(fontSize: 11, color: Colors.white),
+                ),
+              ),
+              if (i == 5 && widget.pending > 0) badge(widget.pending),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget badge(int n) => Container(
+    margin: const EdgeInsets.only(left: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: Eps.red,
+      borderRadius: BorderRadius.circular(9),
+    ),
+    child: Text('$n', style: const TextStyle(fontSize: 9, color: Colors.white)),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final children = <Widget>[];
+    for (var g = 0; g < _Sidebar.groups.length; g++) {
+      final (title, icon, items) = _Sidebar.groups[g];
+      if (items.length == 1) {
+        children.add(item(items.first, nested: false));
+        continue;
+      }
+      final isOpen = open.contains(g) || items.contains(widget.index);
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() {
+              if (!open.remove(g)) open.add(g);
+            }),
+            child: SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Icon(icon, color: const Color(0xFFB4C0E0), size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFB4C0E0),
+                      ),
+                    ),
+                  ),
+                  if (!isOpen && items.contains(5) && widget.pending > 0)
+                    badge(widget.pending),
+                  Icon(
+                    isOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: const Color(0xFFB4C0E0),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      if (isOpen) {
+        for (final i in items) {
+          children.add(item(i));
+        }
+      }
+    }
     return Container(
       color: _adminNavy,
       padding: const EdgeInsets.fromLTRB(14, 22, 14, 18),
@@ -2002,66 +2121,7 @@ class _Sidebar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 22),
-          Expanded(
-            child: ListView(
-              children: [
-                for (var i = 0; i < _AdminConsoleState.sections.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Material(
-                      color: i == index ? Eps.blue : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onSelect(i),
-                        child: SizedBox(
-                          height: 44,
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 12),
-                              Icon(
-                                _AdminConsoleState.sections[i].$2,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _AdminConsoleState.sections[i].$1,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              if (i == 5 && pending > 0)
-                                Container(
-                                  margin: const EdgeInsets.only(left: 10),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Eps.red,
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                  child: Text(
-                                    '$pending',
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          Expanded(child: ListView(children: children)),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               backgroundColor: Colors.transparent,
