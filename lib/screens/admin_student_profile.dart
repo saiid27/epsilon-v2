@@ -37,24 +37,48 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
   }
 
   Future<void> loadProgress() async {
-    try {
-      final rows = await Supabase.instance.client
-          .from('lesson_progress')
-          .select('lesson_id')
-          .eq('student_id', studentId)
-          .eq('completed', true);
-      if (mounted) {
-        setState(() {
-          completed = {for (final r in rows as List) '${(r as Map)['lesson_id']}'};
-        });
+    // No subscribed subjects: nothing to show, so skip the request.
+    final hasSubs = widget.subs.any((x) => '${x['student_id']}' == studentId);
+    if (!hasSubs) {
+      if (mounted) setState(() => completed = {});
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        completed = null;
+        error = '';
+      });
+    }
+    // Safari reports dropped connections as "Load failed"; retry a few times
+    // before telling the admin.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final rows = await Supabase.instance.client
+            .from('lesson_progress')
+            .select('lesson_id')
+            .eq('student_id', studentId)
+            .eq('completed', true);
+        if (mounted) {
+          setState(() {
+            completed = {
+              for (final r in rows as List) '${(r as Map)['lesson_id']}',
+            };
+          });
+        }
+        return;
+      } on Object {
+        if (attempt < 2) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 600 * (attempt + 1)),
+          );
+        }
       }
-    } on Object catch (e) {
-      if (mounted) {
-        setState(() {
-          completed = {};
-          error = 'تعذر تحميل التقدم: $e';
-        });
-      }
+    }
+    if (mounted) {
+      setState(() {
+        completed = {};
+        error = 'تعذر تحميل التقدم، تحقق من الاتصال ثم أعد المحاولة.';
+      });
     }
   }
 
@@ -260,10 +284,7 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
                       children: [
                         Text(
                           '${_subjectName(id)} — $finished من $total درس',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Eps.ink,
-                          ),
+                          style: const TextStyle(fontSize: 11, color: Eps.ink),
                         ),
                         const SizedBox(height: 4),
                         LinearProgressIndicator(
@@ -279,6 +300,12 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
           if (error.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(error, style: const TextStyle(color: Eps.red, fontSize: 10)),
+            if (error.startsWith('تعذر تحميل التقدم'))
+              TextButton.icon(
+                onPressed: loadProgress,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('إعادة المحاولة'),
+              ),
           ],
         ]),
       ],
