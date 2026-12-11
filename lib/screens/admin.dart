@@ -250,33 +250,41 @@ class _AdminConsoleState extends State<AdminConsole> {
   String? error;
   final data = <String, List<Map<String, dynamic>>>{};
 
+  /// Every page of the admin menu, once each. The menu groups below and the
+  /// page switch use these labels, so the order can change freely.
   static const sections = [
     ('نظرة عامة', Icons.dashboard_outlined),
+    // الدفع والاشتراكات
+    ('طلبات الدفع', Icons.credit_card_outlined),
+    ('طلبات الخدمات', Icons.receipt_rounded),
+    ('كل الأسعار', Icons.price_change_outlined),
+    ('طرق الدفع', Icons.account_balance_wallet_outlined),
+    ('المصاريف', Icons.payments_outlined),
+    // الطلاب
+    ('حسابات الطلاب', Icons.school_outlined),
+    ('تسجيل الطلاب', Icons.how_to_reg_rounded),
+    ('الطلاب الحضوريون', Icons.groups_rounded),
+    ('ملفات الطلاب', Icons.folder_shared_outlined),
+    ('تقييمات الطلاب', Icons.star_outline_rounded),
+    // المجموعات والتواصل
+    ('إدارة المجموعات', Icons.groups_2_rounded),
+    ('مجموعات الدردشة', Icons.forum_outlined),
+    ('الإعلانات', Icons.campaign_outlined),
+    // التعليم والمحتوى
     ('المواد', Icons.menu_book_outlined),
     ('الأساتذة', Icons.group_outlined),
     ('الدروس', Icons.videocam_outlined),
     ('البث المباشر', Icons.sensors_rounded),
-    // طلبات ودفع
-    ('طلبات الدفع', Icons.credit_card_outlined),
-    ('طلبات الخدمات', Icons.receipt_rounded),
-    ('الخطط والأسعار', Icons.sell_outlined),
-    ('اشتراكات المساعد', Icons.auto_awesome_rounded),
-    ('كل الأسعار', Icons.price_change_outlined),
-    // إدارة المحتوى
-    ('حسابات الطلاب', Icons.school_outlined),
     ('الاختبارات', Icons.sports_esports_outlined),
-    ('الملفات', Icons.description_outlined),
-    ('الإعلانات', Icons.campaign_outlined),
-    ('ملفات الطلاب', Icons.folder_shared_outlined),
-    ('المرفقات', Icons.attach_file_rounded),
-    ('الذكاء الاصطناعي', Icons.smart_toy_outlined),
+    ('ملفات المواد', Icons.description_outlined),
     ('الأقسام', Icons.category_outlined),
-    ('مجموعات الدردشة', Icons.forum_outlined),
-    ('تقييمات الطلاب', Icons.star_outline_rounded),
-    ('إدارة المجموعات', Icons.groups_2_rounded),
-    ('تسجيل الطلاب', Icons.how_to_reg_rounded),
-    ('الطلاب الحضوريون', Icons.groups_rounded),
+    // الإعدادات
+    ('الذكاء الاصطناعي', Icons.smart_toy_outlined),
+    ('إعدادات التطبيق', Icons.tune_rounded),
+    ('صلاحيات الإدارة', Icons.admin_panel_settings_outlined),
   ];
+
+  static int indexOf(String label) => sections.indexWhere((s) => s.$1 == label);
 
   LearnRepository get repo => LearnScope.read(context).repo;
 
@@ -611,44 +619,102 @@ class _AdminConsoleState extends State<AdminConsole> {
                     children: switch (sections[section].$1) {
                       'نظرة عامة' => overview(wide),
                       'المواد' => subjects(),
-                      'الأساتذة' => teachers(),
+                      'الأساتذة' => [
+                        _openPage(
+                          context,
+                          'حسابات دخول الأساتذة وربطهم بالمواد',
+                          const AdminTeachersPage(),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'الملف الذي يراه الطلاب',
+                          style: TextStyle(fontSize: 15, color: Eps.ink),
+                        ),
+                        const SizedBox(height: 8),
+                        ...teachers(),
+                      ],
                       'الدروس' => lessons(),
                       'البث المباشر' => live(),
                       'طلبات الدفع' => payments(),
                       'طلبات الخدمات' => [
                         _openPage(
                           context,
-                          'طلبات الخدمات',
+                          'طلبات المجموعات والباقات',
                           const AdminPaymentRequests(),
                         ),
-                      ],
-                      'الخطط والأسعار' => plans(),
-                      'اشتراكات المساعد' => [
+                        const SizedBox(height: 10),
                         _openPage(
                           context,
-                          'اشتراكات المساعد',
+                          'طلبات باقات المساعد الذكي',
                           const AssistantRequestsAdmin(),
                         ),
                       ],
                       'كل الأسعار' => [
                         _openPage(
                           context,
-                          'كل الأسعار',
+                          'أسعار الأقسام والمواد والمجموعات والمساعد',
                           const AdminAllPrices(),
                         ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'خطط الاشتراك (المدة والتخفيض)',
+                          style: TextStyle(fontSize: 15, color: Eps.ink),
+                        ),
+                        const SizedBox(height: 8),
+                        ...plans(),
+                      ],
+                      'طرق الدفع' => [
+                        _openPage(
+                          context,
+                          'طرق الدفع وأرقامها',
+                          const AdminPaymentSettingsPage(),
+                        ),
+                      ],
+                      'المصاريف' => [
+                        _openPage(
+                          context,
+                          'المصاريف',
+                          const AdminExpensesPage(),
+                        ),
+                      ],
+                      'إعدادات التطبيق' => [
+                        _openPage(
+                          context,
+                          'إعدادات التطبيق',
+                          const AdminAppSettings(),
+                        ),
+                      ],
+                      'صلاحيات الإدارة' => [
+                        if (StoreScope.of(context).currentAdminIsDeveloper)
+                          _openPage(
+                            context,
+                            'صلاحيات الإدارة',
+                            const AdminAccessPage(),
+                          )
+                        else
+                          const Text(
+                            'هذه الصفحة متاحة لحساب المطوّر فقط.',
+                            style: TextStyle(color: Eps.muted),
+                          ),
                       ],
                       'حسابات الطلاب' => students(),
                       'الاختبارات' => quizzes(),
-                      'الملفات' => pdfs(),
-                      'الإعلانات' => announcements(),
-                      'ملفات الطلاب' => studentFilesReview(),
-                      'المرفقات' => [
+                      'ملفات المواد' => [
                         _openPage(
                           context,
-                          'المرفقات',
+                          'المرفقات: ملفات وصور مربوطة بمادة أو درس',
                           const AdminAttachments(),
                         ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'ملفات PDF العامة للمواد',
+                          style: TextStyle(fontSize: 15, color: Eps.ink),
+                        ),
+                        const SizedBox(height: 8),
+                        ...pdfs(),
                       ],
+                      'الإعلانات' => announcements(),
+                      'ملفات الطلاب' => studentFilesReview(),
                       'الذكاء الاصطناعي' => [
                         _openPage(
                           context,
@@ -733,7 +799,6 @@ class _AdminConsoleState extends State<AdminConsole> {
     AdminOverview(rows: rows, wide: wide, onAddExpense: addExpense),
     // The other admin tools, grouped, on the first screen.
     const SizedBox(height: 22),
-    ...adminToolWidgets(context),
   ];
 
   Future<void> addExpense() async {
@@ -1965,15 +2030,46 @@ class _Sidebar extends StatefulWidget {
   final ValueChanged<int> onSelect;
 
   /// The menu groups: a title, an icon and the section indexes inside.
-  static const groups = <(String, IconData, List<int>)>[
-    ('الرئيسية', Icons.home_rounded, [0]),
-    ('الدفع والاشتراكات', Icons.payments_rounded, [5, 6, 7, 8, 9]),
-    ('الطلاب', Icons.school_rounded, [10, 14, 21, 22, 19]),
-    ('المجموعات والتواصل', Icons.forum_rounded, [20, 18, 13]),
+  static const groups = <(String, IconData, List<String>)>[
+    ('الرئيسية', Icons.home_rounded, ['نظرة عامة']),
+    (
+      'الدفع والاشتراكات',
+      Icons.payments_rounded,
+      ['طلبات الدفع', 'طلبات الخدمات', 'كل الأسعار', 'طرق الدفع', 'المصاريف'],
+    ),
+    (
+      'الطلاب',
+      Icons.school_rounded,
+      [
+        'حسابات الطلاب',
+        'تسجيل الطلاب',
+        'الطلاب الحضوريون',
+        'ملفات الطلاب',
+        'تقييمات الطلاب',
+      ],
+    ),
+    (
+      'المجموعات والتواصل',
+      Icons.forum_rounded,
+      ['إدارة المجموعات', 'مجموعات الدردشة', 'الإعلانات'],
+    ),
     (
       'التعليم والمحتوى',
       Icons.menu_book_rounded,
-      [1, 2, 3, 4, 11, 12, 15, 17, 16],
+      [
+        'المواد',
+        'الأساتذة',
+        'الدروس',
+        'البث المباشر',
+        'الاختبارات',
+        'ملفات المواد',
+        'الأقسام',
+      ],
+    ),
+    (
+      'الإعدادات',
+      Icons.settings_rounded,
+      ['الذكاء الاصطناعي', 'إعدادات التطبيق', 'صلاحيات الإدارة'],
     ),
   ];
 
@@ -2010,7 +2106,9 @@ class _SidebarState extends State<_Sidebar> {
                   style: const TextStyle(fontSize: 11, color: Colors.white),
                 ),
               ),
-              if (i == 5 && widget.pending > 0) badge(widget.pending),
+              if (i == _AdminConsoleState.indexOf('طلبات الدفع') &&
+                  widget.pending > 0)
+                badge(widget.pending),
             ],
           ),
         ),
@@ -2032,7 +2130,13 @@ class _SidebarState extends State<_Sidebar> {
   Widget build(BuildContext context) {
     final children = <Widget>[];
     for (var g = 0; g < _Sidebar.groups.length; g++) {
-      final (title, icon, items) = _Sidebar.groups[g];
+      final (title, icon, labels) = _Sidebar.groups[g];
+      final items = [
+        for (final l in labels)
+          if (l != 'صلاحيات الإدارة' ||
+              StoreScope.of(context).currentAdminIsDeveloper)
+            _AdminConsoleState.indexOf(l),
+      ];
       if (items.length == 1) {
         children.add(item(items.first, nested: false));
         continue;
@@ -2063,7 +2167,9 @@ class _SidebarState extends State<_Sidebar> {
                       ),
                     ),
                   ),
-                  if (!isOpen && items.contains(5) && widget.pending > 0)
+                  if (!isOpen &&
+                      labels.contains('طلبات الدفع') &&
+                      widget.pending > 0)
                     badge(widget.pending),
                   Icon(
                     isOpen
