@@ -11,7 +11,7 @@
 - Version name: `1.0.5`
 - Build number: `9`
 - Android package: `com.epsilon.academy.said`
-- iOS bundle id: `com.epsilon.education`
+- iOS bundle id: `com.epsilon.academy.said`
 
 ## Store notes
 

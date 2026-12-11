@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 90
     env:
       TEAM_ID: UJ7PAHLYF5
-      BUNDLE_ID: com.epsilon.education
+      BUNDLE_ID: com.epsilon.academy.said
     steps:
       - uses: actions/checkout@v4
 
