@@ -110,6 +110,7 @@ class SectionScreen extends StatelessWidget {
                   tint: const Color(0xFFDCE6FF),
                   price: prices['pkg_groups'] ?? 0,
                   extra: _GroupsList(groups: groups, subjects: subjects),
+                  unlocked: groups.any(LearnScope.of(context).canOpenGroup),
                 ),
               ),
             ),
@@ -258,7 +259,12 @@ class _SectionPackageCard extends StatelessWidget {
     required this.tint,
     required this.price,
     this.extra,
+    this.unlocked = false,
   });
+
+  /// The student already has access through this package's content (for
+  /// groups: at least one group is open to them).
+  final bool unlocked;
 
   final String courseId;
   final String sectionTitle;
@@ -287,7 +293,10 @@ class _SectionPackageCard extends StatelessWidget {
 
     final String status;
     final Color statusColor;
-    if (!available) {
+    if (active != null || unlocked) {
+      status = tr('✓ مفعّلة', '✓ Activé');
+      statusColor = Eps.green;
+    } else if (!available) {
       status = tr(
         'لم تفعل بعد لهذا القسم',
         'Pas encore activé pour cette section',
@@ -306,7 +315,8 @@ class _SectionPackageCard extends StatelessWidget {
       );
       statusColor = Eps.blue;
     }
-    final showButton = available && active == null && pending == null;
+    final showButton =
+        available && active == null && !unlocked && pending == null;
 
     return Container(
       padding: const EdgeInsets.all(14),
