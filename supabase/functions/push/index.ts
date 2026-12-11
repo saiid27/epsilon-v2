@@ -47,6 +47,13 @@ Deno.serve(async (req) => {
     const ids: string[] = Array.isArray(body.user_ids) ? body.user_ids : [];
     const title = String(body.title ?? '');
     const text = String(body.body ?? '');
+    // Optional extra data for the app (all values must be strings for FCM).
+    const data: Record<string, string> = {};
+    if (body.data && typeof body.data === 'object') {
+      for (const [k, v] of Object.entries(body.data)) data[k] = String(v);
+    }
+    // {name} in the title or text becomes the student's first name.
+    const personal = title.includes('{name}') || text.includes('{name}');
     if (ids.length === 0 || !title) {
       return Response.json({ sent: 0, failed: 0 });
     }
@@ -54,12 +61,22 @@ Deno.serve(async (req) => {
     const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
     const { data: rows, error } = await supabase
       .from('users')
-      .select('push_token')
+      .select('push_token, name')
       .in('id', ids)
       .neq('push_token', '');
     if (error) throw error;
-    const tokens = [...new Set((rows ?? []).map((r) => r.push_token as string))].filter(Boolean);
+    // One message per device, with that student's first name.
+    const byToken = new Map<string, string>();
+    for (const r of rows ?? []) {
+      const t = String(r.push_token ?? '');
+      if (t && !byToken.has(t)) {
+        byToken.set(t, String(r.name ?? '').trim().split(/\s+/)[0] ?? '');
+      }
+    }
+    const tokens = [...byToken.keys()];
     if (tokens.length === 0) return Response.json({ sent: 0, failed: 0 });
+    const fill = (v: string, name: string) =>
+      personal ? v.replaceAll('{name}', name || 'بطل').replace(/\s+([،,!؟?])/g, '$1') : v;
 
     const sa: ServiceAccount = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
     const access = await googleAccessToken(sa);
@@ -67,7 +84,8 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     let failed = 0;
-    for (const token of tokens) {
+    const sendOne = async (token: string) => {
+      const name = byToken.get(token) ?? '';
       const res = await fetch(url, {
         method: 'POST',
         headers: {
@@ -77,13 +95,18 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           message: {
             token,
-            notification: { title, body: text },
+            notification: { title: fill(title, name), body: fill(text, name) },
+            ...(Object.keys(data).length ? { data } : {}),
             android: { priority: 'high' },
           },
         }),
       });
       if (res.ok) sent++;
       else failed++;
+    };
+    // A few at a time, so a large class does not hit the time limit.
+    for (let i = 0; i < tokens.length; i += 10) {
+      await Promise.all(tokens.slice(i, i + 10).map(sendOne));
     }
     return Response.json({ sent, failed });
   } catch (e) {
