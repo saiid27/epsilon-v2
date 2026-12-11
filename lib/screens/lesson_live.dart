@@ -119,20 +119,27 @@ class _LessonScreenState extends State<LessonScreen> {
                 GestureDetector(
                   onTap: lesson.url.isEmpty ? null : () => play(lesson),
                   child: Container(
-                    height: 205,
+                    height: 220,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF2649AA), Eps.blue],
+                        colors: [Color(0xFF1769FF), Color(0xFF0D47A1)],
                       ),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x1A1769FF),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        for (final d in [190.0, 120.0])
+                        for (final d in [200.0, 130.0])
                           Container(
                             width: d,
                             height: d,
@@ -140,6 +147,7 @@ class _LessonScreenState extends State<LessonScreen> {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: const Color(0x22FFFFFF),
+                                width: 2,
                               ),
                               color: const Color(0x0DFFFFFF),
                             ),
@@ -152,36 +160,31 @@ class _LessonScreenState extends State<LessonScreen> {
                             fontStyle: FontStyle.italic,
                             fontSize: 56,
                             color: Colors.white,
-                          ),
-                        ),
-                        const Positioned(
-                          left: 33,
-                          top: 26,
-                          child: Text(
-                            'ƒ(x)',
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                              fontFamily: 'serif',
-                              fontStyle: FontStyle.italic,
-                              fontSize: 20,
-                              color: Color(0xFFF4C737),
-                            ),
+                            height: 1,
                           ),
                         ),
                         if (lesson.url.isNotEmpty)
                           Positioned(
-                            right: 22,
+                            right: 20,
                             bottom: 20,
                             child: Container(
-                              width: 40,
-                              height: 40,
+                              width: 48,
+                              height: 48,
                               decoration: const BoxDecoration(
                                 color: Colors.white,
                                 shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x2A1769FF),
+                                    blurRadius: 8,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                               ),
                               child: const Icon(
                                 Icons.play_arrow_rounded,
-                                color: Eps.blue,
+                                color: Color(0xFF1769FF),
+                                size: 24,
                               ),
                             ),
                           ),
@@ -189,7 +192,150 @@ class _LessonScreenState extends State<LessonScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: 18),
+                // Résumés PDF Card
+                if (lesson.pdfUrl.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE6EBF2)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0A1769FF),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: GestureDetector(
+                      onTap: () => pushPage(
+                        context,
+                        SecureContentViewerPage(
+                          title: '${lesson.title} - ملخص',
+                          url: lesson.pdfUrl,
+                          kind: SecureContentKind.pdf,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F1FF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.description_rounded,
+                              color: Color(0xFF1769FF),
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Résumés PDF',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF172B4D),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'ملخص الدرس كاملاً بصيغة PDF',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFF8794A8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF1769FF),
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                // Exercices + Corrigés Card
+                if (learn.exercisesFor(lesson.id).isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE6EBF2)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0A1769FF),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: GestureDetector(
+                      onTap: () => setState(() {}),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F1FF),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(
+                              Icons.edit_rounded,
+                              color: Color(0xFF1769FF),
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Exercices + Corrigés',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF172B4D),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    color: Color(0xFF8794A8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: Color(0xFF1769FF),
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: EpsBadge(
@@ -274,22 +420,7 @@ class _LessonScreenState extends State<LessonScreen> {
                   const SizedBox(height: 9),
                   const FreeUpsell(),
                 ],
-                if (lesson.pdfUrl.isNotEmpty) ...[
-                  const SizedBox(height: 9),
-                  EpsPrimaryButton(
-                    label: 'ملخص الدرس PDF',
-                    icon: Icons.description_outlined,
-                    onPressed: () => pushPage(
-                      context,
-                      SecureContentViewerPage(
-                        title: lesson.title,
-                        url: lesson.pdfUrl,
-                        kind: SecureContentKind.pdf,
-                      ),
-                    ),
-                  ),
-                ],
-                // Files the admin linked to this video, shown under the PDF.
+                // Files the admin linked to this video.
                 if (subscribed) LessonAttachments(lessonId: lesson.id),
               ],
             ),

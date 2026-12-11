@@ -1,6 +1,12 @@
 part of '../main.dart';
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
+/// Generate a short ID for a user (e.g., "ST#A2F5")
+String _generateShortUserId(String userId) {
+  final hex = userId.hashCode.abs().toRadixString(16).toUpperCase();
+  return 'ST#${hex.padLeft(4, '0').substring(0, 4)}';
+}
+
 /// The chat group of one subject, like a WhatsApp group. The teacher posts
 /// text and images, and can lock the group; students ask while it is open.
 /// The chat screen: applies the chosen look (colours and font) to everything in it.
@@ -156,7 +162,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       onTap: () => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(m.senderName),
+          title: Text('${m.senderName} (${_generateShortUserId(m.senderId)})'),
           content: Text(m.body.isNotEmpty ? m.body : preview),
         ),
       ),
@@ -177,7 +183,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr(tr('رسالة مثبتة • ${m.senderName}', 'Message épinglé • ${m.senderName}'), 'Message épinglé • ${m.senderName}'),
+                    tr(tr('رسالة مثبتة • ${m.senderName} (${_generateShortUserId(m.senderId)})', 'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})'), 'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})'),
                     style: TextStyle(
                       fontSize: 11,
                       color: _accent,
@@ -203,12 +209,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   /// recent photos and videos from the phone's gallery.
   void pickAttachment() {
     final options = <_AttachOption>[
-      _AttachOption(
-        icon: Icons.contacts_rounded,
-        color: Color(0xFF1769FF),
-        label: tr('جهة اتصال', 'Contact'),
-        onTap: shareContact,
-      ),
+      // TODO: Fix flutter_contacts bug - disabled temporarily
+      // _AttachOption(
+      //   icon: Icons.contacts_rounded,
+      //   color: Color(0xFF1769FF),
+      //   label: tr('جهة اتصال', 'Contact'),
+      //   onTap: shareContact,
+      // ),
       _AttachOption(
         icon: Icons.location_on_rounded,
         color: Color(0xFF16A34A),
@@ -1739,7 +1746,7 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            replyingTo!.senderName,
+                            '${replyingTo!.senderName} (${_generateShortUserId(replyingTo!.senderId)})',
                             style: TextStyle(
                               color: _accent,
                               fontSize: 12,
@@ -2035,7 +2042,7 @@ class _Bubble extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  quoted!.senderName,
+                                  '${quoted!.senderName} (${_generateShortUserId(quoted!.senderId)})',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
@@ -2062,7 +2069,7 @@ class _Bubble extends StatelessWidget {
                           Padding(
                             padding: EdgeInsets.only(bottom: 2),
                             child: Text(
-                              message.senderName,
+                              '${message.senderName} (${_generateShortUserId(message.senderId)})',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,

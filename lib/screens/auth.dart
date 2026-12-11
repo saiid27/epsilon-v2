@@ -880,7 +880,12 @@ class _RegisterCardState extends State<RegisterCard> {
     super.dispose();
   }
 
-  bool get nameInvalid => nameController.text.trim().isEmpty;
+  bool get nameInvalid {
+    final name = nameController.text.trim();
+    if (name.isEmpty) return true;
+    // Check if name contains only letters and spaces (no numbers)
+    return RegExp(r'[0-9]').hasMatch(name);
+  }
   bool get phoneInvalid => phoneController.text.trim().length != 8;
   bool get passwordInvalid => passwordController.text.length < 6;
   bool get confirmInvalid =>
@@ -976,7 +981,11 @@ class _RegisterCardState extends State<RegisterCard> {
           hint: tr('مثال: محمد الأمين', 'Exemple : Mohamed El Amine'),
           textInputAction: TextInputAction.next,
           leading: const Icon(Icons.person_outline_rounded),
-          error: submitted && nameInvalid ? tr('الاسم الكامل مطلوب', 'Le nom complet est requis') : null,
+          error: submitted && nameInvalid
+              ? (RegExp(r'[0-9]').hasMatch(nameController.text.trim())
+                  ? tr('الاسم لا يجب أن يحتوي على أرقام', 'Le nom ne doit pas contenir de chiffres')
+                  : tr('الاسم الكامل مطلوب', 'Le nom complet est requis'))
+              : null,
         ),
         AuthLabel(tr('رقم الهاتف', 'Numéro de téléphone'), top: 7),
         EpsPhoneField(
