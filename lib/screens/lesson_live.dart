@@ -218,7 +218,7 @@ class _LessonScreenState extends State<LessonScreen> {
                       onTap: () => openLessonFile(
                         context,
                         '${lesson.title} - Résumés',
-                        lesson.resumesPdfUrl,
+                        learn.resumeUrlFor(lesson),
                       ),
                       child: Row(
                         children: [
@@ -250,7 +250,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  lesson.resumesPdfUrl.isEmpty
+                                  learn.resumeUrlFor(lesson).isEmpty
                                       ? 'لم يُرفع بعد'
                                       : 'ملخص الدرس كاملاً',
                                   style: const TextStyle(
@@ -292,7 +292,7 @@ class _LessonScreenState extends State<LessonScreen> {
                       onTap: () => openLessonFile(
                         context,
                         '${lesson.title} - Exercices',
-                        lesson.exercisesUrl,
+                        learn.exercisesUrlFor(lesson),
                       ),
                       child: Row(
                         children: [
@@ -324,7 +324,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  lesson.exercisesUrl.isNotEmpty
+                                  learn.exercisesUrlFor(lesson).isNotEmpty
                                       ? 'تمارين مختارة محلولة'
                                       : 'لم يُرفع بعد',
                                   style: const TextStyle(

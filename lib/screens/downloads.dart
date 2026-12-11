@@ -587,6 +587,9 @@ class _LessonOfflineBarState extends State<LessonOfflineBar> {
 
   EpsLesson get lesson => widget.lesson;
 
+  String get resumeUrl => LearnScope.read(context).resumeUrlFor(lesson);
+  String get exercisesUrl => LearnScope.read(context).exercisesUrlFor(lesson);
+
   bool get videoDownloadable {
     final u = lesson.url.trim();
     return u.isNotEmpty &&
@@ -602,8 +605,8 @@ class _LessonOfflineBarState extends State<LessonOfflineBar> {
 
   Future<void> check() async {
     final v = await VideoDownloads.localPathFor(lesson.id);
-    final r = await AppDownloads.localFor(lesson.resumesPdfUrl);
-    final x = await AppDownloads.localFor(lesson.exercisesUrl);
+    final r = await AppDownloads.localFor(resumeUrl);
+    final x = await AppDownloads.localFor(exercisesUrl);
     if (!mounted) return;
     setState(() {
       videoSaved = v != null;
@@ -771,18 +774,18 @@ class _LessonOfflineBarState extends State<LessonOfflineBar> {
                 label: 'Résumés',
                 saved: resumeSaved,
                 busy: busyFile == 'Résumés',
-                onTap: lesson.resumesPdfUrl.isEmpty
+                onTap: resumeUrl.isEmpty
                     ? null
-                    : () => downloadFile('Résumés', lesson.resumesPdfUrl),
+                    : () => downloadFile('Résumés', resumeUrl),
               ),
               const SizedBox(width: 6),
               chip(
                 label: 'Exercices',
                 saved: exercisesSaved,
                 busy: busyFile == 'Exercices',
-                onTap: lesson.exercisesUrl.isEmpty
+                onTap: exercisesUrl.isEmpty
                     ? null
-                    : () => downloadFile('Exercices', lesson.exercisesUrl),
+                    : () => downloadFile('Exercices', exercisesUrl),
               ),
             ],
           ),
