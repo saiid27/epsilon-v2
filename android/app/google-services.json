@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "28025808947",
+    "project_id": "epsilon-education-5160c",
+    "storage_bucket": "epsilon-education-5160c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:28025808947:android:1b2796157f0e5269161b46",
+        "android_client_info": {
+          "package_name": "com.epsilon.education"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD56cbf_E8S4PmO_sTstPlnn2DdfkIiFIQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
