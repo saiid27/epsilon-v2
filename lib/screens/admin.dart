@@ -1084,7 +1084,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     String folder,
     String done,
   ) async {
-    final picked = await NativeFilePicker.pickPdf();
+    final picked = await NativeFilePicker.pickPdfOrImage();
     if (picked == null) return;
     await run(() async {
       final bytes =
@@ -1136,8 +1136,8 @@ class _AdminConsoleState extends State<AdminConsole> {
       ),
       IconButton(
         tooltip: '${l['pdf_url'] ?? ''}'.isEmpty
-            ? 'رفع ملخص الدرس PDF'
-            : 'استبدال ملخص الدرس PDF',
+            ? 'رفع ملخص الدرس (PDF أو صورة)'
+            : 'استبدال ملخص الدرس (PDF أو صورة)',
         icon: Icon(
           Icons.picture_as_pdf_rounded,
           size: 19,
@@ -1148,8 +1148,8 @@ class _AdminConsoleState extends State<AdminConsole> {
       ),
       IconButton(
         tooltip: '${l['exercises_url'] ?? ''}'.isEmpty
-            ? 'رفع التمارين المحلولة PDF'
-            : 'استبدال التمارين المحلولة PDF',
+            ? 'رفع التمارين المحلولة (PDF أو صورة)'
+            : 'استبدال التمارين المحلولة (PDF أو صورة)',
         icon: Icon(
           Icons.assignment_turned_in_rounded,
           size: 19,
