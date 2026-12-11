@@ -402,10 +402,13 @@ class EpsChatGroup {
       starred = _bool(r['starred']),
       pinnedId = r['pinned_message_id'] as String?,
       description = _str(r['description']),
-      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']);
+      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']),
+      teacherIds = _strings(r['teacher_ids']);
 
   final String id;
   final String subjectId;
+  // Teachers the admin linked to this group, besides the subject's teacher.
+  final List<String> teacherIds;
   // The name the admin or the teacher gave the group.
   final String name;
   // The subscription price of this group, set by the admin.

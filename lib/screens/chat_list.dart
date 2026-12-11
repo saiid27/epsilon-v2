@@ -78,8 +78,10 @@ List<EpsChatGroup> visibleChatGroups(
 
     return [
       for (final g in learn.chatGroups)
-        if (learn.subjectById(g.subjectId) case final subject?)
-          if (isMySubject(subject)) g,
+        if ((userId != null && g.teacherIds.contains(userId)) ||
+            (learn.subjectById(g.subjectId) != null &&
+                isMySubject(learn.subjectById(g.subjectId)!)))
+          g,
     ];
   }
   // A section counts for a student who has a subscription in it.

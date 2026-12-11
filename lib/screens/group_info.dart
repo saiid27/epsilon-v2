@@ -23,7 +23,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   late EpsChatGroup group = widget.group;
   List<({String id, String name, String photo, String username})> members = [];
   Set<String> online = {};
-  EpsStudentInfo? teacherInfo;
+  Map<String, EpsStudentInfo> teacherInfos = {};
   bool loading = true;
   bool searching = false;
   String messageQuery = '';
@@ -50,15 +50,22 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     try {
       members = await learn.repo.groupMembers(group.id, group.subjectId);
       online = await learn.repo.onlineUserIds(group.id);
-      final teacherId = learn.subjectById(group.subjectId)?.teacherId;
-      if (teacherId != null && teacherId.isNotEmpty) {
-        teacherInfo = (await learn.repo.studentInfo([teacherId]))[teacherId];
+      final ids = teacherIdsOf(group);
+      if (ids.isNotEmpty) {
+        teacherInfos = await learn.repo.studentInfo(ids);
       }
     } on Object {
       members = [];
     }
     if (mounted) setState(() => loading = false);
   }
+
+  /// The subject's teacher, then the teachers the admin linked to the group.
+  List<String> teacherIdsOf(EpsChatGroup g) => {
+    if ((learn.subjectById(g.subjectId)?.teacherId ?? '').isNotEmpty)
+      learn.subjectById(g.subjectId)!.teacherId!,
+    ...g.teacherIds,
+  }.toList();
 
   Future<void> refreshGroup() async {
     try {
@@ -135,8 +142,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final teacherId = learn.subjectById(group.subjectId)?.teacherId;
-    final teacher = learn.teachers.where((t) => t.id == teacherId).firstOrNull;
+    final teachers = [
+      for (final id in teacherIdsOf(group))
+        if (learn.teachers.where((t) => t.id == id).firstOrNull case final t?)
+          (id: t.id, name: t.name),
+    ];
     final media = widget.messages;
     final images = media.where((m) => m.imageUrl.isNotEmpty).toList();
     final files = media.where((m) => m.fileUrl.isNotEmpty).toList();
@@ -293,7 +303,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 height: 460,
                 child: TabBarView(
                   children: [
-                    _membersTab(teacher?.id, teacher?.name),
+                    _membersTab(teachers),
                     _mediaTab(images, files, voices, videos),
                     _settingsTab(),
                   ],
@@ -306,19 +316,23 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     );
   }
 
-  Widget _membersTab(String? teacherId, String? teacherName) {
+  Widget _membersTab(List<({String id, String name})> teachers) {
     final q = memberQuery.trim();
+    final teacherIds = {for (final t in teachers) t.id};
     final list = members
-        .where((m) => m.id != teacherId && (q.isEmpty || m.name.contains(q)))
+        .where(
+          (m) => !teacherIds.contains(m.id) && (q.isEmpty || m.name.contains(q)),
+        )
         .toList();
-    final showTeacher =
-        teacherId != null &&
-        (teacherName ?? '').isNotEmpty &&
-        (q.isEmpty || teacherName!.contains(q));
-    final total = members.length + (teacherId == null ? 0 : 1);
+    final shownTeachers = [
+      for (final t in teachers)
+        if (t.name.isNotEmpty && (q.isEmpty || t.name.contains(q))) t,
+    ];
+    final showTeacher = shownTeachers.isNotEmpty;
+    final total = list.length + teachers.length;
     final onlineCount =
-        members.where((m) => online.contains(m.id)).length +
-        (teacherId != null && online.contains(teacherId) ? 1 : 0);
+        list.where((m) => online.contains(m.id)).length +
+        teachers.where((t) => online.contains(t.id)).length;
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       children: [
@@ -349,18 +363,18 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             padding: EdgeInsets.all(16),
             child: Center(child: CircularProgressIndicator()),
           ),
-        if (showTeacher)
+        for (final t in shownTeachers)
           ListTile(
             leading: _OnlineAvatar(
-              name: teacherName!,
-              photo: teacherInfo?.photo ?? '',
-              online: online.contains(teacherId),
+              name: t.name,
+              photo: teacherInfos[t.id]?.photo ?? '',
+              online: online.contains(t.id),
             ),
             title: Text(
-              teacherName,
+              t.name,
               style: TextStyle(color: chatLook.value.text),
             ),
-            subtitle: _usernameText(teacherInfo?.username ?? ''),
+            subtitle: _usernameText(teacherInfos[t.id]?.username ?? ''),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
