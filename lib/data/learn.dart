@@ -219,6 +219,8 @@ class EpsLesson {
       unit = _str(r['unit']),
       duration = _str(r['duration']),
       pdfUrl = _str(r['pdf_url']),
+      resumesPdfUrl = _str(r['resumes_pdf_url']),
+      exercisesUrl = _str(r['exercises_url']),
       isFree = _bool(r['is_free']),
       description = _str(r['description']),
       keyIdea = _str(r['key_idea']),
@@ -236,6 +238,8 @@ class EpsLesson {
   final String unit;
   final String duration;
   final String pdfUrl;
+  final String resumesPdfUrl;
+  final String exercisesUrl;
   final bool isFree;
   final String description;
   final String keyIdea;

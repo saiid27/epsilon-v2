@@ -497,6 +497,8 @@ class Lesson {
     required this.subject,
     required this.createdAt,
     this.isPublished = true,
+    this.resumesPdfUrl = '',
+    this.exercisesUrl = '',
   });
 
   final String id;
@@ -508,6 +510,8 @@ class Lesson {
   final String subject;
   final DateTime createdAt;
   bool isPublished;
+  String resumesPdfUrl;
+  String exercisesUrl;
 }
 
 class GuestContentItem {
@@ -13572,13 +13576,325 @@ class _SecureVideoPageState extends State<SecureVideoPage> {
             ),
           );
         }
-        return SecureContentViewerPage(
+        return LessonDetailPage(
+          lessonId: widget.lesson.id,
           title: widget.lesson.title,
-          url: widget.lesson.url,
-          kind: SecureContentKind.video,
+          videoUrl: widget.lesson.url,
+          resumesPdfUrl: widget.lesson.resumesPdfUrl,
+          exercisesUrl: widget.lesson.exercisesUrl,
           localPath: snapshot.data,
         );
       },
+    );
+  }
+}
+
+/// New lesson detail page with video + resumes + exercises
+class LessonDetailPage extends StatefulWidget {
+  const LessonDetailPage({
+    required this.lessonId,
+    required this.title,
+    required this.videoUrl,
+    required this.resumesPdfUrl,
+    required this.exercisesUrl,
+    this.localPath,
+    super.key,
+  });
+
+  final String lessonId;
+  final String title;
+  final String videoUrl;
+  final String resumesPdfUrl;
+  final String exercisesUrl;
+  final String? localPath;
+
+  @override
+  State<LessonDetailPage> createState() => _LessonDetailPageState();
+}
+
+class _LessonDetailPageState extends State<LessonDetailPage> {
+  late final String contentUrl;
+  late final bool useNativeVideo;
+  WebViewController? controller;
+
+  @override
+  void initState() {
+    super.initState();
+    contentUrl = toVideoViewerUrl(widget.videoUrl);
+    useNativeVideo = isDirectVideoUrl(contentUrl);
+    if (useNativeVideo || kIsWeb) {
+      return;
+    }
+
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      );
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
+
+    final webController = WebViewController.fromPlatformCreationParams(params)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white);
+
+    if (webController.platform is AndroidWebViewController) {
+      (webController.platform as AndroidWebViewController)
+          .setMediaPlaybackRequiresUserGesture(false);
+    }
+
+    webController.loadRequest(Uri.parse(contentUrl));
+    controller = webController;
+  }
+
+  @override
+  void dispose() {
+    controller?.clearCache();
+    super.dispose();
+  }
+
+  void _openFile(String url, String fileName) {
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذا الملف غير متوفر حالياً')),
+      );
+      return;
+    }
+    _launchUrl(url);
+  }
+
+  Future<void> _launchUrl(String url) async {
+    if (await canLaunchUrl(Uri.parse(url))) {
+      await launchUrl(Uri.parse(url));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: EpsilonAppBar(title: widget.title, showLogout: false),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          // Video player
+          if (useNativeVideo || kIsWeb)
+            _VideoPlayerWidget(
+              url: contentUrl,
+              localPath: widget.localPath,
+            )
+          else if (controller != null)
+            SizedBox(
+              height: 300,
+              child: WebViewWidget(controller: controller!),
+            )
+          else
+            SizedBox(
+              height: 300,
+              child: Container(
+                color: Colors.grey[200],
+                child: const Center(
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+
+          // Resumes PDF Card
+          if (widget.resumesPdfUrl.isNotEmpty)
+            _FileCard(
+              icon: Icons.picture_as_pdf_rounded,
+              title: 'Resumes PDF',
+              subtitle: 'Téléchargez les résumés du cours',
+              onTap: () => _openFile(widget.resumesPdfUrl, 'resumes.pdf'),
+            ),
+          if (widget.resumesPdfUrl.isNotEmpty) const SizedBox(height: 12),
+
+          // Exercises Card
+          if (widget.exercisesUrl.isNotEmpty)
+            _FileCard(
+              icon: Icons.assignment_turned_in_rounded,
+              title: 'Exercices + Corriger sur le cour',
+              subtitle: 'Entraînez-vous et vérifiez vos réponses',
+              onTap: () => _openFile(widget.exercisesUrl, 'exercices.pdf'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoPlayerWidget extends StatefulWidget {
+  const _VideoPlayerWidget({
+    required this.url,
+    this.localPath,
+  });
+
+  final String url;
+  final String? localPath;
+
+  @override
+  State<_VideoPlayerWidget> createState() => __VideoPlayerWidgetState();
+}
+
+class __VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
+  late VideoPlayerController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.localPath != null) {
+      _controller = VideoPlayerController.file(File(widget.localPath!));
+    } else {
+      _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    }
+    _controller.initialize().then((_) {
+      setState(() {});
+      _controller.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: _controller.value.isInitialized
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(_controller),
+                  if (!_controller.value.isPlaying)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow,
+                        color: Colors.white,
+                        size: 50,
+                      ),
+                    ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: VideoProgressIndicator(
+                      _controller,
+                      allowScrubbing: true,
+                    ),
+                  ),
+                ],
+              )
+            : Container(
+                color: Colors.grey[200],
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+      ),
+    );
+  }
+}
+
+class _FileCard extends StatelessWidget {
+  const _FileCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE3EAF7)),
+            gradient: LinearGradient(
+              colors: [
+                Colors.white,
+                Colors.blue.withOpacity(0.03),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.blue.withOpacity(0.1),
+                      Colors.blue.withOpacity(0.05),
+                    ],
+                  ),
+                ),
+                child: Icon(icon, color: Colors.blue, size: 28),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1B2A4E),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF6B7A90),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.arrow_forward_ios,
+                    color: Colors.white, size: 18),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
