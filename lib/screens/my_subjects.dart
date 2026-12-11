@@ -939,7 +939,7 @@ class LessonRow extends StatelessWidget {
                     () => openLessonFile(
                       context,
                       '${lesson.title} - Résumés',
-                      lesson.resumesPdfUrl,
+                      learn.resumeUrlFor(lesson),
                     ),
                   ),
                 ),
@@ -954,7 +954,7 @@ class LessonRow extends StatelessWidget {
                     () => openLessonFile(
                       context,
                       '${lesson.title} - Exercices',
-                      lesson.exercisesUrl,
+                      learn.exercisesUrlFor(lesson),
                     ),
                   ),
                 ),

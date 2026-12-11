@@ -266,6 +266,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     // الدفع والاشتراكات
     ('طلبات الدفع', Icons.credit_card_outlined),
     ('طلبات الخدمات', Icons.receipt_rounded),
+    ('المشتركون', Icons.card_membership_rounded),
     ('كل الأسعار', Icons.price_change_outlined),
     ('طرق الدفع', Icons.account_balance_wallet_outlined),
     ('المصاريف', Icons.payments_outlined),
@@ -384,6 +385,101 @@ class _AdminConsoleState extends State<AdminConsole> {
       });
     }
   }
+
+  /// A page shown inside the content area. Its own pushes stay there too,
+  /// so the menu stays visible.
+  Widget embedded(String key, Widget page) => ClipRect(
+    child: Navigator(
+      key: ValueKey('admin-page-$key'),
+      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => page),
+    ),
+  );
+
+  /// A list of rows from this console's data, with pull to refresh.
+  Widget listPage(List<Widget> children) => RefreshIndicator(
+    onRefresh: load,
+    child: ListView(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+      children: children,
+    ),
+  );
+
+  /// Several parts of one menu item, as tabs.
+  Widget tabs(String key, List<(String, Widget)> parts) => DefaultTabController(
+    key: ValueKey('admin-tabs-$key'),
+    length: parts.length,
+    child: Column(
+      children: [
+        TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          labelColor: Eps.blue,
+          unselectedLabelColor: Eps.muted,
+          indicatorColor: Eps.blue,
+          tabs: [for (final p in parts) Tab(text: p.$1)],
+        ),
+        Expanded(child: TabBarView(children: [for (final p in parts) p.$2])),
+      ],
+    ),
+  );
+
+  /// The content of a menu item, matched by its label so the page always
+  /// fits the item pressed whatever the menu order. Items that are a page of
+  /// their own open directly, with no extra button to press.
+  Widget sectionBody(String label, bool wide) => switch (label) {
+    'نظرة عامة' => listPage(overview(wide)),
+    'المواد' => listPage(subjects()),
+    'الأساتذة' => tabs(label, [
+      ('حسابات الأساتذة', embedded('teachers', const AdminTeachersPage())),
+      ('الملف الذي يراه الطلاب', listPage(teachers())),
+    ]),
+    'الدروس' => listPage(lessons()),
+    'البث المباشر' => listPage(live()),
+    'طلبات الدفع' => listPage(payments()),
+    'طلبات الخدمات' => tabs(label, [
+      (
+        'المجموعات والباقات',
+        embedded('payment-requests', const AdminPaymentRequests()),
+      ),
+      (
+        'المساعد الذكي',
+        embedded('assistant-requests', const AssistantRequestsAdmin()),
+      ),
+    ]),
+    'كل الأسعار' => tabs(label, [
+      ('الأسعار', embedded('prices', const AdminAllPrices())),
+      ('خطط الاشتراك', listPage(plans())),
+    ]),
+    'المشتركون' => embedded(label, const AdminSubscribersPage()),
+    'طرق الدفع' => embedded(label, const AdminPaymentSettingsPage()),
+    'المصاريف' => embedded(label, const AdminExpensesPage()),
+    'إعدادات التطبيق' => embedded(label, const AdminAppSettings()),
+    'صلاحيات الإدارة' =>
+      StoreScope.of(context).currentAdminIsDeveloper
+          ? embedded(label, const AdminAccessPage())
+          : listPage(const [
+              Text(
+                'هذه الصفحة متاحة لحساب المطوّر فقط.',
+                style: TextStyle(color: Eps.muted),
+              ),
+            ]),
+    'حسابات الطلاب' => listPage(students()),
+    'الاختبارات' => listPage(quizzes()),
+    'ملفات المواد' => tabs(label, [
+      ('المرفقات', embedded('attachments', const AdminAttachments())),
+      ('ملفات PDF العامة', listPage(pdfs())),
+    ]),
+    'الإعلانات' => listPage(announcements()),
+    'ملفات الطلاب' => listPage(studentFilesReview()),
+    'الذكاء الاصطناعي' => embedded(label, const AdminAiOps()),
+    'الأقسام' => embedded(label, const AdminSections()),
+    'مجموعات الدردشة' => embedded(label, const ChatListScreen()),
+    'تقييمات الطلاب' => embedded(label, const AdminReviews()),
+    'إدارة المجموعات' => embedded(label, const AdminGroups()),
+    'تسجيل الطلاب' => embedded(label, const AdminRegistrationsPage()),
+    'الطلاب الحضوريون' => embedded(label, const AdminCenterStudentsPage()),
+    _ => listPage(overview(wide)),
+  };
 
   List<Map<String, dynamic>> rows(String key) => data[key] ?? const [];
 
@@ -641,161 +737,7 @@ class _AdminConsoleState extends State<AdminConsole> {
                     ],
                   ),
                 )
-              : RefreshIndicator(
-                  onRefresh: load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-                    // Matched by the menu label, so the page always
-                    // fits the item pressed whatever the menu order.
-                    children: switch (sections[section].$1) {
-                      'نظرة عامة' => overview(wide),
-                      'المواد' => subjects(),
-                      'الأساتذة' => [
-                        _openPage(
-                          context,
-                          'حسابات دخول الأساتذة وربطهم بالمواد',
-                          const AdminTeachersPage(),
-                        ),
-                        const SizedBox(height: 18),
-                        const Text(
-                          'الملف الذي يراه الطلاب',
-                          style: TextStyle(fontSize: 15, color: Eps.ink),
-                        ),
-                        const SizedBox(height: 8),
-                        ...teachers(),
-                      ],
-                      'الدروس' => lessons(),
-                      'البث المباشر' => live(),
-                      'طلبات الدفع' => payments(),
-                      'طلبات الخدمات' => [
-                        _openPage(
-                          context,
-                          'طلبات المجموعات والباقات',
-                          const AdminPaymentRequests(),
-                        ),
-                        const SizedBox(height: 10),
-                        _openPage(
-                          context,
-                          'طلبات باقات المساعد الذكي',
-                          const AssistantRequestsAdmin(),
-                        ),
-                      ],
-                      'كل الأسعار' => [
-                        _openPage(
-                          context,
-                          'أسعار الأقسام والمواد والمجموعات والمساعد',
-                          const AdminAllPrices(),
-                        ),
-                        const SizedBox(height: 18),
-                        const Text(
-                          'خطط الاشتراك (المدة والتخفيض)',
-                          style: TextStyle(fontSize: 15, color: Eps.ink),
-                        ),
-                        const SizedBox(height: 8),
-                        ...plans(),
-                      ],
-                      'طرق الدفع' => [
-                        _openPage(
-                          context,
-                          'طرق الدفع وأرقامها',
-                          const AdminPaymentSettingsPage(),
-                        ),
-                      ],
-                      'المصاريف' => [
-                        _openPage(
-                          context,
-                          'المصاريف',
-                          const AdminExpensesPage(),
-                        ),
-                      ],
-                      'إعدادات التطبيق' => [
-                        _openPage(
-                          context,
-                          'إعدادات التطبيق',
-                          const AdminAppSettings(),
-                        ),
-                      ],
-                      'صلاحيات الإدارة' => [
-                        if (StoreScope.of(context).currentAdminIsDeveloper)
-                          _openPage(
-                            context,
-                            'صلاحيات الإدارة',
-                            const AdminAccessPage(),
-                          )
-                        else
-                          const Text(
-                            'هذه الصفحة متاحة لحساب المطوّر فقط.',
-                            style: TextStyle(color: Eps.muted),
-                          ),
-                      ],
-                      'حسابات الطلاب' => students(),
-                      'الاختبارات' => quizzes(),
-                      'ملفات المواد' => [
-                        _openPage(
-                          context,
-                          'المرفقات: ملفات وصور مربوطة بمادة أو درس',
-                          const AdminAttachments(),
-                        ),
-                        const SizedBox(height: 18),
-                        const Text(
-                          'ملفات PDF العامة للمواد',
-                          style: TextStyle(fontSize: 15, color: Eps.ink),
-                        ),
-                        const SizedBox(height: 8),
-                        ...pdfs(),
-                      ],
-                      'الإعلانات' => announcements(),
-                      'ملفات الطلاب' => studentFilesReview(),
-                      'الذكاء الاصطناعي' => [
-                        _openPage(
-                          context,
-                          'الذكاء الاصطناعي',
-                          const AdminAiOps(),
-                        ),
-                      ],
-                      'الأقسام' => [
-                        _openPage(context, 'الأقسام', const AdminSections()),
-                      ],
-                      'مجموعات الدردشة' => [
-                        EpsPrimaryButton(
-                          label: 'مجموعات الدردشة',
-                          icon: Icons.forum_rounded,
-                          onPressed: () =>
-                              pushPage(context, const ChatListScreen()),
-                        ),
-                      ],
-                      'تقييمات الطلاب' => [
-                        _openPage(
-                          context,
-                          'تقييمات الطلاب',
-                          const AdminReviews(),
-                        ),
-                      ],
-                      'إدارة المجموعات' => [
-                        _openPage(
-                          context,
-                          'إدارة المجموعات',
-                          const AdminGroups(),
-                        ),
-                      ],
-                      'تسجيل الطلاب' => [
-                        _openPage(
-                          context,
-                          'تسجيل الطلاب',
-                          const AdminRegistrationsPage(),
-                        ),
-                      ],
-                      'الطلاب الحضوريون' => [
-                        _openPage(
-                          context,
-                          'الطلاب الحضوريون',
-                          const AdminCenterStudentsPage(),
-                        ),
-                      ],
-                      _ => overview(wide),
-                    },
-                  ),
-                ),
+              : sectionBody(sections[section].$1, wide),
         ),
       ],
     );
@@ -2114,7 +2056,14 @@ class _Sidebar extends StatefulWidget {
     (
       'الدفع والاشتراكات',
       Icons.payments_rounded,
-      ['طلبات الدفع', 'طلبات الخدمات', 'كل الأسعار', 'طرق الدفع', 'المصاريف'],
+      [
+        'طلبات الدفع',
+        'طلبات الخدمات',
+        'المشتركون',
+        'كل الأسعار',
+        'طرق الدفع',
+        'المصاريف',
+      ],
     ),
     (
       'الطلاب',

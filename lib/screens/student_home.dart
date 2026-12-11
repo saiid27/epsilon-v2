@@ -486,6 +486,7 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               const SizedBox(height: 3),
             ],
             const UniversityResultsCard(),
+            if (!kIsWeb) const DownloadsCard(),
             const SectionsCard(),
             const HomeToolsRow(),
             const ArchiveCard(),

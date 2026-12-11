@@ -310,8 +310,8 @@ class _SectionPackageCard extends StatelessWidget {
       statusColor = Eps.orangeInk;
     } else {
       status = tr(
-        '${formatMru(price)} MRU / شهر',
-        '${formatMru(price)} MRU / mois',
+        '${formatMru(price)} MRU / ${_per(feature)}',
+        '${formatMru(price)} MRU / ${_perFr(feature)}',
       );
       statusColor = Eps.blue;
     }
@@ -388,8 +388,8 @@ class _SectionPackageCard extends StatelessWidget {
             const SizedBox(height: 10),
             EpsPrimaryButton(
               label: tr(
-                'اشترك · ${formatMru(price)} MRU / شهر',
-                'S’abonner · ${formatMru(price)} MRU / mois',
+                'اشترك · ${formatMru(price)} MRU / ${_per(feature)}',
+                'S’abonner · ${formatMru(price)} MRU / ${_perFr(feature)}',
               ),
               icon: Icons.shopping_bag_outlined,
               color: Eps.navy,
@@ -612,8 +612,8 @@ class _SectionFeatureCheckoutScreenState
               ),
               Text(
                 tr(
-                  '${formatMru(widget.price)} MRU / شهر',
-                  '${formatMru(widget.price)} MRU / mois',
+                  '${formatMru(widget.price)} MRU / ${_per(widget.feature)}',
+                  '${formatMru(widget.price)} MRU / ${_perFr(widget.feature)}',
                 ),
                 style: const TextStyle(
                   fontSize: 13,
@@ -698,3 +698,11 @@ class SectionPdfsPage extends StatelessWidget {
     );
   }
 }
+
+/// Videos are a yearly subscription, the other packages (groups) monthly.
+bool _isYearlyFeature(String feature) =>
+    feature == 'videos' || feature == 'pkg_videos';
+
+String _per(String feature) => _isYearlyFeature(feature) ? 'سنة' : 'شهر';
+
+String _perFr(String feature) => _isYearlyFeature(feature) ? 'an' : 'mois';

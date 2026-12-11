@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:record/record.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -17,6 +18,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:pdfx/pdfx.dart' as pdfx;
 import 'package:share_plus/share_plus.dart' as share;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -56,6 +58,7 @@ part 'screens/checkout.dart';
 part 'screens/profile.dart';
 part 'screens/admin.dart';
 part 'screens/university_results.dart';
+part 'screens/downloads.dart';
 
 part 'screens/live_studio.dart';
 part 'screens/timetable.dart';
@@ -74,6 +77,7 @@ part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
 part 'screens/admin_student_profile.dart';
+part 'screens/admin_subscribers.dart';
 part 'screens/pdf_exams.dart';
 part 'screens/admin_exam_submissions.dart';
 part 'screens/feature_art.dart';
@@ -13680,7 +13684,6 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
     super.dispose();
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -13740,6 +13743,27 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
 /// Opens a lesson file (summary or exercises). Before the admin uploads it,
 /// the page opens empty with a short note.
 void openLessonFile(BuildContext context, String title, String url) {
+  if (url.trim().isNotEmpty && !kIsWeb) {
+    // A copy saved for offline use opens from the phone.
+    unawaited(
+      AppDownloads.localFor(url).then((local) {
+        if (!context.mounted) return;
+        if (local != null) {
+          unawaited(openAppDownload(context, local));
+        } else {
+          pushPage(
+            context,
+            SecureContentViewerPage(
+              title: title,
+              url: url,
+              kind: SecureContentKind.pdf,
+            ),
+          );
+        }
+      }),
+    );
+    return;
+  }
   if (url.trim().isNotEmpty) {
     pushPage(
       context,

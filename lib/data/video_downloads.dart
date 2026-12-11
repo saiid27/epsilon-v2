@@ -108,6 +108,7 @@ class VideoDownloads {
     required String subjectId,
     required DateTime? validUntil,
     String kind = 'lesson',
+    String title = '',
     void Function(double progress)? onProgress,
   }) async {
     final dir = await getApplicationSupportDirectory();
@@ -143,9 +144,29 @@ class VideoDownloads {
       'path': file.path,
       'subjectId': subjectId,
       'kind': kind,
+      'title': title,
+      'savedAt': DateTime.now().toIso8601String(),
       'validUntil': validUntil?.toIso8601String(),
     };
     await _saveIndex(index);
+  }
+
+  /// Every playable download (expired or missing files are dropped), newest
+  /// first, each with its id, file size and saved fields.
+  static Future<List<Map<String, dynamic>>> entries() async {
+    final index = await _index();
+    final now = DateTime.now();
+    final out = <Map<String, dynamic>>[];
+    for (final e in index.entries) {
+      final path = e.value['path'] as String? ?? '';
+      final file = File(path);
+      if (_expired(e.value, now) || !file.existsSync()) continue;
+      out.add({...e.value, 'id': e.key, 'size': file.lengthSync()});
+    }
+    out.sort(
+      (a, b) => '${b['savedAt'] ?? ''}'.compareTo('${a['savedAt'] ?? ''}'),
+    );
+    return out;
   }
 
   static Future<void> remove(String lessonId) async {

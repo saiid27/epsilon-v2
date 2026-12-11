@@ -1121,13 +1121,17 @@ class LearnRepository {
     ).map(EpsSectionFeatureSub.fromRow).toList();
   }
 
-  /// The admin accepts or rejects a package payment; an accepted one lasts a month.
+  /// The admin accepts or rejects a package payment. Videos last a year,
+  /// the other packages (groups...) a month.
   Future<void> reviewSectionFeature({
     required EpsSectionFeatureSub sub,
     required bool approve,
     String reason = '',
   }) {
     final now = DateTime.now().toUtc();
+    final months = sub.feature == 'videos' || sub.feature == 'pkg_videos'
+        ? 12
+        : 1;
     return client
         .from('section_feature_subscriptions')
         .update({
@@ -1138,7 +1142,7 @@ class LearnRepository {
           if (approve)
             'expires_at': DateTime(
               now.year,
-              now.month + 1,
+              now.month + months,
               now.day,
             ).toUtc().toIso8601String(),
         })
@@ -1685,6 +1689,17 @@ class LearnRepository {
         .from('lesson_attachments')
         .select()
         .eq('lesson_id', lessonId)
+        .order('sort_order')
+        .order('created_at'),
+  ).map(EpsAttachment.fromRow).toList();
+
+  /// Every file the admin attached to a lesson (students read them with the
+  /// lesson's Résumés / Exercices).
+  Future<List<EpsAttachment>> allLessonAttachments() async => _list(
+    await client
+        .from('lesson_attachments')
+        .select()
+        .not('lesson_id', 'is', null)
         .order('sort_order')
         .order('created_at'),
   ).map(EpsAttachment.fromRow).toList();
@@ -2976,6 +2991,45 @@ class LearnStore extends ChangeNotifier {
   // The assistant packages as the admin set them (empty: the built-in ones).
   List<Map<String, dynamic>> packageRows = [];
   Set<String> completedLessonIds = {};
+
+  /// Files the admin attached to lessons ("ربط ملف بالفيديو").
+  List<EpsAttachment> lessonAttachments = [];
+
+  static final _resumeTitle = RegExp(
+    r'r[ée]sum|ملخص|خلاصة|summary|cours',
+    caseSensitive: false,
+  );
+  static final _exercisesTitle = RegExp(
+    r'exerc|تمارين|تمرين|corrig|\btd\b|série|serie',
+    caseSensitive: false,
+  );
+
+  List<EpsAttachment> _filesOf(String lessonId) =>
+      lessonAttachments.where((a) => a.lessonId == lessonId).toList();
+
+  /// The lesson summary: the lesson's own file, else a file attached to the
+  /// lesson that looks like a summary (or any one that is not exercises).
+  String resumeUrlFor(EpsLesson lesson) {
+    if (lesson.resumesPdfUrl.isNotEmpty) return lesson.resumesPdfUrl;
+    final files = _filesOf(lesson.id);
+    return (files.where((a) => _resumeTitle.hasMatch(a.title)).firstOrNull ??
+                files
+                    .where((a) => !_exercisesTitle.hasMatch(a.title))
+                    .firstOrNull)
+            ?.url ??
+        '';
+  }
+
+  /// The lesson exercises: the lesson's own file, else an attached file that
+  /// looks like exercises.
+  String exercisesUrlFor(EpsLesson lesson) {
+    if (lesson.exercisesUrl.isNotEmpty) return lesson.exercisesUrl;
+    return _filesOf(
+          lesson.id,
+        ).where((a) => _exercisesTitle.hasMatch(a.title)).firstOrNull?.url ??
+        '';
+  }
+
   List<EpsExercise> exercises = [];
   List<EpsPdf> pdfs = [];
   List<EpsLiveSession> liveSessions = [];
@@ -3118,6 +3172,7 @@ class LearnStore extends ChangeNotifier {
         _optional(repo.groupSubscriptions(studentId: id), <EpsGroupSub>[]),
         _optional(repo.assistantPackageRows(), <Map<String, dynamic>>[]),
         _optional(repo.allSettings(), <String, String>{}),
+        _optional(repo.allLessonAttachments(), <EpsAttachment>[]),
       ]);
       profile = results[0] as EpsProfile?;
       // A student without a photo gets a random animated character once.
@@ -3157,6 +3212,7 @@ class LearnStore extends ChangeNotifier {
       groupSubs = results[18]! as List<EpsGroupSub>;
       packageRows = results[19]! as List<Map<String, dynamic>>;
       appSettings = results[20]! as Map<String, String>;
+      lessonAttachments = results[21]! as List<EpsAttachment>;
       universityResultsUrl =
           appSettings['universityResultsUrl']?.trim().isNotEmpty == true
           ? appSettings['universityResultsUrl']!.trim()
