@@ -221,7 +221,11 @@ class EpsLesson {
       unit = _str(r['unit']),
       duration = _str(r['duration']),
       pdfUrl = _str(r['pdf_url']),
-      resumesPdfUrl = _str(r['resumes_pdf_url']),
+      // The admin panel saves the lesson summary in pdf_url; resumes_pdf_url
+      // wins when set.
+      resumesPdfUrl = _str(r['resumes_pdf_url']).isNotEmpty
+          ? _str(r['resumes_pdf_url'])
+          : _str(r['pdf_url']),
       exercisesUrl = _str(r['exercises_url']),
       isFree = _bool(r['is_free']),
       description = _str(r['description']),
