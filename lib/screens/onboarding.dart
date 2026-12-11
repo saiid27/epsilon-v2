@@ -34,150 +34,155 @@ class _StartupSplashScreenState extends State<StartupSplashScreen>
       parent: intro,
       curve: Curves.elasticOut,
     ).drive(Tween(begin: 0.6, end: 1.0));
-    return Scaffold(
-      body: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment(-0.42, -1),
-                    end: Alignment(0.42, 1),
-                    colors: [Color(0xFFF9FCFF), Color(0xFFEAF3FF)],
+    return LanguageOverlay(
+      child: Scaffold(
+        body: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment(-0.42, -1),
+                      end: Alignment(0.42, 1),
+                      colors: [Color(0xFFF9FCFF), Color(0xFFEAF3FF)],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Positioned(top: -155, right: -145, child: _ring(310)),
-            Positioned(bottom: -120, left: -110, child: _ring(230)),
-            AnimatedBuilder(
-              animation: loop,
-              builder: (context, _) {
-                final t = sin(loop.value * 2 * pi);
-                return Stack(
+              Positioned(top: -155, right: -145, child: _ring(310)),
+              Positioned(bottom: -120, left: -110, child: _ring(230)),
+              AnimatedBuilder(
+                animation: loop,
+                builder: (context, _) {
+                  final t = sin(loop.value * 2 * pi);
+                  return Stack(
+                    children: [
+                      Positioned(
+                        top: 120 + t * 11,
+                        right: -55 - t * 12,
+                        child: _blob(const Color(0xFF4D78E1), 155),
+                      ),
+                      Positioned(
+                        bottom: 105 - t * 11,
+                        left: -42 + t * 12,
+                        child: _blob(const Color(0xFFF4CA3E), 125),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              SafeArea(
+                child: Stack(
                   children: [
-                    Positioned(
-                      top: 120 + t * 11,
-                      right: -55 - t * 12,
-                      child: _blob(const Color(0xFF4D78E1), 155),
-                    ),
-                    Positioned(
-                      bottom: 105 - t * 11,
-                      left: -42 + t * 12,
-                      child: _blob(const Color(0xFFF4CA3E), 125),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 390,
+                            height: 230,
+                            child: AnimatedBuilder(
+                              animation: loop,
+                              builder: (context, _) {
+                                final t = loop.value * 2 * pi;
+                                return Stack(
+                                  clipBehavior: Clip.none,
+                                  alignment: Alignment.center,
+                                  children: [
+                                    FadeTransition(
+                                      opacity: intro,
+                                      child: ScaleTransition(
+                                        scale: logoScale,
+                                        child: const EpsLogo(
+                                          size: 210,
+                                          shadow: BoxShadow(
+                                            color: Color(0x322F5BD3),
+                                            blurRadius: 40,
+                                            offset: Offset(0, 16),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: 62,
+                                      top: -36 + sin(t * 0.9) * 5,
+                                      child: Transform.rotate(
+                                        angle: sin(t * 0.9) * 0.05,
+                                        child: const _FloatTile(
+                                          icon: Icons.school_outlined,
+                                          color: Eps.blue,
+                                          size: 66,
+                                          image: 'assets/home/graduation.png',
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: 62,
+                                      top: -52,
+                                      child: Opacity(
+                                        opacity: 0.75 + 0.25 * sin(t * 2),
+                                        child: Transform.scale(
+                                          scale: 1.025 + 0.225 * sin(t * 2),
+                                          child: const _FloatTile(
+                                            icon: Icons.auto_awesome_outlined,
+                                            color: Eps.blue,
+                                            size: 29,
+                                            iconSize: 19,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Epsilon Education',
+                            style: TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.w700,
+                              color: Eps.blue,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            tr('أبسيلون للتعليم', 'Epsilon Éducation'),
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Eps.blue,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            tr(
+                              'رفيقك نحو التميز الجامعي',
+                              'Ton compagnon vers l’excellence universitaire',
+                            ),
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF75839A),
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          EpsLogoLoader(),
+                        ],
+                      ),
                     ),
                   ],
-                );
-              },
-            ),
-            SafeArea(
-              child: Stack(
-                children: [
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 390,
-                          height: 230,
-                          child: AnimatedBuilder(
-                            animation: loop,
-                            builder: (context, _) {
-                              final t = loop.value * 2 * pi;
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.center,
-                                children: [
-                                  FadeTransition(
-                                    opacity: intro,
-                                    child: ScaleTransition(
-                                      scale: logoScale,
-                                      child: const EpsLogo(
-                                        size: 210,
-                                        shadow: BoxShadow(
-                                          color: Color(0x322F5BD3),
-                                          blurRadius: 40,
-                                          offset: Offset(0, 16),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    left: 62,
-                                    top: -36 + sin(t * 0.9) * 5,
-                                    child: Transform.rotate(
-                                      angle: sin(t * 0.9) * 0.05,
-                                      child: const _FloatTile(
-                                        icon: Icons.school_outlined,
-                                        color: Eps.blue,
-                                        size: 66,
-                                        image: 'assets/home/graduation.png',
-                                      ),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    right: 62,
-                                    top: -52,
-                                    child: Opacity(
-                                      opacity: 0.75 + 0.25 * sin(t * 2),
-                                      child: Transform.scale(
-                                        scale: 1.025 + 0.225 * sin(t * 2),
-                                        child: const _FloatTile(
-                                          icon: Icons.auto_awesome_outlined,
-                                          color: Eps.blue,
-                                          size: 29,
-                                          iconSize: 19,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Epsilon Education',
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w700,
-                            color: Eps.blue,
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        const Text(
-                          'أبسيلون للتعليم',
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Eps.blue,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        const Text(
-                          'رفيقك نحو التميز الجامعي',
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF75839A),
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const EpsLogoLoader(),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -238,7 +243,7 @@ class _FloatTile extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        padding: const EdgeInsets.all(4),
+        padding: EdgeInsets.all(4),
         decoration: decoration,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(11),
@@ -258,9 +263,9 @@ class _FloatTile extends StatelessWidget {
 /// Logo inside a white circle with a spinning two-colour ring
 /// (`.logo-loader`).
 class EpsLogoLoader extends StatefulWidget {
-  const EpsLogoLoader({this.label = 'جار التحميل...', super.key});
+  const EpsLogoLoader({this.label, super.key});
 
-  final String label;
+  final String? label;
 
   @override
   State<EpsLogoLoader> createState() => _EpsLogoLoaderState();
@@ -321,7 +326,7 @@ class _EpsLogoLoaderState extends State<EpsLogoLoader>
           ),
           const SizedBox(height: 10),
           Text(
-            widget.label,
+            widget.label ?? tr('جار التحميل...', 'Chargement...'),
             textDirection: TextDirection.rtl,
             style: const TextStyle(fontSize: 8, color: Eps.muted),
           ),
@@ -377,13 +382,19 @@ class _OnboardingSlide {
   final Color bgTo;
 }
 
-const _onboardingSlides = [
+final _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.videocam_outlined,
     image: 'assets/home/student_girl.png',
-    eyebrow: 'فصول بلا حدود',
-    title: 'جلسات مباشرة\nمع أفضل الأساتذة',
-    text: 'تابع الشرح لحظة بلحظة، اطرح أسئلتك وتفاعل مع زملائك من أي مكان.',
+    eyebrow: tr('فصول بلا حدود', 'Des cours sans limites'),
+    title: tr(
+      'جلسات مباشرة\nمع أفضل الأساتذة',
+      'Sessions en direct\navec les meilleurs enseignants',
+    ),
+    text: tr(
+      'تابع الشرح لحظة بلحظة، اطرح أسئلتك وتفاعل مع زملائك من أي مكان.',
+      'Suis les explications en direct, pose tes questions et échange avec tes camarades où que tu sois.',
+    ),
     miniA: Icons.group_outlined,
     miniB: Icons.mic_none_rounded,
     color: Eps.blue,
@@ -393,9 +404,15 @@ const _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.sports_esports_outlined,
     image: 'assets/home/student_boy.png',
-    eyebrow: 'تعلم باللعب',
-    title: 'اختبارات QCM\nتجعل التعلم ممتعاً',
-    text: 'اكسب النقاط، حافظ على سلسلتك وتنافس أسبوعياً على لوحة المتصدرين.',
+    eyebrow: tr('تعلم باللعب', 'Apprendre en jouant'),
+    title: tr(
+      'اختبارات QCM\nتجعل التعلم ممتعاً',
+      'Des QCM\nqui rendent l’apprentissage agréable',
+    ),
+    text: tr(
+      'اكسب النقاط، حافظ على سلسلتك وتنافس أسبوعياً على لوحة المتصدرين.',
+      'Gagne des points, garde ta série et défie les autres chaque semaine au classement.',
+    ),
     miniA: Icons.emoji_events_outlined,
     miniB: Icons.bolt_outlined,
     color: Color(0xFFC78104),
@@ -405,9 +422,15 @@ const _onboardingSlides = [
   _OnboardingSlide(
     icon: Icons.credit_card_outlined,
     image: 'assets/home/graduation.png',
-    eyebrow: 'بسيط وآمن',
-    title: 'اشترك وادفع\nبالطريقة التي تناسبك',
-    text: 'خطط مرنة ودفع محلي عبر Bankily ومصرفي والسداد مع متابعة فورية.',
+    eyebrow: tr('بسيط وآمن', 'Simple et sûr'),
+    title: tr(
+      'اشترك وادفع\nبالطريقة التي تناسبك',
+      'Abonne-toi et paie\ncomme tu préfères',
+    ),
+    text: tr(
+      'خطط مرنة ودفع محلي عبر Bankily ومصرفي والسداد مع متابعة فورية.',
+      'Des formules souples, paiement local via Bankily ou virement, avec suivi immédiat.',
+    ),
     miniA: Icons.receipt_long_outlined,
     miniB: Icons.check_rounded,
     color: Color(0xFF168467),
@@ -440,139 +463,141 @@ class _EpsOnboardingState extends State<EpsOnboarding> {
   @override
   Widget build(BuildContext context) {
     final item = _onboardingSlides[slide];
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: GestureDetector(
-          onHorizontalDragEnd: (details) {
-            final v = details.primaryVelocity ?? 0;
-            if (v > 200) {
-              next();
-            } else if (v < -200 && slide > 0) {
-              setState(() => slide -= 1);
-            }
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 67,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      const EpsLogo(
-                        size: 43,
-                        shadow: BoxShadow(
-                          color: Color(0x1E173B8A),
-                          blurRadius: 10,
-                          offset: Offset(0, 3),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                child: _OnboardingArt(
-                  key: ValueKey(slide),
-                  slide: item,
-                  index: slide,
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(25, 24, 25, 20),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    return LanguageOverlay(
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: GestureDetector(
+            onHorizontalDragEnd: (details) {
+              final v = details.primaryVelocity ?? 0;
+              if (v > 200) {
+                next();
+              } else if (v < -200 && slide > 0) {
+                setState(() => slide -= 1);
+              }
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 67,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
                       children: [
-                        Text(
-                          item.eyebrow,
-                          style: const TextStyle(
-                            color: Eps.blue,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w400,
-                            color: Eps.ink,
-                            height: 1.35,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 320),
-                          child: Text(
-                            item.text,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Eps.muted,
-                              height: 1.8,
-                            ),
-                          ),
-                        ),
                         const Spacer(),
-                        Row(
-                          children: [
-                            for (var i = 0; i < _onboardingSlides.length; i++)
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                margin: const EdgeInsetsDirectional.only(
-                                  end: 5,
-                                ),
-                                width: i == slide ? 19 : 5,
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  color: i == slide
-                                      ? Eps.blue
-                                      : const Color(0xFFCCD1DE),
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
-                              ),
-                            const Spacer(),
-                            GestureDetector(
-                              key: const ValueKey('onboarding-next'),
-                              onTap: next,
-                              child: Container(
-                                width: 49,
-                                height: 49,
-                                decoration: BoxDecoration(
-                                  color: Eps.blue,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x3B2F5BD3),
-                                      blurRadius: 22,
-                                      offset: Offset(0, 10),
-                                    ),
-                                  ],
-                                ),
-                                child: const Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                              ),
-                            ),
-                          ],
+                        const EpsLogo(
+                          size: 43,
+                          shadow: BoxShadow(
+                            color: Color(0x1E173B8A),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
+                          ),
                         ),
-                        const StudentReviews(),
                       ],
                     ),
                   ),
                 ),
-              ),
-            ],
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  child: _OnboardingArt(
+                    key: ValueKey(slide),
+                    slide: item,
+                    index: slide,
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 24, 25, 20),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.eyebrow,
+                            style: const TextStyle(
+                              color: Eps.blue,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w400,
+                              color: Eps.ink,
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 320),
+                            child: Text(
+                              item.text,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Eps.muted,
+                                height: 1.8,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              for (var i = 0; i < _onboardingSlides.length; i++)
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 220),
+                                  margin: const EdgeInsetsDirectional.only(
+                                    end: 5,
+                                  ),
+                                  width: i == slide ? 19 : 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: i == slide
+                                        ? Eps.blue
+                                        : const Color(0xFFCCD1DE),
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
+                                ),
+                              const Spacer(),
+                              GestureDetector(
+                                key: const ValueKey('onboarding-next'),
+                                onTap: next,
+                                child: Container(
+                                  width: 49,
+                                  height: 49,
+                                  decoration: BoxDecoration(
+                                    color: Eps.blue,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x3B2F5BD3),
+                                        blurRadius: 22,
+                                        offset: Offset(0, 10),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Colors.white,
+                                    size: 24,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const StudentReviews(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -637,7 +662,7 @@ class _OnboardingArt extends StatelessWidget {
                   children: [
                     if (slide.image != null)
                       SizedBox(
-                        height: 190,
+                        height: 138,
                         child: Image.asset(slide.image!, fit: BoxFit.contain),
                       )
                     else

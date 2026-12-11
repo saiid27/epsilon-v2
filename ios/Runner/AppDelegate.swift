@@ -75,6 +75,20 @@ import UniformTypeIdentifiers
     if type == "pdf" {
       return [.pdf]
     }
+    if type == "document" {
+      // Same set as Android: PDF, Word, PowerPoint, Excel, text and zip.
+      return ([
+        UTType.pdf,
+        UTType.plainText,
+        UTType.zip,
+        UTType(filenameExtension: "doc"),
+        UTType(filenameExtension: "docx"),
+        UTType(filenameExtension: "ppt"),
+        UTType(filenameExtension: "pptx"),
+        UTType(filenameExtension: "xls"),
+        UTType(filenameExtension: "xlsx")
+      ] as [UTType?]).compactMap { $0 }
+    }
     return [.image]
   }
 

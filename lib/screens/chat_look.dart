@@ -35,13 +35,15 @@ class ChatLook {
     id: 'blue',
     title: 'أزرق (ألوان التصميم)',
     font: 'Cairo',
-    wall: Color(0xFFEEF4FC),
-    bar: Color(0xFF0D47A1),
+    // Epsilon palette: main background, primary blue header, white and light
+    // blue bubbles, navy text, secondary grey-blue text, action blue accent.
+    wall: Color(0xFFF5F7FB),
+    bar: Color(0xFF1769FF),
     incoming: Color(0xFFFFFFFF),
-    outgoing: Color(0xFFDCE9FF),
-    text: Color(0xFF1B2A41),
-    muted: Color(0xFF6B7A90),
-    accent: Color(0xFF1565E0),
+    outgoing: Color(0xFFE8F1FF),
+    text: Color(0xFF172B4D),
+    muted: Color(0xFF8794A8),
+    accent: Color(0xFF1769FF),
   );
 
   // One color for every chat.

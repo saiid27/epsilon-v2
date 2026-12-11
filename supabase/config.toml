@@ -9,3 +9,7 @@ verify_jwt = false
 
 [functions.livekit]
 verify_jwt = false
+
+[functions.push]
+# Checks its own PUSH_SECRET header, so it is called without a user login.
+verify_jwt = false

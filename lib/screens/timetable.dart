@@ -1,13 +1,13 @@
 part of '../main.dart';
 
-const _weekdayNames = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
+final _weekdayNames = [
+  tr('الأحد', 'Dimanche'),
+  tr('الاثنين', 'Lundi'),
+  tr('الثلاثاء', 'Mardi'),
+  tr('الأربعاء', 'Mercredi'),
+  tr('الخميس', 'Jeudi'),
+  tr('الجمعة', 'Vendredi'),
+  tr('السبت', 'Samedi'),
 ];
 
 /// The student's university timetable. Tomorrow's classes are sent as a
@@ -40,7 +40,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
     if (id == null) {
       setState(() {
         loading = false;
-        error = 'سجّل دخولك لعرض جدولك.';
+        error = tr(
+          'سجّل دخولك لعرض جدولك.',
+          'Connecte-toi pour voir ton emploi du temps.',
+        );
       });
       return;
     }
@@ -60,7 +63,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
       if (mounted) {
         setState(() {
           loading = false;
-          error = 'تعذر تحميل الجدول: $e';
+          error = tr(
+            'تعذر تحميل الجدول: $e',
+            'Impossible de charger l’emploi du temps : $e',
+          );
         });
       }
     }
@@ -73,9 +79,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
       await load();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('تعذر الحذف: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('تعذر الحذف: $e', 'Suppression impossible : $e')),
+          ),
+        );
       }
     }
   }
@@ -106,10 +114,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
   Widget build(BuildContext context) {
     final dayItems = items.where((i) => i.weekday == day).toList();
     return EpsPage(
-      title: 'جدولي الجامعي',
+      title: tr('جدولي الجامعي', 'Mon emploi du temps'),
       children: [
-        const Text(
-          'أدخل حصصك، وسيصلك كل مساء الساعة 9 تذكير بحصص الغد.',
+        Text(
+          tr(
+            'أدخل حصصك، وسيصلك كل مساء الساعة 9 تذكير بحصص الغد.',
+            'Saisis tes cours, tu recevras chaque soir à 21 h un rappel de ceux de demain.',
+          ),
           style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
@@ -146,10 +157,13 @@ class _TimetableScreenState extends State<TimetableScreen> {
         else if (error.isNotEmpty)
           Text(error, style: const TextStyle(color: Eps.red, fontSize: 10))
         else if (dayItems.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              'لا توجد حصص لهذا اليوم بعد.',
+              tr(
+                'لا توجد حصص لهذا اليوم بعد.',
+                'Aucun cours ce jour-là pour le moment.',
+              ),
               style: TextStyle(fontSize: 10, color: Eps.muted),
             ),
           )
@@ -195,7 +209,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           ),
                           if (item.room.isNotEmpty)
                             Text(
-                              'القاعة: ${item.room}',
+                              tr(
+                                'القاعة: ${item.room}',
+                                'Salle : ${item.room}',
+                              ),
                               style: const TextStyle(
                                 fontSize: 9,
                                 color: Eps.muted,
@@ -205,7 +222,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'حذف',
+                      tooltip: tr('حذف', 'Supprimer'),
                       icon: const Icon(Icons.delete_outline, color: Eps.red),
                       onPressed: () => remove(item),
                     ),
@@ -215,7 +232,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
             ),
         const SizedBox(height: 14),
         EpsPrimaryButton(
-          label: 'إضافة حصة',
+          label: tr('إضافة حصة', 'Ajouter un cours'),
           icon: Icons.add_rounded,
           onPressed: addClass,
         ),
@@ -225,11 +242,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
 }
 
 class _ClassSheet extends StatefulWidget {
-  const _ClassSheet({
-    required this.userId,
-    required this.initialDay,
-    this.existing,
-  });
+  _ClassSheet({required this.userId, required this.initialDay, this.existing});
 
   final String userId;
   final int initialDay;
@@ -240,7 +253,7 @@ class _ClassSheet extends StatefulWidget {
 }
 
 class _ClassSheetState extends State<_ClassSheet> {
-  static const _other = 'مادة أخرى';
+  static final _other = tr('مادة أخرى', 'Autre matière');
 
   final otherName = TextEditingController();
   final room = TextEditingController();
@@ -300,11 +313,21 @@ class _ClassSheetState extends State<_ClassSheet> {
   Future<void> save() async {
     final name = currentSubjectName() ?? '';
     if (name.isEmpty) {
-      setState(() => error = 'اختر المادة، أو اكتب اسمها.');
+      setState(
+        () => error = tr(
+          'اختر المادة، أو اكتب اسمها.',
+          'Choisis la matière ou écris son nom.',
+        ),
+      );
       return;
     }
     if (start == null) {
-      setState(() => error = 'حدّد وقت بداية الحصة.');
+      setState(
+        () => error = tr(
+          'حدّد وقت بداية الحصة.',
+          'Indique l’heure de début du cours.',
+        ),
+      );
       return;
     }
     final t = start!;
@@ -339,7 +362,7 @@ class _ClassSheetState extends State<_ClassSheet> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = 'تعذر الحفظ: $e';
+          error = tr('تعذر الحفظ: $e', 'Enregistrement impossible : $e');
         });
       }
     }
@@ -361,7 +384,7 @@ class _ClassSheetState extends State<_ClassSheet> {
       otherName.text = widget.existing!.subjectName;
     }
     final time = start == null
-        ? 'اختر وقت البداية'
+        ? tr('اختر وقت البداية', 'Choisir l’heure de début')
         : '${start!.hour.toString().padLeft(2, '0')}:${start!.minute.toString().padLeft(2, '0')}';
     final editing = widget.existing != null;
     return Padding(
@@ -377,17 +400,19 @@ class _ClassSheetState extends State<_ClassSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              editing ? 'تعديل الحصة' : 'حصة جديدة',
+              editing
+                  ? tr('تعديل الحصة', 'Modifier le cours')
+                  : tr('حصة جديدة', 'Nouveau cours'),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: subject,
-              decoration: const InputDecoration(labelText: 'المادة'),
+              decoration: InputDecoration(labelText: tr('المادة', 'Matière')),
               items: [
                 for (final name in options)
                   DropdownMenuItem(value: name, child: Text(name)),
-                const DropdownMenuItem(value: _other, child: Text(_other)),
+                DropdownMenuItem(value: _other, child: Text(_other)),
               ],
               onChanged: (v) => setState(() => subject = v),
             ),
@@ -395,13 +420,17 @@ class _ClassSheetState extends State<_ClassSheet> {
               const SizedBox(height: 10),
               TextField(
                 controller: otherName,
-                decoration: const InputDecoration(labelText: 'اسم المادة'),
+                decoration: InputDecoration(
+                  labelText: tr('اسم المادة', 'Nom de la matière'),
+                ),
               ),
             ],
             const SizedBox(height: 10),
             TextField(
               controller: room,
-              decoration: const InputDecoration(labelText: 'القاعة (اختياري)'),
+              decoration: InputDecoration(
+                labelText: tr('القاعة (اختياري)', 'Salle (facultatif)'),
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -412,7 +441,7 @@ class _ClassSheetState extends State<_ClassSheet> {
             const SizedBox(height: 10),
             DropdownButtonFormField<int>(
               initialValue: day,
-              decoration: const InputDecoration(labelText: 'اليوم'),
+              decoration: InputDecoration(labelText: tr('اليوم', 'Jour')),
               items: [
                 for (var d = 0; d < _weekdayNames.length; d++)
                   DropdownMenuItem(value: d, child: Text(_weekdayNames[d])),
@@ -425,7 +454,9 @@ class _ClassSheetState extends State<_ClassSheet> {
             ],
             const SizedBox(height: 14),
             EpsPrimaryButton(
-              label: editing ? 'حفظ التعديل' : 'حفظ الحصة',
+              label: editing
+                  ? tr('حفظ التعديل', 'Enregistrer les modifications')
+                  : tr('حفظ الحصة', 'Enregistrer le cours'),
               loading: saving,
               onPressed: saving ? null : save,
             ),

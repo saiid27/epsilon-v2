@@ -220,6 +220,11 @@ class _AssistantRequestsAdminState extends State<AssistantRequestsAdmin> {
 
   @override
   Widget build(BuildContext context) {
+    // A full page (scaffold and header), like the other admin pages.
+    return EpsPage(title: 'اشتراكات المساعد', children: [_body()]);
+  }
+
+  Widget _body() {
     if (loading) {
       return const Padding(
         padding: EdgeInsets.all(24),

@@ -65,9 +65,9 @@ class MySubjectsTab extends StatelessWidget {
     final learn = LearnScope.of(context);
     // The subjects of the student's section (locked until paid), plus any paid one.
     final studentCourse = StoreScope.of(context).currentUser?.courseId;
-    // 'أخرى' (no section or faculty found): every subject, locked until paid.
+    // tr('أخرى', 'Autre') (no section or faculty found): every subject, locked until paid.
     final showAll =
-        (learn.profile?.faculty ?? '').trim() == 'أخرى' ||
+        (learn.profile?.faculty ?? '').trim() == tr('أخرى', 'Autre') ||
         (studentCourse == null || studentCourse.isEmpty);
     final active = [
       for (final s in learn.subjects)
@@ -83,11 +83,11 @@ class MySubjectsTab extends StatelessWidget {
           children: [
             const FeatureArt('assets/art/study_writing.png', height: 130),
             TabTitle(
-              small: 'مكتبتك الدراسية',
-              title: 'موادي',
+              small: tr('مكتبتك الدراسية', 'Ta bibliothèque d’études'),
+              title: tr('موادي', 'Mes matières'),
               action: EpsIconButton(
                 icon: Icons.search_rounded,
-                tooltip: 'بحث',
+                tooltip: tr('بحث', 'Rechercher'),
                 iconSize: 21,
                 onTap: openCatalog,
               ),
@@ -112,8 +112,8 @@ class MySubjectsTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'الفصل الحالي',
+                        Text(
+                          tr('الفصل الحالي', 'Semestre en cours'),
                           style: TextStyle(
                             fontSize: 7,
                             color: Color(0xFFC9D6F5),
@@ -142,7 +142,10 @@ class MySubjectsTab extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${active.length} مواد نشطة',
+                      tr(
+                        '${active.length} مواد نشطة',
+                        '${active.length} matière(s) active(s)',
+                      ),
                       style: const TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
@@ -168,7 +171,7 @@ class MySubjectsTab extends StatelessWidget {
                   ),
                   boxShadow: Eps.buttonShadow,
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.add_rounded, color: Colors.white, size: 18),
                     SizedBox(width: 9),
@@ -178,7 +181,7 @@ class MySubjectsTab extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'أضف مادة جديدة',
+                            tr('أضف مادة جديدة', 'Ajouter une matière'),
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
@@ -187,7 +190,10 @@ class MySubjectsTab extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'اختر مادة أو أكثر واشترك مباشرة',
+                            tr(
+                              'اختر مادة أو أكثر واشترك مباشرة',
+                              'Choisis une ou plusieurs matières et abonne-toi directement',
+                            ),
                             style: TextStyle(
                               fontSize: 7,
                               color: Color(0xFFDCE5FF),
@@ -219,8 +225,13 @@ class MySubjectsTab extends StatelessWidget {
                     color: Color(0xFFB8C4DF),
                     radius: 16,
                   ),
-                  child: const Center(
-                    child: EpsLogoLoader(label: 'لا توجد مواد نشطة بعد'),
+                  child: Center(
+                    child: EpsLogoLoader(
+                      label: tr(
+                        'لا توجد مواد نشطة بعد',
+                        'Aucune matière active pour le moment',
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -267,8 +278,11 @@ class MySubjectsTab extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'استكشف مواد جديدة',
+                          Text(
+                            tr(
+                              'استكشف مواد جديدة',
+                              'Découvrir de nouvelles matières',
+                            ),
                             style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
@@ -326,7 +340,9 @@ class SubscriptionStateRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   EpsBadge(
-                    pending ? 'قيد المراجعة' : 'مرفوض',
+                    pending
+                        ? tr('قيد المراجعة', 'En cours de vérification')
+                        : tr('مرفوض', 'Refusé'),
                     tone: pending ? EpsTone.orange : EpsTone.red,
                   ),
                   Text(
@@ -340,9 +356,12 @@ class SubscriptionStateRow extends StatelessWidget {
                   ),
                   Text(
                     pending
-                        ? 'سيتم التفعيل بعد موافقة الإدارة'
+                        ? tr(
+                            'سيتم التفعيل بعد موافقة الإدارة',
+                            'Activation après validation par l’administration',
+                          )
                         : (subscription.rejectionReason.isEmpty
-                              ? 'الوصل غير واضح'
+                              ? tr('الوصل غير واضح', 'Reçu illisible')
                               : subscription.rejectionReason),
                     style: TextStyle(fontSize: 7, color: accent, height: 1.5),
                   ),
@@ -366,8 +385,8 @@ class SubscriptionStateRow extends StatelessWidget {
                     color: Eps.red,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
-                    'إعادة رفع الوصل',
+                  child: Text(
+                    tr('إعادة رفع الوصل', 'Renvoyer le reçu'),
                     style: TextStyle(fontSize: 6, color: Colors.white),
                   ),
                 ),
@@ -424,7 +443,11 @@ class _ActiveSubjectTile extends StatelessWidget {
             ),
           ),
           Text(
-            teacher?.name ?? '${learn.lessonsFor(subject.id).length} درس',
+            teacher?.name ??
+                tr(
+                  '${learn.lessonsFor(subject.id).length} درس',
+                  '${learn.lessonsFor(subject.id).length} cours',
+                ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 8, color: Eps.muted),
@@ -532,7 +555,7 @@ class _CourseScreenState extends State<CourseScreen> {
     final learn = LearnScope.of(context);
     final subject = learn.subjectById(widget.subjectId);
     if (subject == null) {
-      return const EpsPage(title: 'المادة', children: []);
+      return EpsPage(title: tr('المادة', 'Matière'), children: []);
     }
     final lessons = learn.lessonsFor(subject.id);
     final progress = learn.progressFor(subject.id);
@@ -557,14 +580,14 @@ class _CourseScreenState extends State<CourseScreen> {
                         EpsIconButton(
                           icon: Icons.forum_outlined,
                           iconSize: 21,
-                          tooltip: 'مجموعة المادة',
+                          tooltip: tr('مجموعة المادة', 'Groupe de la matière'),
                           onTap: () =>
                               pushPage(context, const ChatListScreen()),
                         ),
                       EpsIconButton(
                         icon: Icons.notifications_none_rounded,
                         iconSize: 21,
-                        tooltip: 'الإشعارات',
+                        tooltip: tr('الإشعارات', 'Notifications'),
                         onTap: () =>
                             pushPage(context, const StudentNotificationsPage()),
                       ),
@@ -586,9 +609,12 @@ class _CourseScreenState extends State<CourseScreen> {
                     children: [
                       Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'تقدمك في المادة',
+                              tr(
+                                'تقدمك في المادة',
+                                'Ta progression dans la matière',
+                              ),
                               style: TextStyle(
                                 fontSize: 10,
                                 color: Colors.white,
@@ -615,7 +641,10 @@ class _CourseScreenState extends State<CourseScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        '${lessons.length} درساً في المادة',
+                        tr(
+                          '${lessons.length} درساً في المادة',
+                          '${lessons.length} cours dans la matière',
+                        ),
                         style: const TextStyle(
                           fontSize: 8,
                           color: Color(0xFFD6E0F7),
@@ -628,7 +657,12 @@ class _CourseScreenState extends State<CourseScreen> {
                 AskLessonCard(subjectName: subject.name),
                 const SizedBox(height: 15),
                 EpsSegmented(
-                  labels: const ['الدروس', 'المباشر', 'الاختبارات', 'المصادر'],
+                  labels: [
+                    tr('الدروس', 'Cours'),
+                    tr('المباشر', 'Direct'),
+                    tr('الاختبارات', 'Quiz'),
+                    tr('المصادر', 'Ressources'),
+                  ],
                   index: tab,
                   onChanged: (i) => setState(() => tab = i),
                 ),
@@ -642,7 +676,12 @@ class _CourseScreenState extends State<CourseScreen> {
                         child: LiveSessionRow(session: s),
                       ),
                     if (learn.liveFor(subject.id).isEmpty)
-                      const _EmptyNote('لا توجد جلسات مباشرة لهذه المادة بعد'),
+                      _EmptyNote(
+                        tr(
+                          'لا توجد جلسات مباشرة لهذه المادة بعد',
+                          'Aucune session en direct pour cette matière pour le moment',
+                        ),
+                      ),
                   ],
                   2 => [
                     for (final q in learn.quizzesFor(subject.id))
@@ -651,7 +690,12 @@ class _CourseScreenState extends State<CourseScreen> {
                         child: QuizRow(quiz: q),
                       ),
                     if (learn.quizzesFor(subject.id).isEmpty)
-                      const _EmptyNote('لا توجد اختبارات لهذه المادة بعد'),
+                      _EmptyNote(
+                        tr(
+                          'لا توجد اختبارات لهذه المادة بعد',
+                          'Aucun quiz pour cette matière pour le moment',
+                        ),
+                      ),
                   ],
                   _ => [
                     for (final pdf in learn.pdfsFor(subject.id))
@@ -661,7 +705,12 @@ class _CourseScreenState extends State<CourseScreen> {
                       ),
                     SubjectFiles(subjectId: subject.id),
                     if (learn.pdfsFor(subject.id).isEmpty)
-                      const _EmptyNote('لا توجد ملفات لهذه المادة بعد'),
+                      _EmptyNote(
+                        tr(
+                          'لا توجد ملفات لهذه المادة بعد',
+                          'Aucun fichier pour cette matière pour le moment',
+                        ),
+                      ),
                   ],
                 },
               ],
@@ -686,11 +735,23 @@ class _CourseScreenState extends State<CourseScreen> {
     List<EpsLesson> lessons,
   ) {
     if (lessons.isEmpty) {
-      return const [_EmptyNote('لم تُنشر دروس لهذه المادة بعد')];
+      return [
+        _EmptyNote(
+          tr(
+            'لم تُنشر دروس لهذه المادة بعد',
+            'Aucun cours publié pour cette matière pour le moment',
+          ),
+        ),
+      ];
     }
     final units = <String, List<EpsLesson>>{};
     for (final l in lessons) {
-      units.putIfAbsent(l.unit.isEmpty ? 'الدروس' : l.unit, () => []).add(l);
+      units
+          .putIfAbsent(
+            l.unit.isEmpty ? tr('الدروس', 'Cours') : l.unit,
+            () => [],
+          )
+          .add(l);
     }
     final out = <Widget>[];
     var n = 0;
@@ -711,7 +772,7 @@ class _CourseScreenState extends State<CourseScreen> {
                   borderRadius: BorderRadius.circular(7),
                 ),
                 child: Text(
-                  'الوحدة $n',
+                  tr('الوحدة $n', 'Unité $n'),
                   style: const TextStyle(fontSize: 7, color: Eps.blue),
                 ),
               ),
@@ -727,7 +788,10 @@ class _CourseScreenState extends State<CourseScreen> {
                 ),
               ),
               Text(
-                '$done من ${entry.value.length} مكتملة',
+                tr(
+                  '$done من ${entry.value.length} مكتملة',
+                  '$done sur ${entry.value.length} terminée(s)',
+                ),
                 style: const TextStyle(fontSize: 7, color: Eps.muted),
               ),
             ],
@@ -791,7 +855,7 @@ class AskLessonCard extends StatelessWidget {
             colors: [Color(0xFFEEF3FF), Color(0xFFFAFCFF)],
           ),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(Icons.smart_toy_outlined, color: Eps.blue, size: 19),
             SizedBox(width: 9),
@@ -801,7 +865,7 @@ class AskLessonCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'اسأل عن هذا الدرس',
+                    tr('اسأل عن هذا الدرس', 'Poser une question sur ce cours'),
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -810,7 +874,10 @@ class AskLessonCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'مساعد إبسيلون متصل الآن',
+                    tr(
+                      'مساعد إبسيلون متصل الآن',
+                      'L’assistant Epsilon est en ligne',
+                    ),
                     style: TextStyle(
                       fontSize: 7,
                       color: Color(0xFF7181A5),
@@ -840,7 +907,7 @@ class LessonRow extends StatelessWidget {
     final done = learn.completedLessonIds.contains(lesson.id);
     final open = learn.canOpenLesson(lesson);
     final meta = [
-      if (lesson.url.isNotEmpty) 'فيديو' else 'درس',
+      if (lesson.url.isNotEmpty) tr('فيديو', 'Vidéo') else tr('درس', 'Cours'),
       if (lesson.duration.isNotEmpty) lesson.duration,
     ].join(' • ');
     return GestureDetector(
@@ -963,9 +1030,10 @@ class PdfRow extends StatelessWidget {
                   Text(
                     [
                       'PDF',
-                      if (pdf.pageCount > 0) '${pdf.pageCount} صفحة',
+                      if (pdf.pageCount > 0)
+                        tr('${pdf.pageCount} صفحة', '${pdf.pageCount} page(s)'),
                       if (pdf.sizeText.isNotEmpty) pdf.sizeText,
-                      if (pdf.isFree) 'مجاني',
+                      if (pdf.isFree) tr('مجاني', 'Gratuit'),
                     ].join(' • '),
                     style: const TextStyle(fontSize: 7, color: Eps.muted),
                   ),

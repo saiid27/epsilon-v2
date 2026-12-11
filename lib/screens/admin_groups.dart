@@ -209,6 +209,63 @@ class _AdminGroupsState extends State<AdminGroups> {
     );
   }
 
+  /// The admin ticks any number of teachers for one group, and can come back
+  /// to add or remove some at any time.
+  Future<void> linkGroupTeachers(EpsChatGroup g) async {
+    final learn = LearnScope.read(context);
+    final teachers = learn.teachers;
+    final chosen = {...g.teacherIds};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(
+            'أساتذة ${g.name.isNotEmpty ? g.name : 'المجموعة'} (${chosen.length})',
+          ),
+          content: SizedBox(
+            width: 380,
+            child: teachers.isEmpty
+                ? const Text('لا يوجد أساتذة. أضفهم من صفحة الأساتذة أولاً.')
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final t in teachers)
+                        CheckboxListTile(
+                          value: chosen.contains(t.id),
+                          title: Text(t.name),
+                          onChanged: (v) => set(
+                            () => v == true
+                                ? chosen.add(t.id)
+                                : chosen.remove(t.id),
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _run(
+      () => learn.repo.updateRowBy(
+        table: 'chat_groups',
+        column: 'id',
+        key: g.id,
+        values: {'teacher_ids': chosen.toList()},
+      ),
+    );
+  }
+
   Future<void> confirmDelete(EpsChatGroup g) async {
     final learn = LearnScope.read(context);
     final ok = await showDialog<bool>(
@@ -379,6 +436,12 @@ class _AdminGroupsState extends State<AdminGroups> {
                         : 'بلا سعر، غير متاحة للبيع',
                     style: const TextStyle(fontSize: 10, color: Eps.muted),
                   ),
+                  Text(
+                    g.teacherIds.isEmpty
+                        ? 'الأساتذة: لا أحد بعد'
+                        : 'الأساتذة (${g.teacherIds.length}): ${[for (final id in g.teacherIds) learn.teachers.where((t) => t.id == id).firstOrNull?.name ?? '؟'].join('، ')}',
+                    style: const TextStyle(fontSize: 10, color: Eps.blue),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 4,
@@ -427,6 +490,14 @@ class _AdminGroupsState extends State<AdminGroups> {
                         child: Text(
                           g.active ? 'تعليق المجموعة' : 'إلغاء التعليق',
                         ),
+                      ),
+                      TextButton.icon(
+                        onPressed: busy ? null : () => linkGroupTeachers(g),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: 16,
+                        ),
+                        label: const Text('الأساتذة'),
                       ),
                       TextButton(
                         onPressed: busy ? null : () => confirmDelete(g),

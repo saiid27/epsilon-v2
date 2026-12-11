@@ -142,7 +142,15 @@ class _SubjectFilesState extends State<SubjectFiles> {
 
 /// Admin: attach files or images to a subject, or to one of its lessons.
 class AdminAttachments extends StatefulWidget {
-  const AdminAttachments({super.key});
+  const AdminAttachments({
+    this.initialSubjectId,
+    this.initialLessonId,
+    super.key,
+  });
+
+  /// Preselected subject and video when opened from a lesson.
+  final String? initialSubjectId;
+  final String? initialLessonId;
 
   @override
   State<AdminAttachments> createState() => _AdminAttachmentsState();
@@ -161,7 +169,17 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => loadSubjects());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await loadSubjects();
+      final sid = widget.initialSubjectId;
+      if (sid != null && sid.isNotEmpty && mounted) {
+        await selectSubject(sid);
+        final lid = widget.initialLessonId;
+        if (mounted && lid != null && lid.isNotEmpty) {
+          setState(() => lessonId = lid);
+        }
+      }
+    });
   }
 
   @override
@@ -226,8 +244,7 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
       setState(() => error = 'اكتب عنواناً للملف.');
       return;
     }
-    final picked =
-        await NativeFilePicker.pickPdf() ?? await NativeFilePicker.pickImage();
+    final picked = await NativeFilePicker.pickPdfOrImage();
     if (picked == null) return;
     setState(() {
       busy = true;
@@ -267,6 +284,11 @@ class _AdminAttachmentsState extends State<AdminAttachments> {
 
   @override
   Widget build(BuildContext context) {
+    // A full page (scaffold and header), like the other admin pages.
+    return EpsPage(title: 'المرفقات', children: [_body()]);
+  }
+
+  Widget _body() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

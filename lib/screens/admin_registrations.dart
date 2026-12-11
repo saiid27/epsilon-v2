@@ -14,6 +14,8 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
   /// Receipts by student id: the subject, group and package requests.
   Map<String, List<String>> receipts = const {};
   bool loading = true;
+  // The search text: a name or a phone number.
+  String query = '';
 
   @override
   void initState() {
@@ -60,8 +62,26 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    // The first registered student comes first; without a time, by name.
     final students = [...store.visibleStudents]
-      ..sort((a, b) => a.name.compareTo(b.name));
+      ..sort((a, b) {
+        final ca = a.createdAt;
+        final cb = b.createdAt;
+        if (ca == null && cb == null) return a.name.compareTo(b.name);
+        if (ca == null) return 1;
+        if (cb == null) return -1;
+        return ca.compareTo(cb);
+      });
+    final q = query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? students
+        : students
+              .where(
+                (s) =>
+                    s.name.toLowerCase().contains(q) ||
+                    s.phone.toLowerCase().contains(q),
+              )
+              .toList();
     return EpsPage(
       title: 'تسجيل الطلاب',
       children: [
@@ -70,10 +90,27 @@ class _AdminRegistrationsPageState extends State<AdminRegistrationsPage> {
           style: TextStyle(fontSize: 10, color: Eps.muted),
         ),
         const SizedBox(height: 12),
+        TextField(
+          onChanged: (v) => setState(() => query = v),
+          decoration: InputDecoration(
+            hintText: 'ابحث بالاسم أو رقم الهاتف',
+            prefixIcon: const Icon(Icons.search_rounded),
+            isDense: true,
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFDDE4F0)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (students.isEmpty)
           const EmptyState(text: 'لا يوجد طلاب مسجّلون بعد.')
+        else if (shown.isEmpty)
+          const EmptyState(text: 'لا يوجد طالب بهذا البحث.')
         else
-          for (final s in students)
+          for (final s in shown)
             _RegistrationCard(
               student: s,
               courseTitle: store.courseById(s.courseId)?.title ?? 'بدون قسم',
@@ -105,7 +142,8 @@ class _RegistrationCard extends StatelessWidget {
     final s = student;
     // The account's own proof first, then the receipts of the requests.
     final shown = <String>[
-      if ((s.paymentProofPath ?? '').trim().isNotEmpty) s.paymentProofPath!.trim(),
+      if ((s.paymentProofPath ?? '').trim().isNotEmpty)
+        s.paymentProofPath!.trim(),
       for (final r in receipts)
         if (r != (s.paymentProofPath ?? '').trim()) r,
     ];
@@ -216,6 +254,9 @@ class _RegistrationCard extends StatelessWidget {
 Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
   final store = StoreScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  // iPad needs the share sheet anchored to a place on screen, or it throws.
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   try {
     final fontBytes = await rootBundle.load('assets/fonts/SFArabic.ttf');
     final arabic = pw.Font.ttf(fontBytes);
@@ -229,7 +270,19 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
       receipt = pw.MemoryImage(bytes);
     }
 
+    // Load the center logo
+    pw.MemoryImage? logo;
+    try {
+      final logoBytes = await rootBundle.load('assets/art/center_logo.png');
+      logo = pw.MemoryImage(logoBytes.buffer.asUint8List());
+    } on Object {
+      // Logo is optional
+    }
+
     final course = store.courseById(s.courseId)?.title ?? 'بدون قسم';
+    final created = s.createdAt == null
+        ? '-'
+        : '${s.createdAt!.day}/${s.createdAt!.month}/${s.createdAt!.year} ${s.createdAt!.hour}:${s.createdAt!.minute}';
     final expires = s.subscriptionExpiresAt == null
         ? '-'
         : '${s.subscriptionExpiresAt!.day}/${s.subscriptionExpiresAt!.month}/${s.subscriptionExpiresAt!.year}';
@@ -240,6 +293,17 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
       AccountStatus.rejected => 'مرفوض',
     };
 
+    // Get subscription type from the first subscription
+    String subscriptionType = '-';
+    final learn = LearnScope.read(context);
+    final subs = await learn.repo.subscriptions();
+    for (final sub in subs) {
+      if (sub.studentId == s.id) {
+        subscriptionType = sub.planCode.isNotEmpty ? sub.planCode : sub.access;
+        break;
+      }
+    }
+
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
@@ -248,45 +312,90 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
         build: (_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text(
-              'Epsilon Education - تسجيل طالب',
-              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold),
+            // Header with logo
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Text(
+                  'Epsilon Education',
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                if (logo != null)
+                  pw.Image(logo, height: 50, width: 50)
+                else
+                  pw.Container(),
+              ],
             ),
-            pw.SizedBox(height: 16),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              'تسجيل طالب',
+              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.Divider(),
+            pw.SizedBox(height: 12),
+
+            // Student Information
+            pw.Text(
+              'معلومات الطالب',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
             pw.Text(
               'الاسم: ${s.name}',
-              style: const pw.TextStyle(fontSize: 13),
+              style: const pw.TextStyle(fontSize: 12),
             ),
             pw.Text(
-              'الهاتف: ${s.phone}',
-              style: const pw.TextStyle(fontSize: 13),
+              'رقم الهاتف: ${s.phone}',
+              style: const pw.TextStyle(fontSize: 12),
             ),
-            pw.Text('القسم: $course', style: const pw.TextStyle(fontSize: 13)),
-            pw.Text('الحالة: $status', style: const pw.TextStyle(fontSize: 13)),
+            pw.Text('القسم: $course', style: const pw.TextStyle(fontSize: 12)),
+            pw.Text('الحالة: $status', style: const pw.TextStyle(fontSize: 12)),
+            pw.SizedBox(height: 10),
+
+            // Subscription Information
+            pw.Text(
+              'معلومات الاشتراك',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text(
+              'نوع الاشتراك: $subscriptionType',
+              style: const pw.TextStyle(fontSize: 12),
+            ),
+            pw.Text(
+              'تاريخ التسجيل: $created',
+              style: const pw.TextStyle(fontSize: 12),
+            ),
             pw.Text(
               'ينتهي الاشتراك: $expires',
-              style: const pw.TextStyle(fontSize: 13),
+              style: const pw.TextStyle(fontSize: 12),
             ),
             pw.SizedBox(height: 14),
+
+            // Payment Information
             pw.Text(
               'بيانات الدفع',
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
+            pw.SizedBox(height: 8),
             pw.Text(
               'المبلغ: ${s.paymentAmount.isEmpty ? '-' : s.paymentAmount}',
-              style: const pw.TextStyle(fontSize: 13),
+              style: const pw.TextStyle(fontSize: 12),
             ),
             pw.Text(
               'رقم المُرسِل: ${s.paymentSenderPhone ?? '-'}',
-              style: const pw.TextStyle(fontSize: 13),
+              style: const pw.TextStyle(fontSize: 12),
             ),
             pw.SizedBox(height: 12),
             if (receipt != null)
-              pw.Image(receipt, height: 420, fit: pw.BoxFit.contain)
+              pw.Image(receipt, height: 300, fit: pw.BoxFit.contain)
             else
               pw.Text(
                 'لا توجد صورة وصل مرفقة.',
-                style: const pw.TextStyle(fontSize: 12),
+                style: const pw.TextStyle(fontSize: 11),
               ),
           ],
         ),
@@ -301,6 +410,7 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
     await share.SharePlus.instance.share(
       share.ShareParams(
         files: [share.XFile(file.path, mimeType: 'application/pdf')],
+        sharePositionOrigin: origin,
       ),
     );
   } on Object catch (e) {

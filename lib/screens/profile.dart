@@ -4,6 +4,27 @@ part of '../main.dart';
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
+  /// The avatar inside the profile badge: an animated character, a photo, or
+  /// the first letter of the name.
+  static Widget _profileAvatarFace(String avatar, String name) {
+    final code = animatedAvatarCodeOf(avatar);
+    if (code != null) {
+      return AnimatedStudentAvatar(code: code, size: 66);
+    }
+    final bytes = imageBytesFromDataUri(avatar);
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.cover, width: 66, height: 66);
+    }
+    return Text(
+      firstLetter(name),
+      style: const TextStyle(
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        color: Colors.white,
+      ),
+    );
+  }
+
   Future<void> _changeAvatar(BuildContext context) async {
     final learn = LearnScope.read(context);
     final hasPhoto = learn.avatarUrl.isNotEmpty;
@@ -30,18 +51,19 @@ class ProfileTab extends StatelessWidget {
                 title: Text(hasPhoto ? 'تغيير الصورة' : 'إضافة صورة'),
                 onTap: () => Navigator.of(sheet).pop('pick'),
               ),
-              if (hasPhoto)
-                ListTile(
-                  leading: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Eps.red,
-                  ),
-                  title: const Text(
-                    'حذف الصورة',
-                    style: TextStyle(color: Eps.red),
-                  ),
-                  onTap: () => Navigator.of(sheet).pop('remove'),
+              ListTile(
+                leading: const Icon(
+                  Icons.emoji_emotions_outlined,
+                  color: Eps.blue,
                 ),
+                title: const Text('اختيار شخصية متحركة'),
+                onTap: () => Navigator.of(sheet).pop('character'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.shuffle_rounded, color: Eps.blue),
+                title: const Text('شخصية عشوائية'),
+                onTap: () => Navigator.of(sheet).pop('random'),
+              ),
             ],
           ),
         ),
@@ -52,9 +74,24 @@ class ProfileTab extends StatelessWidget {
     }
     final messenger = ScaffoldMessenger.of(context);
     try {
-      if (action == 'remove') {
-        await learn.setAvatar('');
-        messenger.showSnackBar(const SnackBar(content: Text('تم حذف الصورة')));
+      if (action == 'random') {
+        await learn.setAvatar(randomAnimatedAvatarValue());
+        messenger.showSnackBar(
+          const SnackBar(content: Text('تم اختيار شخصية عشوائية')),
+        );
+        return;
+      }
+      if (action == 'character') {
+        final code = await pickAnimatedAvatar(
+          context,
+          animatedAvatarCodeOf(learn.avatarUrl),
+        );
+        if (code != null) {
+          await learn.setAvatar(animatedAvatarValue(code));
+          messenger.showSnackBar(
+            const SnackBar(content: Text('تم تحديث صورة الحساب')),
+          );
+        }
         return;
       }
       final picked = await NativeFilePicker.pickImage();
@@ -151,21 +188,7 @@ class ProfileTab extends StatelessWidget {
                               colors: [Color(0xFFF2C27C), Color(0xFFBD782A)],
                             ),
                           ),
-                          child: imageBytesFromDataUri(learn.avatarUrl) != null
-                              ? Image.memory(
-                                  imageBytesFromDataUri(learn.avatarUrl)!,
-                                  fit: BoxFit.cover,
-                                  width: 66,
-                                  height: 66,
-                                )
-                              : Text(
-                                  firstLetter(user.name),
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                          child: _profileAvatarFace(learn.avatarUrl, user.name),
                         ),
                         Positioned(
                           left: -4,
@@ -382,22 +405,10 @@ class ProfileTab extends StatelessWidget {
               onTap: () => pushPage(context, const RateAppScreen()),
             ),
             _MenuRow(
-              icon: Icons.calendar_month_outlined,
-              title: 'جدولي الجامعي',
-              subtitle: 'حصص غداً تُرسل لك كل ليلة الساعة 9 مساءً',
-              onTap: () => pushPage(context, const TimetableScreen()),
-            ),
-            _MenuRow(
               icon: Icons.card_giftcard_outlined,
               title: 'ادعُ صديقاً',
               subtitle: 'كودك: ${profile?.referralCode ?? ''}',
               onTap: () => pushPage(context, const ReferralScreen()),
-            ),
-            _MenuRow(
-              icon: Icons.calculate_outlined,
-              title: 'حاسبة المعدل',
-              subtitle: 'احسب معدلك وما تحتاجه في الاستدراك',
-              onTap: () => pushPage(context, const GpaScreen()),
             ),
             _MenuRow(
               icon: Icons.emoji_events_outlined,
@@ -3008,8 +3019,40 @@ class ReferralScreen extends StatelessWidget {
   }
 }
 
-/// Academic average (LMD): weighted by each module's coefficient, validated
+/// Academic average (LMD). For each subject: its mark is the average of the
+/// test and the exam when an exam mark is given, else the test mark. A subject
+/// with linked subjects is combined with them (weighted by their coefficients),
+/// and that group result is multiplied by the subject's coefficient. The
+/// overall average is the coefficient-weighted average of the groups, validated
 /// at 10/20. The official compensation rules are the university's.
+class _GpaEntry {
+  _GpaEntry({String coef = '1'}) : coef = TextEditingController(text: coef);
+
+  final name = TextEditingController();
+  final test = TextEditingController();
+  final exam = TextEditingController();
+  final TextEditingController coef;
+
+  void dispose() {
+    name.dispose();
+    test.dispose();
+    exam.dispose();
+    coef.dispose();
+  }
+}
+
+class _GpaCard {
+  final main = _GpaEntry(coef: '1');
+  final linked = <_GpaEntry>[];
+
+  void dispose() {
+    main.dispose();
+    for (final e in linked) {
+      e.dispose();
+    }
+  }
+}
+
 class GpaScreen extends StatefulWidget {
   const GpaScreen({super.key});
 
@@ -3018,122 +3061,226 @@ class GpaScreen extends StatefulWidget {
 }
 
 class _GpaScreenState extends State<GpaScreen> {
-  final rows =
-      <
-        ({
-          TextEditingController name,
-          TextEditingController note,
-          TextEditingController coef,
-        })
-      >[];
+  final cards = <_GpaCard>[];
   final remainingCoef = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    for (var i = 0; i < 4; i++) {
-      addRow();
+    for (var i = 0; i < 3; i++) {
+      cards.add(_GpaCard());
     }
   }
 
   @override
   void dispose() {
-    for (final r in rows) {
-      r.name.dispose();
-      r.note.dispose();
-      r.coef.dispose();
+    for (final c in cards) {
+      c.dispose();
     }
     remainingCoef.dispose();
     super.dispose();
   }
 
-  void addRow() => setState(() {
-    rows.add((
-      name: TextEditingController(),
-      note: TextEditingController(),
-      coef: TextEditingController(text: '1'),
-    ));
+  double? parse(String v) => double.tryParse(v.trim().replaceAll(',', '.'));
+
+  double? _mark(String v) {
+    final n = parse(v);
+    return n != null && n >= 0 && n <= 20 ? n : null;
+  }
+
+  /// Mark of one subject: average of test and exam when the exam is given.
+  double? _grade(_GpaEntry e) {
+    final t = _mark(e.test.text);
+    if (t == null) return null;
+    final x = _mark(e.exam.text);
+    return x == null ? t : (t + x) / 2;
+  }
+
+  double? _coef(_GpaEntry e) {
+    final c = parse(e.coef.text);
+    return c != null && c > 0 ? c : null;
+  }
+
+  /// Group result of a subject with its linked subjects, or null if the
+  /// subject itself is incomplete.
+  double? _groupGrade(_GpaCard card) {
+    if (_grade(card.main) == null || _coef(card.main) == null) return null;
+    var num = 0.0;
+    var den = 0.0;
+    for (final e in [card.main, ...card.linked]) {
+      final g = _grade(e);
+      final c = _coef(e);
+      if (g != null && c != null) {
+        num += g * c;
+        den += c;
+      }
+    }
+    return den == 0 ? null : num / den;
+  }
+
+  void addCard() => setState(() => cards.add(_GpaCard()));
+
+  void addLinked(_GpaCard card) => setState(() => card.linked.add(_GpaEntry()));
+
+  void removeLinked(_GpaCard card, _GpaEntry e) => setState(() {
+    card.linked.remove(e);
+    e.dispose();
   });
 
-  double? parse(String v) => double.tryParse(v.trim().replaceAll(',', '.'));
+  void removeCard(_GpaCard card) => setState(() {
+    cards.remove(card);
+    card.dispose();
+  });
+
+  Widget _entryRow(
+    _GpaEntry e, {
+    required bool isMain,
+    VoidCallback? onRemove,
+  }) {
+    InputDecoration deco(String hint) => InputDecoration(hintText: hint);
+    TextField markField(TextEditingController c, String hint) => TextField(
+      controller: c,
+      style: const TextStyle(fontSize: 10),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (_) => setState(() {}),
+      decoration: deco(hint),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: TextField(
+              controller: e.name,
+              style: const TextStyle(fontSize: 10),
+              onChanged: (_) => setState(() {}),
+              decoration: deco(isMain ? 'اسم المادة' : 'مادة مرتبطة'),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.test, 'اختبار')),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.exam, 'امتحان')),
+          const SizedBox(width: 4),
+          Expanded(flex: 2, child: markField(e.coef, 'ضارب')),
+          if (onRemove != null)
+            IconButton(
+              tooltip: 'حذف',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded, size: 16, color: Eps.muted),
+              onPressed: onRemove,
+            )
+          else
+            const SizedBox(width: 4),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     var points = 0.0;
     var coef = 0.0;
-    for (final r in rows) {
-      final n = parse(r.note.text);
-      final c = parse(r.coef.text);
-      if (n != null && c != null && c > 0 && n >= 0 && n <= 20) {
-        points += n * c;
+    final results = <({String name, double grade, double coef})>[];
+    for (final card in cards) {
+      final g = _groupGrade(card);
+      final c = _coef(card.main);
+      if (g != null && c != null) {
+        points += g * c;
         coef += c;
+        results.add((name: card.main.name.text.trim(), grade: g, coef: c));
       }
     }
     final average = coef == 0 ? null : points / coef;
     final rem = parse(remainingCoef.text) ?? 0;
-    // Average needed on the remaining modules to reach 10 overall.
+    // Average needed on the remaining subjects to reach 10 overall.
     final needed = rem > 0 ? (10 * (coef + rem) - points) / rem : null;
     return EpsPage(
       title: 'حاسبة المعدل',
       children: [
-        FlatCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'أدخل علامة كل مادة (من 20) ومعاملها. المعدل = مجموع (العلامة × المعامل) ÷ مجموع المعاملات.',
-                style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.7),
-              ),
-              const SizedBox(height: 10),
-              for (final r in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 5,
-                        child: TextField(
-                          controller: r.name,
-                          style: const TextStyle(fontSize: 10),
-                          decoration: const InputDecoration(hintText: 'المادة'),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: r.note,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(hintText: "من 20"),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        flex: 3,
-                        child: TextField(
-                          controller: r.coef,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(hintText: "معامل"),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              TextButton.icon(
-                onPressed: addRow,
-                icon: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('مادة أخرى'),
-              ),
-            ],
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text(
+            'لكل مادة: العلامة = (الاختبار + الامتحان) ÷ 2 إن وُجد الامتحان، وإلا فعلامة الاختبار. '
+            'المواد المرتبطة تُجمع مع المادة حسب ضواربها، ثم يُضرب الناتج في ضارب المادة. '
+            'المعدل العام = مجموع (معدل المادة × ضارب) ÷ مجموع الضوارب.',
+            style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.7),
           ),
         ),
-        const SizedBox(height: 12),
+        for (final card in cards) ...[
+          FlatCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'المادة الأساسية',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Eps.ink,
+                        ),
+                      ),
+                    ),
+                    if (cards.length > 1)
+                      IconButton(
+                        tooltip: 'حذف المادة',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Eps.red,
+                        ),
+                        onPressed: () => removeCard(card),
+                      ),
+                  ],
+                ),
+                _entryRow(card.main, isMain: true),
+                for (final e in card.linked)
+                  _entryRow(
+                    e,
+                    isMain: false,
+                    onRemove: () => removeLinked(card, e),
+                  ),
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => addLinked(card),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('مادة مرتبطة بها'),
+                    ),
+                    const Spacer(),
+                    Builder(
+                      builder: (_) {
+                        final g = _groupGrade(card);
+                        return Text(
+                          g == null
+                              ? 'أدخل الاختبار والضارب'
+                              : 'معدل المادة: ${g.toStringAsFixed(2)} / 20',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Eps.blue,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        TextButton.icon(
+          onPressed: addCard,
+          icon: const Icon(Icons.add_rounded, size: 16),
+          label: const Text('مادة أخرى'),
+        ),
+        const SizedBox(height: 8),
         FlatCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3148,6 +3295,14 @@ class _GpaScreenState extends State<GpaScreen> {
                   color: Eps.ink,
                 ),
               ),
+              for (final r in results)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${r.name.isEmpty ? 'مادة' : r.name}: ${r.grade.toStringAsFixed(2)} × ${r.coef.toStringAsFixed(r.coef % 1 == 0 ? 0 : 1)}',
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                ),
               if (average != null) ...[
                 const SizedBox(height: 6),
                 EpsBadge(
@@ -3177,17 +3332,17 @@ class _GpaScreenState extends State<GpaScreen> {
                 ),
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
-                  hintText: 'مجموع معاملات المواد المتبقية',
+                  hintText: 'مجموع ضوارب المواد المتبقية',
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 needed == null
-                    ? 'اكتب مجموع المعاملات المتبقية'
+                    ? 'اكتب مجموع الضوارب المتبقية'
                     : needed <= 0
                     ? 'تكفيك أي علامة للوصول إلى 10'
                     : needed > 20
-                    ? 'لا يمكن الوصول إلى 10 بهذه المعاملات'
+                    ? 'لا يمكن الوصول إلى 10 بهذه الضوارب'
                     : 'تحتاج معدلاً ${needed.toStringAsFixed(2)} على الأقل في المواد المتبقية',
                 style: const TextStyle(
                   fontSize: 10,
@@ -3827,9 +3982,9 @@ class _StudentFileTile extends StatelessWidget {
       child: FlatCard(
         onTap: file.url.isEmpty || (mine && file.status != 'approved')
             ? null
-            : () => launchUrl(
-                Uri.parse(file.url),
-                mode: LaunchMode.externalApplication,
+            : () => pushPage(
+                context,
+                _ArchiveViewerScreen(title: file.title, url: file.url),
               ),
         child: Row(
           children: [
@@ -4278,6 +4433,48 @@ class SoftIconButton extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           child: Icon(icon, size: 20, color: active ? Colors.white : Eps.blue),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens an archive file inside the app (secure in-app viewer), not in the browser.
+class _ArchiveViewerScreen extends StatelessWidget {
+  const _ArchiveViewerScreen({required this.title, required this.url});
+
+  final String title;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Eps.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Column(
+            children: [
+              EpsPageHeader(title: title.isEmpty ? 'الأرشيف' : title),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDFE3EA),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SecureContentViewerPage(
+                      title: title,
+                      url: url,
+                      kind: SecureContentKind.pdf,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

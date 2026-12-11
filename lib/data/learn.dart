@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 // Data layer for the Figma redesign features: subjects catalog, per-subject
 // subscriptions, plans, lesson progress, PDFs, live sessions, quizzes,
@@ -6,6 +7,7 @@ import 'dart:typed_data';
 // Tables are created by supabase/migrations/20261112_figma_redesign.sql.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'push.dart';
 import 'video_downloads.dart';
@@ -218,6 +220,8 @@ class EpsLesson {
       unit = _str(r['unit']),
       duration = _str(r['duration']),
       pdfUrl = _str(r['pdf_url']),
+      resumesPdfUrl = _str(r['resumes_pdf_url']),
+      exercisesUrl = _str(r['exercises_url']),
       isFree = _bool(r['is_free']),
       description = _str(r['description']),
       keyIdea = _str(r['key_idea']),
@@ -235,6 +239,8 @@ class EpsLesson {
   final String unit;
   final String duration;
   final String pdfUrl;
+  final String resumesPdfUrl;
+  final String exercisesUrl;
   final bool isFree;
   final String description;
   final String keyIdea;
@@ -396,10 +402,13 @@ class EpsChatGroup {
       starred = _bool(r['starred']),
       pinnedId = r['pinned_message_id'] as String?,
       description = _str(r['description']),
-      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']);
+      chatLook = _str(r['chat_look']).isEmpty ? 'blue' : _str(r['chat_look']),
+      teacherIds = _strings(r['teacher_ids']);
 
   final String id;
   final String subjectId;
+  // Teachers the admin linked to this group, besides the subject's teacher.
+  final List<String> teacherIds;
   // The name the admin or the teacher gave the group.
   final String name;
   // The subscription price of this group, set by the admin.
@@ -644,6 +653,8 @@ class EpsReview {
   final int sortOrder;
   // Empty for the reviews the admin wrote; the student's id for a student's review.
   final String userId;
+  // The student's photo (data URI or web address); empty when there is none.
+  String photo = '';
 }
 
 /// A private conversation between a student and a teacher.
@@ -769,7 +780,11 @@ class EpsQuiz {
       publishDate = _date(r['publish_date']),
       questionsCount = r['quiz_questions'] is List
           ? (r['quiz_questions'] as List).length
-          : _int(r['questions_count']);
+          : _int(r['questions_count']),
+      examFormat = _str(r['exam_format']).isEmpty
+          ? 'app'
+          : _str(r['exam_format']),
+      pdfUrl = _str(r['pdf_url']);
 
   final String id;
   final String? subjectId;
@@ -781,6 +796,40 @@ class EpsQuiz {
   final bool isFree;
   final DateTime? publishDate;
   final int questionsCount;
+
+  /// 'app' (questions in the app) or 'pdf' (solved on paper, answer uploaded).
+  final String examFormat;
+  final String pdfUrl;
+}
+
+/// A student's PDF answer to a PDF exam, and the grade once the admin sets it.
+class EpsQuizSubmission {
+  EpsQuizSubmission.fromRow(Map<String, dynamic> r)
+    : id = _str(r['id']),
+      quizId = _str(r['quiz_id']),
+      studentId = _str(r['student_id']),
+      studentName = _str((r['users'] as Map?)?['name']),
+      studentPhone = _str((r['users'] as Map?)?['phone']),
+      fileUrl = _str(r['file_url']),
+      fileName = _str(r['file_name']),
+      submittedAt = _date(r['submitted_at']),
+      grade = r['grade'] == null ? null : (r['grade'] as num).toDouble(),
+      maxGrade = (r['max_grade'] as num?)?.toDouble() ?? 20,
+      feedback = _str(r['feedback']),
+      gradedAt = _date(r['graded_at']);
+
+  final String id;
+  final String quizId;
+  final String studentId;
+  final String studentName;
+  final String studentPhone;
+  final String fileUrl;
+  final String fileName;
+  final DateTime? submittedAt;
+  final double? grade;
+  final double maxGrade;
+  final String feedback;
+  final DateTime? gradedAt;
 }
 
 class EpsQuestion {
@@ -1038,11 +1087,20 @@ class LearnRepository {
         .eq('student_id', studentId)
         .inFilter('subject_id', [for (final s in subjects) s.id])
         .inFilter('status', ['pending', 'rejected']);
-    final rows = await client
+    if (payload.isEmpty) return [];
+    // One payment, one request number: the first row gets it, the rest share it.
+    final first = await client
         .from('subject_subscriptions')
-        .insert(payload)
-        .select();
-    return _list(rows).map(EpsSubscription.fromRow).toList();
+        .insert(payload.first)
+        .select()
+        .single();
+    final rest = payload.length < 2
+        ? const []
+        : await client.from('subject_subscriptions').insert([
+            for (final p in payload.skip(1))
+              {...p, 'request_ref': first['request_ref']},
+          ]).select();
+    return [first, ..._list(rest)].map(EpsSubscription.fromRow).toList();
   }
 
   /// The section subscriptions of one student, or of everyone (the admin).
@@ -1084,7 +1142,7 @@ class LearnRepository {
 
   /// One request per student, section and feature; a new request replaces an
   /// earlier pending or rejected one.
-  Future<void> requestSectionFeature({
+  Future<String> requestSectionFeature({
     required String studentId,
     required String courseId,
     required String feature,
@@ -1100,16 +1158,21 @@ class LearnRepository {
         .eq('course_id', courseId)
         .eq('feature', feature)
         .inFilter('status', ['pending', 'rejected']);
-    await client.from('section_feature_subscriptions').insert({
-      'student_id': studentId,
-      'course_id': courseId,
-      'feature': feature,
-      'amount': amount,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef,
-      'status': 'pending',
-    });
+    final row = await client
+        .from('section_feature_subscriptions')
+        .insert({
+          'student_id': studentId,
+          'course_id': courseId,
+          'feature': feature,
+          'amount': amount,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef,
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// Sets the student's username: lowercase letters, digits or _, 3 to 20.
@@ -1210,14 +1273,29 @@ class LearnRepository {
     required bool approve,
     String reason = '',
     int months = 1,
+  }) => reviewSubscriptions(
+    subscriptions: [subscription],
+    approve: approve,
+    reason: reason,
+    months: months,
+  );
+
+  /// Reviews every subject of one payment in a single update, so the student
+  /// gets one decision and one notification.
+  Future<void> reviewSubscriptions({
+    required List<EpsSubscription> subscriptions,
+    required bool approve,
+    String reason = '',
+    int months = 1,
   }) async {
+    if (subscriptions.isEmpty) return;
     final now = DateTime.now().toUtc();
     // An accepted payment also activates a paid account that was waiting.
     if (approve) {
       await client
           .from('users')
           .update({'status': 'active'})
-          .eq('id', subscription.studentId)
+          .inFilter('id', {for (final s in subscriptions) s.studentId}.toList())
           .eq('status', 'pending');
     }
     await client
@@ -1234,7 +1312,7 @@ class LearnRepository {
               now.day,
             ).toUtc().toIso8601String(),
         })
-        .eq('id', subscription.id);
+        .inFilter('id', [for (final s in subscriptions) s.id]);
   }
 
   Future<List<EpsLesson>> lessons() async => (await _select(
@@ -1547,7 +1625,7 @@ class LearnRepository {
   }
 
   /// A student's request to buy an assistant package, with the receipt.
-  Future<void> submitAssistantRequest({
+  Future<String> submitAssistantRequest({
     required String userId,
     required String tier,
     required String period,
@@ -1556,16 +1634,21 @@ class LearnRepository {
     required String receiptUrl,
     required String transactionRef,
   }) async {
-    await client.from('assistant_subscriptions').insert({
-      'student_id': userId,
-      'tier': tier,
-      'period': period,
-      'amount': amount,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef.trim(),
-      'status': 'pending',
-    });
+    final row = await client
+        .from('assistant_subscriptions')
+        .insert({
+          'student_id': userId,
+          'tier': tier,
+          'period': period,
+          'amount': amount,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef.trim(),
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// Every assistant package request, newest first, with the student's name.
@@ -1676,11 +1759,17 @@ class LearnRepository {
     // The newest [limit] messages (oldest first), or the ones before [before].
     int? limit,
     DateTime? before,
+    // With [before]: the message id breaks ties, so messages sharing the same
+    // time are not skipped when paging back.
+    String? beforeId,
   }) async {
     if (limit != null) {
       var q = client.from('chat_messages').select().eq('group_id', groupId);
       if (before != null) {
-        q = q.lt('created_at', before.toUtc().toIso8601String());
+        final ts = before.toUtc().toIso8601String();
+        q = beforeId == null
+            ? q.lt('created_at', ts)
+            : q.or('created_at.lt.$ts,and(created_at.eq.$ts,id.lt.$beforeId)');
       }
       final rows = _list(
         await q.order('created_at', ascending: false).limit(limit),
@@ -1777,6 +1866,39 @@ class LearnRepository {
   }
 
   /// Uploads a payment receipt as a file and returns its public address.
+  /// Moves receipts saved inline in the database (base64 images) to the
+  /// receipts bucket, one row at a time. Returns how many were moved.
+  Future<int> moveInlineReceipts({void Function(int moved)? onProgress}) async {
+    const tables = [
+      'subject_subscriptions',
+      'group_subscriptions',
+      'section_feature_subscriptions',
+      'assistant_subscriptions',
+    ];
+    final header = RegExp(r'^data:image/([a-z]+);base64,');
+    var moved = 0;
+    for (final table in tables) {
+      final ids = _list(await client.from(table).select('id'));
+      for (final r in ids) {
+        final id = '${r['id']}';
+        final row = await client
+            .from(table)
+            .select('receipt_url')
+            .eq('id', id)
+            .maybeSingle();
+        final uri = '${row?['receipt_url'] ?? ''}';
+        final m = header.firstMatch(uri);
+        if (m == null) continue;
+        final bytes = base64Decode(uri.substring(m.end).trim());
+        final url = await uploadPaymentReceipt(bytes, m.group(1)!);
+        await client.from(table).update({'receipt_url': url}).eq('id', id);
+        moved++;
+        onProgress?.call(moved);
+      }
+    }
+    return moved;
+  }
+
   Future<String> uploadPaymentReceipt(Uint8List bytes, String extension) async {
     final ext = extension.toLowerCase() == 'png'
         ? 'png'
@@ -1788,7 +1910,8 @@ class LearnRepository {
       'webp' => 'image/webp',
       _ => 'image/jpeg',
     };
-    final path = 'receipts/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final path =
+        'receipts/${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1 << 30)}.$ext';
     await client.storage
         .from('payment-receipts')
         .uploadBinary(
@@ -2054,14 +2177,38 @@ class LearnRepository {
   }
 
   /// The reviews the admin has left visible, for the first screen (no sign-in needed).
-  Future<List<EpsReview>> visibleReviews() async => _list(
-    await client
-        .from('app_reviews')
-        .select()
-        .eq('is_visible', true)
-        .order('sort_order')
-        .order('created_at'),
-  ).map(EpsReview.fromRow).toList();
+  Future<List<EpsReview>> visibleReviews() async {
+    final list = _list(
+      await client
+          .from('app_reviews')
+          .select()
+          .eq('is_visible', true)
+          .order('sort_order')
+          .order('created_at'),
+    ).map(EpsReview.fromRow).toList();
+    await _attachReviewPhotos(list);
+    return list;
+  }
+
+  /// Adds each student's photo to their review (the card shows it, or the
+  /// first letter of the name when there is no photo).
+  Future<void> _attachReviewPhotos(List<EpsReview> reviews) async {
+    final ids = reviews
+        .map((r) => r.userId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    try {
+      final users = await usersById(ids);
+      for (final r in reviews) {
+        final u = users[r.userId];
+        if (u != null) r.photo = u.photo;
+      }
+    } on Object {
+      // Without photos the cards still show the first letter of the name.
+    }
+  }
 
   /// Every review, visible or hidden (the admin).
   Future<List<EpsReview>> allReviews() async => _list(
@@ -2270,7 +2417,7 @@ class LearnRepository {
   }
 
   /// A student pays for one group; a new request replaces an earlier pending one.
-  Future<void> requestGroupSubscription({
+  Future<String> requestGroupSubscription({
     required String studentId,
     required EpsChatGroup group,
     required String? paymentMethodId,
@@ -2283,15 +2430,20 @@ class LearnRepository {
         .eq('student_id', studentId)
         .eq('group_id', group.id)
         .inFilter('status', ['pending', 'rejected']);
-    await client.from('group_subscriptions').insert({
-      'student_id': studentId,
-      'group_id': group.id,
-      'amount': group.price,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef,
-      'status': 'pending',
-    });
+    final row = await client
+        .from('group_subscriptions')
+        .insert({
+          'student_id': studentId,
+          'group_id': group.id,
+          'amount': group.price,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef,
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// The admin accepts or rejects a group payment; an accepted one lasts a month.
@@ -2688,6 +2840,106 @@ class LearnRepository {
   Future<void> update(String table, String id, Map<String, dynamic> values) =>
       client.from(table).update(values).eq('id', id);
 
+  /// Uploads an exam file (a PDF or a photo) and returns its public address.
+  Future<String> uploadExamFile(Uint8List bytes, String folder) async {
+    final (ext, type) = _examFileType(bytes);
+    final path = '$folder/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await client.storage
+        .from('exam-files')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: type, upsert: false),
+        );
+    return client.storage.from('exam-files').getPublicUrl(path);
+  }
+
+  /// File extension and content type from the first bytes of the file.
+  static (String, String) _examFileType(Uint8List b) {
+    bool starts(List<int> sig, [int at = 0]) =>
+        b.length >= at + sig.length &&
+        [
+          for (var i = 0; i < sig.length; i++) b[at + i] == sig[i],
+        ].every((x) => x);
+    if (starts([0x89, 0x50, 0x4E, 0x47])) return ('png', 'image/png');
+    if (starts([0xFF, 0xD8, 0xFF])) return ('jpg', 'image/jpeg');
+    if (starts([0x52, 0x49, 0x46, 0x46]) &&
+        starts([0x57, 0x45, 0x42, 0x50], 8)) {
+      return ('webp', 'image/webp');
+    }
+    return ('pdf', 'application/pdf');
+  }
+
+  /// The student's answer to one PDF exam, or null if none was sent yet.
+  Future<EpsQuizSubmission?> mySubmission(
+    String quizId,
+    String studentId,
+  ) async {
+    final rows = _list(
+      await client
+          .from('quiz_submissions')
+          .select()
+          .eq('quiz_id', quizId)
+          .eq('student_id', studentId)
+          .limit(1),
+    );
+    return rows.isEmpty ? null : EpsQuizSubmission.fromRow(rows.first);
+  }
+
+  /// Sends (or replaces, while not graded) the student's PDF answer.
+  Future<void> submitQuizFile({
+    required String quizId,
+    required String studentId,
+    required String fileUrl,
+    required String fileName,
+  }) async {
+    await client.from('quiz_submissions').upsert({
+      'quiz_id': quizId,
+      'student_id': studentId,
+      'file_url': fileUrl,
+      'file_name': fileName,
+      'submitted_at': DateTime.now().toUtc().toIso8601String(),
+      'grade': null,
+      'feedback': '',
+      'graded_at': null,
+    }, onConflict: 'quiz_id,student_id');
+  }
+
+  /// Every answer to one PDF exam, with the student's name and phone (admin).
+  Future<List<EpsQuizSubmission>> quizSubmissions(String quizId) async => _list(
+    await client
+        .from('quiz_submissions')
+        .select('*, users(name, phone)')
+        .eq('quiz_id', quizId)
+        .order('submitted_at'),
+  ).map(EpsQuizSubmission.fromRow).toList();
+
+  /// Sets the grade and feedback, and tells the student in the app.
+  Future<void> gradeQuizSubmission({
+    required EpsQuizSubmission submission,
+    required String quizTitle,
+    required double grade,
+    required String feedback,
+  }) async {
+    await client
+        .from('quiz_submissions')
+        .update({
+          'grade': grade,
+          'feedback': feedback,
+          'graded_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', submission.id);
+    final shown = grade == grade.roundToDouble()
+        ? grade.toStringAsFixed(0)
+        : grade.toStringAsFixed(1);
+    await client.from('notifications').insert({
+      'user_id': submission.studentId,
+      'kind': 'quiz_grade',
+      'title': 'نتيجة الاختبار',
+      'body': '$quizTitle: $shown / ${submission.maxGrade.toStringAsFixed(0)}',
+    });
+  }
+
   Future<void> delete(String table, String id) =>
       client.from(table).delete().eq('id', id);
 }
@@ -2724,6 +2976,9 @@ class LearnStore extends ChangeNotifier {
   List<EpsLiveSession> liveSessions = [];
   Set<String> reminders = {};
   List<EpsQuiz> quizzes = [];
+
+  /// PDF exams (solved on paper); kept apart from the in-app quizzes.
+  List<EpsQuiz> pdfExams = [];
   List<EpsAttempt> attempts = [];
   List<EpsAnnouncement> announcements = [];
   List<EpsNotice> notices = [];
@@ -2826,6 +3081,10 @@ class LearnStore extends ChangeNotifier {
         _optional(repo.allSettings(), <String, String>{}),
       ]);
       profile = results[0] as EpsProfile?;
+      // A student without a photo gets a random animated character once.
+      if (profile != null && profile!.avatarUrl.isEmpty) {
+        unawaited(_assignRandomAvatar(id));
+      }
       subjects = (results[1]! as List<EpsSubject>)
           .where((s) => s.isActive)
           .toList();
@@ -2840,7 +3099,15 @@ class LearnStore extends ChangeNotifier {
       pdfs = results[8]! as List<EpsPdf>;
       liveSessions = results[9]! as List<EpsLiveSession>;
       reminders = results[10]! as Set<String>;
-      quizzes = results[11]! as List<EpsQuiz>;
+      final allQuizzes = results[11]! as List<EpsQuiz>;
+      quizzes = [
+        for (final q in allQuizzes)
+          if (q.examFormat != 'pdf') q,
+      ];
+      pdfExams = [
+        for (final q in allQuizzes)
+          if (q.examFormat == 'pdf') q,
+      ];
       attempts = results[12]! as List<EpsAttempt>;
       announcements = results[13]! as List<EpsAnnouncement>;
       notices = results[14]! as List<EpsNotice>;
@@ -2989,6 +3256,13 @@ class LearnStore extends ChangeNotifier {
       groupSubs.any((g) => g.isActive) ||
       featureSubs.any((f) => f.isActive);
 
+  /// A paid request is waiting for the admin: the student is not a free
+  /// account, their payment is being checked.
+  bool get hasPendingPayment =>
+      subscriptions.any((s) => s.rawStatus == SubscriptionStatus.pending) ||
+      groupSubs.any((g) => g.isPending) ||
+      featureSubs.any((f) => f.isPending);
+
   List<EpsSubject> get activeSubjects => [
     for (final s in subjects)
       if (hasAccess(s.id)) s,
@@ -3008,6 +3282,9 @@ class LearnStore extends ChangeNotifier {
 
   List<EpsQuiz> quizzesFor(String subjectId) =>
       quizzes.where((q) => q.subjectId == subjectId).toList();
+
+  List<EpsQuiz> pdfExamsFor(String subjectId) =>
+      pdfExams.where((q) => q.subjectId == subjectId).toList();
 
   List<EpsLiveSession> liveFor(String subjectId) =>
       liveSessions.where((s) => s.subjectId == subjectId).toList();
@@ -3168,8 +3445,7 @@ class LearnStore extends ChangeNotifier {
         for (final s in cartSubjects)
           EpsSubscription.fromRow({
             'id': 'local-${s.id}',
-            'request_ref':
-                'EPS-${DateTime.now().millisecondsSinceEpoch % 1000000}',
+            'request_ref': 'EP${DateTime.now().millisecondsSinceEpoch % 10000}',
             'subject_id': s.id,
             'plan_code': plan.code,
             'amount': plan.priceFor(cartAmounts[s.id] ?? s.monthlyPrice),
@@ -3325,6 +3601,18 @@ class LearnStore extends ChangeNotifier {
     await saveProfile({'avatar_url': dataUri});
   }
 
+  /// Gives the student a random built-in character (saved once, then the
+  /// student may change it).
+  Future<void> _assignRandomAvatar(String id) async {
+    try {
+      await repo.updateProfile(id, {'avatar_url': randomAnimatedAvatarValue()});
+      profile = await repo.profile(id);
+      notifyListeners();
+    } on Object {
+      // Tried again on the next load.
+    }
+  }
+
   Future<void> saveProfile(Map<String, dynamic> values) async {
     if (!enabled) {
       return;
@@ -3371,4 +3659,18 @@ String? uuidOrNull(String? value) {
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   ).hasMatch(v);
   return isUuid ? v : null;
+}
+
+/// Built-in animated characters are stored in avatar_url as 'avatar:N'.
+const int animatedAvatarCount = 8;
+
+String animatedAvatarValue(int code) => 'avatar:$code';
+
+String randomAnimatedAvatarValue() =>
+    animatedAvatarValue(Random().nextInt(animatedAvatarCount));
+
+/// The character index of an avatar value, or null if it is a photo or empty.
+int? animatedAvatarCodeOf(String value) {
+  if (!value.startsWith('avatar:')) return null;
+  return int.tryParse(value.substring('avatar:'.length));
 }

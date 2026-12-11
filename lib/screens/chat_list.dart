@@ -78,8 +78,10 @@ List<EpsChatGroup> visibleChatGroups(
 
     return [
       for (final g in learn.chatGroups)
-        if (learn.subjectById(g.subjectId) case final subject?)
-          if (isMySubject(subject)) g,
+        if ((userId != null && g.teacherIds.contains(userId)) ||
+            (learn.subjectById(g.subjectId) != null &&
+                isMySubject(learn.subjectById(g.subjectId)!)))
+          g,
     ];
   }
   // A section counts for a student who has a subscription in it.
@@ -93,8 +95,8 @@ List<EpsChatGroup> visibleChatGroups(
   };
   // A student belongs to one faculty: only the groups of that faculty.
   final myFaculty = (learn.profile?.faculty ?? '').trim();
-  // 'أخرى': the student sees every group (locked until paid).
-  if (myFaculty == 'أخرى') {
+  // tr('أخرى', 'Autre'): the student sees every group (locked until paid).
+  if (myFaculty == tr('أخرى', 'Autre')) {
     return [
       for (final g in learn.chatGroups)
         if (g.active) g,
@@ -207,7 +209,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ];
     if (mine.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لا توجد مواد لإضافة مجموعة إليها.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'لا توجد مواد لإضافة مجموعة إليها.',
+              'Aucune matière à laquelle ajouter un groupe.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -218,7 +227,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: const Text('مجموعة جديدة'),
+          title: Text(tr('مجموعة جديدة', 'Nouveau groupe')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -229,7 +238,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
               DropdownButtonFormField<String>(
                 initialValue: subjectId,
-                decoration: const InputDecoration(labelText: 'المادة'),
+                decoration: InputDecoration(labelText: tr('المادة', 'Matière')),
                 items: [
                   for (final s in mine)
                     DropdownMenuItem(value: s.id, child: Text(s.displayName)),
@@ -238,14 +247,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ),
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'اسم المجموعة'),
+                decoration: InputDecoration(
+                  labelText: tr('اسم المجموعة', 'Nom du groupe'),
+                ),
               ),
               if (isAdmin)
                 TextField(
                   controller: price,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'سعر الاشتراك (MRU / شهر)',
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'سعر الاشتراك (MRU / شهر)',
+                      'Prix de l’abonnement (MRU / mois)',
+                    ),
                   ),
                 ),
             ],
@@ -253,11 +267,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('إلغاء'),
+              child: Text(tr('إلغاء', 'Annuler')),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('إنشاء'),
+              child: Text(tr('إنشاء', 'Créer')),
             ),
           ],
         ),
@@ -288,16 +302,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('اسم المجموعة'),
+        title: Text(tr('اسم المجموعة', 'Nom du groupe')),
         content: TextField(controller: ctl),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('إلغاء'),
+            child: Text(tr('إلغاء', 'Annuler')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('حفظ'),
+            child: Text(tr('حفظ', 'Enregistrer')),
           ),
         ],
       ),
@@ -325,19 +339,21 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
     final isAdmin = StoreScope.of(context).currentUser?.role == UserRole.admin;
     return EpsPage(
-      title: isAdmin ? 'مجموعات الدردشة' : 'المجموعات',
+      title: isAdmin
+          ? tr('مجموعات الدردشة', 'Groupes de discussion')
+          : tr('المجموعات', 'Groupes'),
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (staff)
             EpsIconButton(
               icon: Icons.add_rounded,
-              tooltip: 'مجموعة جديدة',
+              tooltip: tr('مجموعة جديدة', 'Nouveau groupe'),
               onTap: newGroup,
             ),
           EpsIconButton(
             icon: Icons.refresh_rounded,
-            tooltip: 'تحديث',
+            tooltip: tr('تحديث', 'Actualiser'),
             onTap: load,
           ),
         ],
@@ -351,10 +367,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
         else if (error.isNotEmpty)
           Text(error, style: const TextStyle(color: Eps.red, fontSize: 10))
         else if (groups.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(20),
             child: Text(
-              'لا توجد مجموعات بعد.',
+              tr('لا توجد مجموعات بعد.', 'Aucun groupe pour le moment.'),
               style: TextStyle(fontSize: 10, color: Eps.muted),
             ),
           )
@@ -362,10 +378,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
           for (final entry in bySection.entries) ...[
             HomeSectionTitle(
               entry.key == null
-                  ? 'مواد أخرى'
+                  ? tr('مواد أخرى', 'Autres matières')
                   : (learn.sectionById(entry.key!)?.title ??
                         store.courseById(entry.key!)?.title ??
-                        'قسم'),
+                        tr('قسم', 'Section')),
             ),
             for (final subjectId in {
               for (final g in entry.value) g.subjectId,
@@ -377,7 +393,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   bottom: 4,
                 ),
                 child: Text(
-                  learn.subjectById(subjectId)?.displayName ?? 'مادة',
+                  learn.subjectById(subjectId)?.displayName ??
+                      tr('مادة', 'Matière'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
@@ -453,17 +470,23 @@ class _ChatGroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = group.name.isNotEmpty
         ? group.name
-        : (subject?.displayName ?? 'مجموعة');
+        : (subject?.displayName ?? tr('مجموعة', 'Groupe'));
     final preview = locked
         ? (group.price > 0
-              ? 'مقفلة · ${formatMru(group.price)} MRU / شهر'
-              : 'غير متاحة للاشتراك بعد')
+              ? tr(
+                  'مقفلة · ${formatMru(group.price)} MRU / شهر',
+                  'Fermé · ${formatMru(group.price)} MRU / mois',
+                )
+              : tr(
+                  'غير متاحة للاشتراك بعد',
+                  'Pas encore disponible à l’abonnement',
+                ))
         : last == null
-        ? 'لا توجد رسائل بعد'
+        ? tr('لا توجد رسائل بعد', 'Aucun message pour le moment')
         : (last!.audioUrl.isNotEmpty
-              ? 'رسالة صوتية'
+              ? tr('رسالة صوتية', 'Message vocal')
               : (last!.imageUrl.isNotEmpty && last!.body.isEmpty
-                    ? 'صورة'
+                    ? tr('صورة', 'Photo')
                     : '${last!.senderName}: ${last!.body}'));
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -551,7 +574,9 @@ class _ChatGroupRow extends StatelessWidget {
               ),
               if (staff)
                 IconButton(
-                  tooltip: group.starred ? 'إلغاء التمييز' : 'تمييز',
+                  tooltip: group.starred
+                      ? tr('إلغاء التمييز', 'Retirer le favori')
+                      : tr('تمييز', 'Mettre en favori'),
                   onPressed: onStar,
                   icon: Icon(
                     group.starred

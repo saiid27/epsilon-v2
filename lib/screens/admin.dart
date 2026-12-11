@@ -4,7 +4,7 @@ part of '../main.dart';
 
 const _adminNavy = Color(0xFF14204D);
 
-enum _FieldKind { text, multiline, number, toggle, choice, dateTime }
+enum _FieldKind { text, multiline, number, toggle, choice, dateTime, file }
 
 class _Field {
   const _Field(
@@ -36,9 +36,11 @@ Future<Map<String, dynamic>?> _editDialog(
     for (final f in fields)
       if (f.kind == _FieldKind.text ||
           f.kind == _FieldKind.multiline ||
-          f.kind == _FieldKind.number)
+          f.kind == _FieldKind.number ||
+          f.kind == _FieldKind.file)
         f.key: TextEditingController(text: '${initial[f.key] ?? ''}'),
   };
+  var uploading = '';
   return showDialog<Map<String, dynamic>>(
     context: context,
     builder: (context) => StatefulBuilder(
@@ -117,6 +119,79 @@ Future<Map<String, dynamic>?> _editDialog(
                           );
                         },
                       ),
+                      // A link typed in, or a PDF uploaded to storage.
+                      _FieldKind.file => TextField(
+                        controller: controllers[f.key],
+                        textDirection: TextDirection.ltr,
+                        decoration: InputDecoration(
+                          labelText: f.label,
+                          hintText: 'الصق رابطاً أو ارفع ملفاً',
+                          suffixIcon: uploading == f.key
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : TextButton.icon(
+                                  icon: const Icon(
+                                    Icons.upload_file_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text('رفع ملف'),
+                                  onPressed: uploading.isNotEmpty
+                                      ? null
+                                      : () async {
+                                          final picked =
+                                              await NativeFilePicker.pickPdfOrImage();
+                                          if (picked == null ||
+                                              !context.mounted) {
+                                            return;
+                                          }
+                                          final repo = LearnScope.read(
+                                            context,
+                                          ).repo;
+                                          setState(() => uploading = f.key);
+                                          try {
+                                            final bytes =
+                                                NativeFilePicker.webFiles[picked
+                                                    .path] ??
+                                                await File(
+                                                  picked.path,
+                                                ).readAsBytes();
+                                            final url = await repo
+                                                .uploadExamFile(
+                                                  bytes,
+                                                  'admin/${f.key}',
+                                                );
+                                            controllers[f.key]!.text = url;
+                                            controllers['size_text']?.text =
+                                                '${(bytes.length / 1048576).toStringAsFixed(1)} MB';
+                                          } on Object catch (e) {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    'تعذر رفع الملف: ${friendlyApiError(e)}',
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          } finally {
+                                            if (context.mounted) {
+                                              setState(() => uploading = '');
+                                            }
+                                          }
+                                        },
+                                ),
+                        ),
+                      ),
                       _ => TextField(
                         controller: controllers[f.key],
                         maxLines: f.kind == _FieldKind.multiline ? 4 : 1,
@@ -181,20 +256,21 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('الأساتذة', Icons.group_outlined),
     ('الدروس', Icons.videocam_outlined),
     ('البث المباشر', Icons.sensors_rounded),
+    // طلبات ودفع
     ('طلبات الدفع', Icons.credit_card_outlined),
+    ('طلبات الخدمات', Icons.receipt_rounded),
+    ('الخطط والأسعار', Icons.sell_outlined),
+    ('اشتراكات المساعد', Icons.auto_awesome_rounded),
+    ('كل الأسعار', Icons.price_change_outlined),
+    // إدارة المحتوى
     ('الطلاب', Icons.school_outlined),
     ('الاختبارات', Icons.sports_esports_outlined),
     ('الملفات', Icons.description_outlined),
     ('الإعلانات', Icons.campaign_outlined),
     ('ملفات الطلاب', Icons.folder_shared_outlined),
-    ('الخطط والأسعار', Icons.sell_outlined),
-    ('اشتراكات المساعد', Icons.auto_awesome_rounded),
     ('المرفقات', Icons.attach_file_rounded),
     ('الذكاء الاصطناعي', Icons.smart_toy_outlined),
     ('الأقسام', Icons.category_outlined),
-    ('كل الأسعار', Icons.price_change_outlined),
-    ('طلبات المجموعات', Icons.groups_outlined),
-    ('طلبات الباقات', Icons.inventory_2_outlined),
     ('مجموعات الدردشة', Icons.forum_outlined),
     ('تقييمات الطلاب', Icons.star_outline_rounded),
     ('إدارة المجموعات', Icons.groups_2_rounded),
@@ -229,9 +305,14 @@ class _AdminConsoleState extends State<AdminConsole> {
         c.from('users').select().eq('role', 'teacher').order('created_at'),
         c.from('lessons').select().order('created_at', ascending: false),
         c.from('live_sessions').select().order('starts_at', ascending: false),
+        // Receipts are large images: they are fetched one at a time on demand.
         c
             .from('subject_subscriptions')
-            .select()
+            .select(
+              'id,request_ref,student_id,subject_id,plan_code,access,amount,'
+              'payment_method_id,transaction_ref,status,rejection_reason,'
+              'starts_at,expires_at,created_at,reviewed_at',
+            )
             .order('created_at', ascending: false),
         c
             .from('users')
@@ -271,6 +352,7 @@ class _AdminConsoleState extends State<AdminConsole> {
         loading = false;
         error = null;
       });
+      unawaited(loadOverviewExtras());
     } on Object catch (e) {
       setState(() {
         loading = false;
@@ -280,6 +362,63 @@ class _AdminConsoleState extends State<AdminConsole> {
   }
 
   List<Map<String, dynamic>> rows(String key) => data[key] ?? const [];
+
+  /// What the overview needs beyond the main load. Each table is loaded on its
+  /// own so a missing one (e.g. expenses before its migration) hides only its
+  /// part of the page.
+  Future<void> loadOverviewExtras() async {
+    final c = repo.client;
+    Future<List<Map<String, dynamic>>> get(
+      Future<Object?> Function() query,
+    ) async {
+      try {
+        final v = await query();
+        return v is List
+            ? v.whereType<Map>().map(Map<String, dynamic>.from).toList()
+            : <Map<String, dynamic>>[];
+      } on Object {
+        return <Map<String, dynamic>>[];
+      }
+    }
+
+    final r = await Future.wait([
+      get(() => c.from('center_students').select().order('name')),
+      get(
+        () => c
+            .from('center_payments')
+            .select()
+            .order('paid_at', ascending: false),
+      ),
+      get(
+        () => c
+            .from('group_subscriptions')
+            .select(
+              'id,student_id,group_id,amount,status,expires_at,reviewed_at,created_at',
+            ),
+      ),
+      get(() => c.from('chat_groups').select('id,name,subject_id')),
+      get(
+        () => c
+            .from('section_feature_subscriptions')
+            .select(
+              'id,student_id,course_id,feature,amount,status,expires_at,reviewed_at,created_at',
+            ),
+      ),
+      get(
+        () => c.from('expenses').select().order('spent_at', ascending: false),
+      ),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      data
+        ..['center_students'] = r[0]
+        ..['center_payments'] = r[1]
+        ..['group_subs'] = r[2]
+        ..['groups'] = r[3]
+        ..['feature_subs'] = r[4]
+        ..['expenses'] = r[5];
+    });
+  }
 
   String universityResultsUrl = LearnStore.defaultUniversityResultsUrl;
 
@@ -381,6 +520,13 @@ class _AdminConsoleState extends State<AdminConsole> {
           padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
           child: Row(
             children: [
+              // Back to the dashboard (overview) from any other section.
+              if (section != 0)
+                IconButton(
+                  tooltip: 'رجوع',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => setState(() => section = 0),
+                ),
               if (!wide)
                 Builder(
                   builder: (c) => IconButton(
@@ -578,179 +724,48 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   // Sections -------------------------------------------------------------
 
-  List<Widget> overview(bool wide) {
-    final subs = rows('subs');
-    final active = subs.where((s) => s['status'] == 'active').toList();
-    final pending = subs.where((s) => s['status'] == 'pending').length;
-    final monthStart = DateTime(DateTime.now().year, DateTime.now().month);
-    final revenue = active
-        .where(
-          (s) => (DateTime.tryParse('${s['reviewed_at']}') ?? DateTime(2000))
-              .isAfter(monthStart),
-        )
-        .fold<int>(0, (sum, s) => sum + ((s['amount'] as num?)?.toInt() ?? 0));
-    final newStudents = rows('students')
-        .where(
-          (s) => (DateTime.tryParse('${s['created_at']}') ?? DateTime(2000))
-              .isAfter(monthStart),
-        )
-        .length;
-    final bySubject = <String, int>{};
-    for (final s in active) {
-      bySubject['${s['subject_id']}'] =
-          (bySubject['${s['subject_id']}'] ?? 0) +
-          ((s['amount'] as num?)?.toInt() ?? 0);
-    }
-    // Active students: at least one subject subscription that has not expired.
-    final now = DateTime.now();
-    final activeStudents = active
-        .where((s) {
-          final exp = DateTime.tryParse('${s['expires_at']}');
-          return exp == null || exp.isAfter(now);
-        })
-        .map((s) => '${s['student_id']}')
-        .toSet()
-        .length;
-    final cards = [
-      _StatCard(
-        Icons.group_outlined,
-        'الطلاب',
-        '${rows('students').length}',
-        '+$newStudents هذا الشهر',
-      ),
-      _StatCard(
-        Icons.person_pin_circle_outlined,
-        'الطلاب النشطون',
-        '$activeStudents',
-        'لديهم اشتراك ساري',
-      ),
-      _StatCard(
-        Icons.check_rounded,
-        'الاشتراكات النشطة',
-        '${active.length}',
-        '${rows('subjects').length} مواد',
-      ),
-      _StatCard(
-        Icons.receipt_long_outlined,
-        'وصولات بانتظار المراجعة',
-        '$pending',
-        pending > 0 ? 'تحتاج إجراء' : 'لا شيء معلق',
-      ),
-      _StatCard(
-        Icons.account_balance_wallet_outlined,
-        'إيراد الشهر',
-        'MRU ${formatMru(revenue)}',
-        'الاشتراكات المقبولة',
-      ),
-    ];
-    final maxValue = bySubject.values.fold<int>(1, max);
-    return [
-      wide
-          ? Row(
-              children: [
-                for (final c in cards) ...[
-                  Expanded(child: c),
-                  if (c != cards.last) const SizedBox(width: 14),
-                ],
-              ],
-            )
-          : GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 1.3,
-              children: cards,
-            ),
-      const SizedBox(height: 18),
-      FlatCard(
-        radius: 20,
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'الإيراد حسب المادة',
-                        style: TextStyle(fontSize: 14, color: Eps.ink),
-                      ),
-                      Text(
-                        'مقارنة الاشتراكات النشطة',
-                        style: TextStyle(fontSize: 8, color: Eps.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.bar_chart_rounded, color: Eps.ink),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 260,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final s in rows('subjects'))
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Container(
-                            width: 46,
-                            height:
-                                20 +
-                                190 * (bySubject['${s['id']}'] ?? 0) / maxValue,
-                            decoration: BoxDecoration(
-                              color: EpsSubject.fromRow(s).color,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(10),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: 80,
-                            child: Text(
-                              '${s['name']}',
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 7,
-                                color: Eps.ink,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            formatMru(bySubject['${s['id']}'] ?? 0),
-                            style: const TextStyle(
-                              fontFamily: Eps.fontNum,
-                              fontSize: 7,
-                              fontWeight: FontWeight.w700,
-                              color: Eps.blue,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+  /// A stat card that opens its detail page when tapped.
+  Widget _tappableCard(
+    BuildContext context,
+    Widget card,
+    Widget Function() page,
+  ) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: () => pushPage(context, page()),
+    child: card,
+  );
+
+  List<Widget> overview(bool wide) => [
+    AdminOverview(rows: rows, wide: wide, onAddExpense: addExpense),
+    // The other admin tools, grouped, on the first screen.
+    const SizedBox(height: 22),
+    ...adminToolWidgets(context),
+  ];
+
+  Future<void> addExpense() async {
+    final values = await _editDialog(
+      context,
+      title: 'مصروف جديد',
+      fields: const [
+        _Field('label', 'البيان (مثال: كهرباء، أجرة أستاذ)', required: true),
+        _Field(
+          'amount',
+          'المبلغ (MRU)',
+          kind: _FieldKind.number,
+          required: true,
         ),
-      ),
-      // The other admin tools, grouped, on the first screen.
-      const SizedBox(height: 22),
-      ...adminToolWidgets(context),
-    ];
+        _Field('spent_at', 'التاريخ', kind: _FieldKind.dateTime),
+      ],
+      initial: {'spent_at': DateTime.now().toUtc().toIso8601String()},
+    );
+    if (values == null) return;
+    await run(() async {
+      await repo.client.from('expenses').insert({
+        'label': values['label'],
+        'amount': values['amount'],
+        'spent_at': values['spent_at'],
+      });
+    }, 'تمت إضافة المصروف');
   }
 
   Widget addButton(String label, VoidCallback onTap) => Align(
@@ -986,7 +1001,12 @@ class _AdminConsoleState extends State<AdminConsole> {
     const _Field('unit', 'الوحدة'),
     const _Field('url', 'رابط الفيديو'),
     const _Field('duration', 'المدة (08:12)'),
-    const _Field('pdf_url', 'رابط ملخص PDF'),
+    const _Field('pdf_url', 'ملخص الدرس PDF', kind: _FieldKind.file),
+    const _Field(
+      'exercises_url',
+      'التمارين المحلولة PDF',
+      kind: _FieldKind.file,
+    ),
     const _Field('description', 'الشرح', kind: _FieldKind.multiline),
     const _Field('key_idea', 'الفكرة الأساسية', kind: _FieldKind.multiline),
     const _Field('example', 'مثال تطبيقي (معادلة)'),
@@ -1020,49 +1040,144 @@ class _AdminConsoleState extends State<AdminConsole> {
         );
       }
     }),
-    for (final l in rows('lessons'))
-      rowTile(
-        title: '${l['title']}',
-        subtitle: [
-          subjectName(l['subject_id']).isEmpty
-              ? '${l['subject'] ?? ''}'
-              : subjectName(l['subject_id']),
-          if ('${l['unit'] ?? ''}'.isNotEmpty) '${l['unit']}',
-          if ('${l['duration'] ?? ''}'.isNotEmpty) '${l['duration']}',
-        ].join(' • '),
-        badges: [
-          if (l['is_free'] == true)
-            const EpsBadge('مجاني', tone: EpsTone.green),
-          if (l['is_published'] == false)
-            const EpsBadge('مسودة', tone: EpsTone.gray),
-        ],
-        extra: [
-          IconButton(
-            tooltip: 'التمارين',
-            icon: const Icon(Icons.receipt_long_outlined, size: 19),
-            onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
-          ),
-        ],
-        onEdit: () async {
-          final values = await _editDialog(
-            context,
-            title: 'تعديل الدرس',
-            fields: lessonFields,
-            initial: l,
-          );
-          if (values != null) {
-            await run(
-              () => repo.update('lessons', '${l['id']}', {
-                for (final f in lessonFields) f.key: values[f.key],
-                ...lessonDefaults(values),
-              }),
-              'تم الحفظ',
-            );
-          }
-        },
-        onDelete: () => confirmDelete('lessons', l['id']),
-      ),
+    // Lessons grouped by section (course), then the ones without a section.
+    for (final c in rows('courses')) ...[
+      _lessonGroupHeader('${c['title']}'),
+      for (final l in rows('lessons'))
+        if (_lessonCourseId(l) == '${c['id']}') lessonRow(l),
+    ],
+    if (rows('lessons').any(
+      (l) => !rows('courses').any((c) => '${c['id']}' == _lessonCourseId(l)),
+    )) ...[
+      _lessonGroupHeader('بدون قسم'),
+      for (final l in rows('lessons'))
+        if (!rows('courses').any((c) => '${c['id']}' == _lessonCourseId(l)))
+          lessonRow(l),
+    ],
   ];
+
+  /// The section (course) of a lesson: its own course, else its subject's.
+  String _lessonCourseId(Map<String, dynamic> l) {
+    final own = '${l['course_id'] ?? ''}';
+    if (own.isNotEmpty) return own;
+    final subject = rows(
+      'subjects',
+    ).where((s) => '${s['id']}' == '${l['subject_id']}').firstOrNull;
+    return '${subject?['course_id'] ?? ''}';
+  }
+
+  Widget _lessonGroupHeader(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+    child: Text(
+      title,
+      style: const TextStyle(
+        fontWeight: FontWeight.w900,
+        fontSize: 14,
+        color: Eps.ink,
+      ),
+    ),
+  );
+
+  Future<void> uploadLessonPdf(
+    Map<String, dynamic> l,
+    String column,
+    String folder,
+    String done,
+  ) async {
+    final picked = await NativeFilePicker.pickPdf();
+    if (picked == null) return;
+    await run(() async {
+      final bytes =
+          NativeFilePicker.webFiles[picked.path] ??
+          await File(picked.path).readAsBytes();
+      final url = await repo.uploadExamFile(
+        bytes,
+        'lessons/${l['id']}/$folder',
+      );
+      await repo.update('lessons', '${l['id']}', {column: url});
+    }, done);
+  }
+
+  Widget lessonRow(Map<String, dynamic> l) => rowTile(
+    title: '${l['title']}',
+    subtitle: [
+      subjectName(l['subject_id']).isEmpty
+          ? '${l['subject'] ?? ''}'
+          : subjectName(l['subject_id']),
+      if ('${l['unit'] ?? ''}'.isNotEmpty) '${l['unit']}',
+      if ('${l['duration'] ?? ''}'.isNotEmpty) '${l['duration']}',
+    ].join(' • '),
+    badges: [
+      if (l['is_free'] == true) const EpsBadge('مجاني', tone: EpsTone.green),
+      if (l['is_published'] == false)
+        const EpsBadge('مسودة', tone: EpsTone.gray),
+    ],
+    extra: [
+      IconButton(
+        tooltip: 'مشاهدة الدرس',
+        icon: const Icon(Icons.play_circle_outline_rounded, size: 19),
+        onPressed: () => pushPage(context, _AdminLessonViewer(lesson: l)),
+      ),
+      IconButton(
+        tooltip: 'ربط ملف بالفيديو',
+        icon: const Icon(Icons.attach_file_rounded, size: 19),
+        onPressed: () => pushPage(
+          context,
+          AdminAttachments(
+            initialSubjectId: '${l['subject_id'] ?? ''}',
+            initialLessonId: '${l['id'] ?? ''}',
+          ),
+        ),
+      ),
+      IconButton(
+        tooltip: 'التمارين',
+        icon: const Icon(Icons.receipt_long_outlined, size: 19),
+        onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
+      ),
+      IconButton(
+        tooltip: '${l['pdf_url'] ?? ''}'.isEmpty
+            ? 'رفع ملخص الدرس PDF'
+            : 'استبدال ملخص الدرس PDF',
+        icon: Icon(
+          Icons.picture_as_pdf_rounded,
+          size: 19,
+          color: '${l['pdf_url'] ?? ''}'.isEmpty ? null : Eps.green,
+        ),
+        onPressed: () =>
+            uploadLessonPdf(l, 'pdf_url', 'resume', 'تم رفع الملخص'),
+      ),
+      IconButton(
+        tooltip: '${l['exercises_url'] ?? ''}'.isEmpty
+            ? 'رفع التمارين المحلولة PDF'
+            : 'استبدال التمارين المحلولة PDF',
+        icon: Icon(
+          Icons.assignment_turned_in_rounded,
+          size: 19,
+          color: '${l['exercises_url'] ?? ''}'.isEmpty ? null : Eps.green,
+        ),
+        onPressed: () =>
+            uploadLessonPdf(l, 'exercises_url', 'exercises', 'تم رفع التمارين'),
+      ),
+    ],
+    onEdit: () async {
+      final values = await _editDialog(
+        context,
+        title: 'تعديل الدرس',
+        fields: lessonFields,
+        initial: l,
+      );
+      if (values != null) {
+        await run(
+          () => repo.update('lessons', '${l['id']}', {
+            for (final f in lessonFields) f.key: values[f.key],
+            ...lessonDefaults(values),
+          }),
+          'تم الحفظ',
+        );
+      }
+    },
+    onDelete: () => confirmDelete('lessons', l['id']),
+  );
 
   List<_Field> get liveFields => [
     const _Field('title', 'عنوان الجلسة', required: true),
@@ -1371,27 +1486,117 @@ class _AdminConsoleState extends State<AdminConsole> {
       ),
   ];
 
+  Future<void> moveReceipts() async {
+    final progress = ValueNotifier<int>(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        content: ValueListenableBuilder<int>(
+          valueListenable: progress,
+          builder: (_, n, _) => Row(
+            children: [
+              const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text('جارٍ نقل الوصولات… تم نقل $n')),
+            ],
+          ),
+        ),
+      ),
+    );
+    String message;
+    try {
+      final moved = await repo.moveInlineReceipts(
+        onProgress: (n) => progress.value = n,
+      );
+      message = moved == 0
+          ? 'لا توجد وصولات مخزّنة داخل قاعدة البيانات'
+          : 'تم نقل $moved وصل إلى التخزين';
+    } on Object catch (e) {
+      message = 'توقف النقل بعد ${progress.value} وصل: ${friendlyApiError(e)}';
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> showReceipt(String subscriptionId) async {
+    final String url;
+    try {
+      final row = await repo.client
+          .from('subject_subscriptions')
+          .select('receipt_url')
+          .eq('id', subscriptionId)
+          .single();
+      url = '${row['receipt_url'] ?? ''}';
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر تحميل الوصل: ${friendlyApiError(e)}')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('لا يوجد وصل لهذا الطلب')));
+      return;
+    }
+    final bytes = imageBytesFromDataUri(url);
+    await showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        child: InteractiveViewer(
+          child: bytes != null ? Image.memory(bytes) : Image.network(url),
+        ),
+      ),
+    );
+  }
+
   List<Widget> payments() {
     final students = {for (final u in rows('students')) '${u['id']}': u};
-    final subs = [...rows('subs')]
-      ..sort(
-        (a, b) => (a['status'] == 'pending' ? 0 : 1).compareTo(
-          b['status'] == 'pending' ? 0 : 1,
-        ),
-      );
+    // Only the requests waiting for review (قيد المراجعة). Subjects sent with
+    // the same receipt are one payment, reviewed together.
+    final batches = <String, List<EpsSubscription>>{};
+    for (final s in rows('subs').where((s) => s['status'] == 'pending')) {
+      final sub = EpsSubscription.fromRow(s);
+      // Older requests have one number per subject but share the send time.
+      final key = sub.ref.startsWith('EPS-') || sub.ref.isEmpty
+          ? '${sub.studentId}|${sub.createdAt.toIso8601String().substring(0, 19)}'
+          : '${sub.studentId}|${sub.ref}';
+      (batches[key] ??= []).add(sub);
+    }
     return [
-      for (final s in subs)
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+          label: const Text('نقل صور الوصولات القديمة إلى التخزين'),
+          onPressed: moveReceipts,
+        ),
+      ),
+      for (final batch in batches.values)
         Builder(
           builder: (context) {
-            final sub = EpsSubscription.fromRow(s);
+            final sub = batch.first;
             final student = students[sub.studentId];
             final badge = subscriptionBadge(sub)!;
+            final total = batch.fold<int>(0, (t, s) => t + s.amount);
             return rowTile(
               title:
-                  '${student?['name'] ?? 'طالب'} — ${subjectName(sub.subjectId)}',
+                  '${student?['name'] ?? 'طالب'} — ${batch.map((s) => subjectName(s.subjectId)).join('، ')}',
               subtitle: [
-                '#${sub.ref}',
-                'MRU ${formatMru(sub.amount)}',
+                {for (final s in batch) s.ref}.join('، '),
+                if (batch.length > 1) '${batch.length} مواد',
+                'MRU ${formatMru(total)}',
                 '${student?['phone'] ?? ''}',
                 if (sub.transactionRef.isNotEmpty)
                   'عملية ${sub.transactionRef}',
@@ -1399,76 +1604,60 @@ class _AdminConsoleState extends State<AdminConsole> {
               ].join(' • '),
               badges: [EpsBadge(badge.$1, tone: badge.$2)],
               extra: [
-                if (sub.receiptUrl.isNotEmpty)
-                  IconButton(
-                    tooltip: 'عرض الوصل',
-                    icon: const Icon(Icons.image_outlined, size: 19),
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (c) => Dialog(
-                        child: InteractiveViewer(
-                          child: imageBytesFromDataUri(sub.receiptUrl) != null
-                              ? Image.memory(
-                                  imageBytesFromDataUri(sub.receiptUrl)!,
-                                )
-                              : Image.network(sub.receiptUrl),
-                        ),
+                IconButton(
+                  tooltip: 'عرض الوصل',
+                  icon: const Icon(Icons.image_outlined, size: 19),
+                  onPressed: () => showReceipt(sub.id),
+                ),
+                IconButton(
+                  tooltip: batch.length > 1 ? 'قبول الكل' : 'قبول',
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: Eps.green,
+                  ),
+                  onPressed: () {
+                    final months =
+                        LearnScope.read(
+                          context,
+                        ).planByCode(sub.planCode)?.months ??
+                        1;
+                    run(
+                      () => repo.reviewSubscriptions(
+                        subscriptions: batch,
+                        approve: true,
+                        months: months,
                       ),
-                    ),
-                  ),
-                if (sub.status == SubscriptionStatus.pending) ...[
-                  IconButton(
-                    tooltip: 'قبول',
-                    icon: const Icon(
-                      Icons.check_circle_outline_rounded,
-                      color: Eps.green,
-                    ),
-                    onPressed: () {
-                      final months =
-                          LearnScope.read(
-                            context,
-                          ).planByCode(sub.planCode)?.months ??
-                          1;
-                      run(
-                        () => repo.reviewSubscription(
-                          subscription: sub,
-                          approve: true,
-                          months: months,
+                      'تم تفعيل الاشتراك وإشعار الطالب',
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: batch.length > 1 ? 'رفض الكل' : 'رفض',
+                  icon: const Icon(Icons.cancel_outlined, color: Eps.red),
+                  onPressed: () async {
+                    final values = await _editDialog(
+                      context,
+                      title: 'سبب الرفض',
+                      fields: const [_Field('reason', 'السبب', required: true)],
+                      initial: const {'reason': 'صورة الوصل غير واضحة'},
+                    );
+                    if (values != null) {
+                      await run(
+                        () => repo.reviewSubscriptions(
+                          subscriptions: batch,
+                          approve: false,
+                          reason: '${values['reason']}',
                         ),
-                        'تم تفعيل الاشتراك وإشعار الطالب',
+                        'تم رفض الطلب وإشعار الطالب',
                       );
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'رفض',
-                    icon: const Icon(Icons.cancel_outlined, color: Eps.red),
-                    onPressed: () async {
-                      final values = await _editDialog(
-                        context,
-                        title: 'سبب الرفض',
-                        fields: const [
-                          _Field('reason', 'السبب', required: true),
-                        ],
-                        initial: const {'reason': 'صورة الوصل غير واضحة'},
-                      );
-                      if (values != null) {
-                        await run(
-                          () => repo.reviewSubscription(
-                            subscription: sub,
-                            approve: false,
-                            reason: '${values['reason']}',
-                          ),
-                          'تم رفض الطلب وإشعار الطالب',
-                        );
-                      }
-                    },
-                  ),
-                ],
+                    }
+                  },
+                ),
               ],
             );
           },
         ),
-      if (subs.isEmpty)
+      if (batches.isEmpty)
         const Text('لا توجد طلبات دفع بعد', style: TextStyle(color: Eps.muted)),
     ];
   }
@@ -1476,6 +1665,11 @@ class _AdminConsoleState extends State<AdminConsole> {
   List<Widget> students() {
     final subs = rows('subs');
     return [
+      _openPage(
+        context,
+        'أرصدة الطلاب والاشتراكات',
+        AdminStudentBalances(students: rows('students'), subs: rows('subs')),
+      ),
       for (final u in rows('students'))
         rowTile(
           leading: CircleAvatar(
@@ -1496,6 +1690,21 @@ class _AdminConsoleState extends State<AdminConsole> {
           badges: [
             if (u['status'] != 'active')
               EpsBadge('${u['status']}', tone: EpsTone.gray),
+          ],
+          extra: [
+            IconButton(
+              tooltip: 'الملف الشخصي للطالب',
+              icon: const Icon(Icons.person_search_rounded, size: 19),
+              onPressed: () => pushPage(
+                context,
+                AdminStudentProfile(
+                  student: u,
+                  subjects: rows('subjects'),
+                  lessons: rows('lessons'),
+                  subs: subs,
+                ),
+              ),
+            ),
           ],
         ),
     ];
@@ -1519,6 +1728,20 @@ class _AdminConsoleState extends State<AdminConsole> {
           'subject': 'اختبار مادة',
           'quick': 'لعب سريع',
         },
+      ),
+      const _Field(
+        'exam_format',
+        'طريقة الاختبار',
+        kind: _FieldKind.choice,
+        options: {
+          'app': 'أسئلة داخل التطبيق',
+          'pdf': 'ملف أو صورة يحلّه الطالب ويرفع إجابته',
+        },
+      ),
+      const _Field(
+        'pdf_url',
+        'ملف الاختبار أو صورته (لطريقة الملف)',
+        kind: _FieldKind.file,
       ),
       const _Field('xp_reward', 'نقاط XP', kind: _FieldKind.number),
       const _Field(
@@ -1548,6 +1771,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           fields: fields,
           initial: {
             'kind': 'subject',
+            'exam_format': 'app',
             'xp_reward': 50,
             'question_seconds': 30,
             'time_limit_seconds': 300,
@@ -1573,10 +1797,45 @@ class _AdminConsoleState extends State<AdminConsole> {
           badges: [
             if (q['kind'] == 'daily')
               const EpsBadge('تحدي اليوم', tone: EpsTone.orange),
+            if (q['exam_format'] == 'pdf')
+              const EpsBadge('PDF', tone: EpsTone.blue),
             if (q['is_free'] == true)
               const EpsBadge('مجاني', tone: EpsTone.green),
           ],
           extra: [
+            if (q['exam_format'] == 'pdf') ...[
+              IconButton(
+                tooltip: 'رفع الاختبار (PDF أو صورة)',
+                icon: const Icon(Icons.upload_file_rounded, size: 19),
+                onPressed: () async {
+                  final picked = await NativeFilePicker.pickPdfOrImage();
+                  if (picked == null) return;
+                  await run(() async {
+                    final bytes =
+                        NativeFilePicker.webFiles[picked.path] ??
+                        await File(picked.path).readAsBytes();
+                    final url = await repo.uploadExamFile(
+                      bytes,
+                      'exams/${q['id']}',
+                    );
+                    await repo.update('quizzes', '${q['id']}', {
+                      'pdf_url': url,
+                    });
+                  }, 'تم رفع ملف الاختبار');
+                },
+              ),
+              IconButton(
+                tooltip: 'إجابات الطلاب والتصحيح',
+                icon: const Icon(Icons.inbox_rounded, size: 19),
+                onPressed: () => pushPage(
+                  context,
+                  AdminQuizSubmissions(
+                    quizId: '${q['id']}',
+                    title: '${q['title']}',
+                  ),
+                ),
+              ),
+            ],
             IconButton(
               tooltip: 'الأسئلة',
               icon: const Icon(Icons.quiz_outlined, size: 19),
@@ -1616,7 +1875,7 @@ class _AdminConsoleState extends State<AdminConsole> {
         options: subjectOptions,
         required: true,
       ),
-      const _Field('url', 'رابط الملف', required: true),
+      const _Field('url', 'الملف', kind: _FieldKind.file, required: true),
       const _Field('page_count', 'عدد الصفحات', kind: _FieldKind.number),
       const _Field('size_text', 'الحجم (2.4 MB)'),
       const _Field('is_free', 'مجاني', kind: _FieldKind.toggle),
@@ -2121,4 +2380,165 @@ Widget _openPage(BuildContext context, String label, Widget page) {
     icon: Icons.open_in_new_rounded,
     onPressed: () => pushPage(context, page),
   );
+}
+
+/// The admin previews a lesson video as students see it (no subscription check).
+class _AdminLessonViewer extends StatelessWidget {
+  const _AdminLessonViewer({required this.lesson});
+
+  final Map<String, dynamic> lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = '${lesson['url'] ?? ''}'.trim();
+    return Scaffold(
+      backgroundColor: Eps.bg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Column(
+            children: [
+              EpsPageHeader(title: '${lesson['title'] ?? 'درس'}'),
+              Expanded(
+                child: url.isEmpty
+                    ? const EmptyState(text: 'لا يوجد رابط فيديو لهذا الدرس.')
+                    : Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SecureContentViewerPage(
+                            title: '${lesson['title'] ?? ''}',
+                            url: url,
+                            kind: SecureContentKind.video,
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Each student's status (subscription) and assistant balance left today and
+/// this month. The balances are fetched on demand, one student at a time.
+class AdminStudentBalances extends StatefulWidget {
+  const AdminStudentBalances({
+    required this.students,
+    required this.subs,
+    super.key,
+  });
+
+  final List<Map<String, dynamic>> students;
+  final List<Map<String, dynamic>> subs;
+
+  @override
+  State<AdminStudentBalances> createState() => _AdminStudentBalancesState();
+}
+
+class _AdminStudentBalancesState extends State<AdminStudentBalances> {
+  final balances = <String, ({int dailyLeftPct, int monthlyLeftPct})?>{};
+  bool checking = false;
+  int done = 0;
+
+  List<EpsSubscription> subsOf(String studentId) => [
+    for (final s in widget.subs)
+      if (EpsSubscription.fromRow(s).studentId == studentId)
+        EpsSubscription.fromRow(s),
+  ];
+
+  String statusOf(String studentId) {
+    final subs = subsOf(studentId);
+    final active = subs
+        .where((s) => s.status == SubscriptionStatus.active)
+        .length;
+    if (active > 0) return 'مشترك ($active مادة)';
+    if (subs.any((s) => s.status == SubscriptionStatus.pending)) {
+      return 'طلب قيد المراجعة';
+    }
+    return 'الخطة المجانية';
+  }
+
+  Future<void> checkBalances() async {
+    final repo = LearnScope.read(context).repo;
+    setState(() {
+      checking = true;
+      done = 0;
+    });
+    for (final u in widget.students) {
+      final id = '${u['id']}';
+      final b = await repo.assistantBalance(id);
+      if (!mounted) return;
+      setState(() {
+        balances[id] = b;
+        done++;
+      });
+    }
+    if (mounted) setState(() => checking = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final students = [...widget.students]
+      ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    return EpsPage(
+      title: 'أرصدة الطلاب والاشتراكات',
+      children: [
+        EpsPrimaryButton(
+          label: checking
+              ? 'جارٍ التحديث ($done/${widget.students.length})'
+              : 'تحديث الأرصدة',
+          icon: Icons.refresh_rounded,
+          loading: checking,
+          onPressed: checking ? () {} : checkBalances,
+        ),
+        const SizedBox(height: 12),
+        if (students.isEmpty)
+          const Text(
+            'لا يوجد طلاب بعد.',
+            style: TextStyle(fontSize: 10, color: Eps.muted),
+          ),
+        for (final u in students)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FlatCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${u['name'] ?? 'طالب'} • ${u['phone'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    statusOf('${u['id']}'),
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                  Text(
+                    _balanceText('${u['id']}'),
+                    style: const TextStyle(fontSize: 10, color: Eps.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _balanceText(String id) {
+    if (!balances.containsKey(id)) return 'الرصيد: لم يُحدَّث بعد';
+    final b = balances[id];
+    if (b == null) return 'الرصيد: غير معروف';
+    return 'الرصيد: يومي ${b.dailyLeftPct}% • شهري ${b.monthlyLeftPct}%';
+  }
 }

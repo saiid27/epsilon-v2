@@ -66,7 +66,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> sendCode(SchoolStore store) async {
     final phone = phoneController.text.trim();
     if (phone.isEmpty) {
-      fail('أدخل رقم الهاتف أولا.');
+      fail(
+        tr('أدخل رقم الهاتف أولا.', 'Saisis d’abord ton numéro de téléphone.'),
+      );
       return;
     }
     setState(() {
@@ -87,7 +89,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       codeFocus.requestFocus();
     } on Object catch (error) {
       if (mounted) {
-        fail('تعذر إرسال الرمز: ${friendlyApiError(error)}');
+        fail(
+          tr(
+            'تعذر إرسال الرمز: ${friendlyApiError(error)}',
+            'Impossible d’envoyer le code : ${friendlyApiError(error)}',
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -98,7 +105,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   void confirmCode() {
     if (codeController.text.trim().length != codeLength) {
-      fail('أدخل رمز التحقق المكون من $codeLength أرقام.');
+      fail(
+        tr(
+          'أدخل رمز التحقق المكون من $codeLength أرقام.',
+          'Saisis le code de vérification à $codeLength chiffres.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -110,11 +122,21 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> resetPassword(SchoolStore store) async {
     final password = passwordController.text;
     if (password.length < 6) {
-      fail('كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.');
+      fail(
+        tr(
+          'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.',
+          'Le mot de passe doit contenir au moins 6 caractères ou chiffres.',
+        ),
+      );
       return;
     }
     if (password != confirmPasswordController.text) {
-      fail('تأكيد كلمة المرور غير مطابق.');
+      fail(
+        tr(
+          'تأكيد كلمة المرور غير مطابق.',
+          'La confirmation ne correspond pas au mot de passe.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -132,7 +154,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       }
       setState(() {
         success = true;
-        message = 'تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.';
+        message = tr(
+          'تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.',
+          'Mot de passe modifié avec succès. Tu peux te connecter maintenant.',
+        );
       });
       await Future<void>.delayed(const Duration(milliseconds: 1600));
       if (mounted) {
@@ -140,7 +165,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       }
     } on Object catch (error) {
       if (mounted) {
-        fail('تعذر تغيير كلمة المرور: ${friendlyApiError(error)}');
+        fail(
+          tr(
+            'تعذر تغيير كلمة المرور: ${friendlyApiError(error)}',
+            'Impossible de modifier le mot de passe : ${friendlyApiError(error)}',
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -168,20 +198,26 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final (IconData icon, String title, Widget subtitle) = switch (step) {
       0 => (
         Icons.lock_outline_rounded,
-        'نسيت كلمة المرور؟',
-        const Text(
-          'أدخل رقم هاتفك وسنرسل إليك رمزاً لاستعادة حسابك.',
+        tr('نسيت كلمة المرور؟', 'Mot de passe oublié ?'),
+        Text(
+          tr(
+            'أدخل رقم هاتفك وسنرسل إليك رمزاً لاستعادة حسابك.',
+            'Saisis ton numéro et nous t’enverrons un code pour récupérer ton compte.',
+          ),
           textAlign: TextAlign.center,
           style: subStyle,
         ),
       ),
       1 => (
         Icons.chat_bubble_outline_rounded,
-        'تحقق من رقمك',
+        tr('تحقق من رقمك', 'Vérifie ton numéro'),
         Column(
           children: [
-            const Text(
-              'أرسلنا رمزاً من $codeLength أرقام إلى',
+            Text(
+              tr(
+                'أرسلنا رمزاً من $codeLength أرقام إلى',
+                'Nous avons envoyé un code à $codeLength chiffres au',
+              ),
               textAlign: TextAlign.center,
               style: subStyle,
             ),
@@ -195,9 +231,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       ),
       _ => (
         Icons.check_rounded,
-        'أنشئ كلمة مرور جديدة',
-        const Text(
-          'اختر كلمة مرور قوية ومختلفة عن كلمات المرور السابقة.',
+        tr('أنشئ كلمة مرور جديدة', 'Crée un nouveau mot de passe'),
+        Text(
+          tr(
+            'اختر كلمة مرور قوية ومختلفة عن كلمات المرور السابقة.',
+            'Choisis un mot de passe solide, différent des précédents.',
+          ),
           textAlign: TextAlign.center,
           style: subStyle,
         ),
@@ -288,7 +327,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AuthLabel('رقم الهاتف', top: 35),
+        AuthLabel(tr('رقم الهاتف', 'Numéro de téléphone'), top: 35),
         EpsPhoneField(
           controller: phoneController,
           textInputAction: TextInputAction.done,
@@ -296,7 +335,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         ),
         const SizedBox(height: 20),
         EpsPrimaryButton(
-          label: 'إرسال رمز التحقق',
+          label: tr('إرسال رمز التحقق', 'Envoyer le code'),
           loading: sending,
           onPressed: () => sendCode(store),
         ),
@@ -384,18 +423,21 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
         ),
         const SizedBox(height: 26),
-        EpsPrimaryButton(label: 'تحقق من الرمز', onPressed: confirmCode),
+        EpsPrimaryButton(
+          label: tr('تحقق من الرمز', 'Vérifier le code'),
+          onPressed: confirmCode,
+        ),
         const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              'لم يصلك الرمز؟ ',
+            Text(
+              tr('لم يصلك الرمز؟ ', 'Tu n’as pas reçu le code ? '),
               style: TextStyle(fontSize: 9, color: Eps.muted),
             ),
             if (resendLeft > 0) ...[
-              const Text(
-                'إعادة الإرسال خلال ',
+              Text(
+                tr('إعادة الإرسال خلال ', 'Renvoyer dans '),
                 style: TextStyle(fontSize: 9, color: Color(0xFF8992A3)),
               ),
               Text(
@@ -410,8 +452,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             ] else
               GestureDetector(
                 onTap: sending ? null : () => sendCode(store),
-                child: const Text(
-                  'إعادة الإرسال الآن',
+                child: Text(
+                  tr('إعادة الإرسال الآن', 'Renvoyer maintenant'),
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
@@ -429,22 +471,22 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AuthLabel('كلمة المرور الجديدة', top: 35),
+        AuthLabel(tr('كلمة المرور الجديدة', 'Nouveau mot de passe'), top: 35),
         EpsPasswordField(
           controller: passwordController,
-          hint: '6 أحرف على الأقل',
+          hint: tr('6 أحرف على الأقل', 'Au moins 6 caractères'),
           textInputAction: TextInputAction.next,
         ),
-        const AuthLabel('تأكيد كلمة المرور'),
+        AuthLabel(tr('تأكيد كلمة المرور', 'Confirmer le mot de passe')),
         EpsPasswordField(
           controller: confirmPasswordController,
-          hint: 'أعد كتابة كلمة المرور',
+          hint: tr('أعد كتابة كلمة المرور', 'Retape le mot de passe'),
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => resetPassword(store),
         ),
         const SizedBox(height: 20),
         EpsPrimaryButton(
-          label: 'حفظ كلمة المرور',
+          label: tr('حفظ كلمة المرور', 'Enregistrer le mot de passe'),
           loading: sending,
           onPressed: () => resetPassword(store),
         ),

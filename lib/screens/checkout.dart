@@ -1931,6 +1931,7 @@ class ReceiptUploadScreen extends StatefulWidget {
 
 class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   final refController = TextEditingController();
+  final whatsappController = TextEditingController();
   PickedNativeFile? file;
   bool sending = false;
   String? error;
@@ -1938,7 +1939,24 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   @override
   void dispose() {
     refController.dispose();
+    whatsappController.dispose();
     super.dispose();
+  }
+
+  /// The WhatsApp number typed by the student (trimmed).
+  String get whatsappValue => whatsappController.text.trim();
+
+  /// At least 8 digits: the admin needs a number that works on WhatsApp.
+  bool get whatsappValid =>
+      whatsappValue.replaceAll(RegExp(r'\D'), '').length >= 8;
+
+  /// Saves the WhatsApp number on the student's profile (best effort).
+  Future<void> _saveWhatsapp(LearnStore learn, String userId) async {
+    try {
+      await learn.repo.updateProfile(userId, {'whatsapp': whatsappValue});
+    } on Object {
+      // The payment still goes through; the number can be added later.
+    }
   }
 
   Future<void> pick() async {
@@ -1967,8 +1985,13 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
     final store = StoreScope.of(context);
     final fallbackMethod = store.paymentMethods.firstOrNull?.id;
     final picked = file;
-    if (picked == null) {
+    if (picked == null || !whatsappValid) {
       return;
+    }
+    // A signed-in student: keep the WhatsApp number now.
+    final signedInId = learn.userId;
+    if (signedInId != null) {
+      await _saveWhatsapp(learn, signedInId);
     }
     setState(() {
       sending = true;
@@ -1989,13 +2012,47 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
             : 'image/jpeg';
         dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
       }
+      // Paid signup: the account is created with this receipt, whatever is
+      // bought (subjects, a group, a section feature or the assistant).
+      final pendingDraft = learn.signupDraft;
+      if (pendingDraft != null &&
+          learn.userId == null &&
+          store.currentUser == null) {
+        await store.registerFreeStudent(
+          name: pendingDraft.name,
+          phone: pendingDraft.phone,
+          password: pendingDraft.password,
+          referral: pendingDraft.referral,
+          pending: true,
+        );
+        if (!mounted) {
+          return;
+        }
+        final savedCart = {...learn.cart};
+        final signedIn = await store.login(
+          pendingDraft.phone,
+          pendingDraft.password,
+          allowPending: true,
+        );
+        if (!signedIn) {
+          throw StateError(store.lastError ?? 'تعذر الدخول إلى الحساب.');
+        }
+        final newUser = store.currentUser!;
+        await learn.load(newUser.id);
+        await _saveWhatsapp(learn, newUser.id);
+        learn.cart
+          ..clear()
+          ..addAll(savedCart);
+        learn.signupDraft = null;
+      }
       final featureOrder = widget.featureOrder;
       if (featureOrder != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.requestSectionFeature(
+        final requestRef = await learn.repo.requestSectionFeature(
           studentId: userId,
           courseId: featureOrder.courseId,
           feature: featureOrder.feature,
@@ -2007,7 +2064,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2016,11 +2073,12 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       }
       final groupOrder = widget.groupOrder;
       if (groupOrder != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.requestGroupSubscription(
+        final requestRef = await learn.repo.requestGroupSubscription(
           studentId: userId,
           group: groupOrder,
           paymentMethodId: widget.paymentMethodId ?? fallbackMethod,
@@ -2030,7 +2088,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2039,11 +2097,12 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
       }
       final order = widget.order;
       if (order != null) {
-        final userId = learn.userId;
+        // The learning data may not be loaded yet: use the signed-in account.
+        final userId = learn.userId ?? store.currentUser?.id;
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.submitAssistantRequest(
+        final requestRef = await learn.repo.submitAssistantRequest(
           userId: userId,
           tier: order.tier,
           period: order.period,
@@ -2055,7 +2114,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2091,6 +2150,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         }
         final user = store.currentUser!;
         await learn.load(user.id);
+        await _saveWhatsapp(learn, user.id);
         learn.cart
           ..clear()
           ..addAll(cart);
@@ -2156,24 +2216,15 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         ),
       ),
     );
-    final store = StoreScope.of(context);
-    final methods = store.paymentMethods;
-    final method =
-        methods.where((m) => m.id == widget.paymentMethodId).firstOrNull ??
-        methods.firstOrNull;
-    final payTo = (method?.accountNumber.isNotEmpty ?? false)
-        ? method!.accountNumber
-        : store.paymentNumber;
     return EpsPage(
       title: 'رفع وصل الدفع',
       bottom: EpsPrimaryButton(
         label: 'تم الدفع بنجاح',
         icon: Icons.check_circle_outline_rounded,
         loading: sending,
-        onPressed: file == null ? null : submit,
+        onPressed: file == null || !whatsappValid ? null : submit,
       ),
       children: [
-        // The number to pay first, before the receipt is uploaded.
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -2181,23 +2232,14 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
             borderRadius: BorderRadius.circular(Eps.radius),
             boxShadow: Eps.cardShadow,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'ادفع إلى هذا الرقم أولاً${method == null ? '' : ' (${method.name})'}',
-                style: const TextStyle(fontSize: 10, color: Eps.muted),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                payTo.isEmpty ? 'لم يُحدَّد رقم بعد' : payTo,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: Eps.ink,
-                ),
-              ),
-            ],
+          child: TextField(
+            controller: whatsappController,
+            keyboardType: TextInputType.phone,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'رقم الواتساب (للتواصل معك)',
+              hintText: 'مثال: 22012345',
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -2319,19 +2361,22 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
 
 /// Confirmation after sending the receipt (Figma: confirmation).
 class PaymentConfirmationScreen extends StatelessWidget {
-  const PaymentConfirmationScreen({super.key});
+  const PaymentConfirmationScreen({this.requestRef, super.key});
+
+  final String? requestRef;
 
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    final ref = learn.lastRequest.firstOrNull?.ref ?? '';
+    final ref = (requestRef?.isNotEmpty ?? false)
+        ? requestRef!
+        : learn.lastRequest.firstOrNull?.ref ?? '';
     return Scaffold(
       backgroundColor: Eps.bg,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 120, 22, 32),
+          padding: const EdgeInsets.fromLTRB(22, 40, 22, 32),
           children: [
-            const FeatureArt('assets/art/success_celebrate.png'),
             Center(
               child: Container(
                 width: 128,
@@ -2390,7 +2435,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 7, color: Eps.muted),
                   ),
                   Text(
-                    '#$ref',
+                    ref.isEmpty ? '—' : ref,
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
                       fontFamily: Eps.fontNum,
@@ -2404,6 +2449,34 @@ class PaymentConfirmationScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 7, color: Eps.muted),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'إذا تأخر الرد، تواصل معنا على واتساب',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 8, color: Eps.muted),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1747D6),
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => launchUrl(
+                Uri.parse(
+                  'https://wa.me/20522064?text=${Uri.encodeComponent('السلام عليكم، أرسلت وصل الدفع رقم $ref وأريد متابعته')}',
+                ),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.chat_rounded, size: 18),
+              label: const Text(
+                'تواصل معنا عبر واتساب',
+                style: TextStyle(fontWeight: FontWeight.w900),
               ),
             ),
             const SizedBox(height: 15),

@@ -27,12 +27,16 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' show MathText;
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_contacts/flutter_contacts.dart' as fc;
+import 'package:geolocator/geolocator.dart' as geo;
+import 'package:photo_manager/photo_manager.dart' as pm;
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
 import 'data/learn.dart';
 import 'data/push.dart';
+import 'data/retry_http.dart';
 import 'data/video_downloads.dart';
 import 'platform/web_tools.dart';
 import 'supabase_repository.dart';
@@ -40,6 +44,7 @@ import 'supabase_config.dart';
 import 'ui/eps_theme.dart';
 import 'ui/eps_widgets.dart';
 
+part 'screens/language_overlay.dart';
 part 'screens/auth.dart';
 part 'screens/onboarding.dart';
 part 'screens/forgot_password.dart';
@@ -63,7 +68,14 @@ part 'screens/section_screen.dart';
 part 'screens/admin_all_prices.dart';
 part 'screens/admin_group_requests.dart';
 part 'screens/admin_feature_requests.dart';
+part 'screens/admin_payment_requests.dart';
+part 'screens/admin_overview.dart';
 part 'screens/student_avatar.dart';
+part 'screens/animated_avatars.dart';
+part 'screens/admin_details.dart';
+part 'screens/admin_student_profile.dart';
+part 'screens/pdf_exams.dart';
+part 'screens/admin_exam_submissions.dart';
 part 'screens/feature_art.dart';
 part 'screens/reviews.dart';
 part 'screens/admin_groups.dart';
@@ -108,6 +120,10 @@ class NativeFilePicker {
 
   static Future<PickedNativeFile?> pickPdf() => _pickFile('pdf');
 
+  /// A PDF or a photo (PNG, JPG, WebP) in one picker on the web.
+  static Future<PickedNativeFile?> pickPdfOrImage() async =>
+      kIsWeb ? _pickFile('pdf_or_image') : await pickPdf() ?? await pickImage();
+
   /// A document: PDF, Word, PowerPoint, Excel, text or zip.
   static Future<PickedNativeFile?> pickDocument() => _pickFile('document');
 
@@ -119,6 +135,8 @@ class NativeFilePicker {
       final picked = await pickWebFile(switch (type) {
         'image' => 'image/*',
         'pdf' => '.pdf,application/pdf',
+        'pdf_or_image' =>
+          '.pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp',
         'document' => '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip',
         _ => '.xlsx,.xls,.csv',
       });
@@ -150,10 +168,13 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
+    httpClient: RetryingHttpClient(),
   );
 
   final backendStatus = await BackendBootstrap.initialize();
-  await FirebasePush.init();
+  // Push setup runs in the background: on iOS it can wait for an APNs token
+  // (never available in the simulator), and it must not block the first screen.
+  unawaited(FirebasePush.init());
   runApp(EpsilonApp(backendStatus: backendStatus));
 }
 
@@ -171,7 +192,7 @@ class BackendBootstrap {
     );
     try {
       final repository = SupabaseRepository();
-      if (await repository.healthCheck()) {
+      if (await repository.healthCheck().timeout(const Duration(seconds: 12))) {
         return const BackendBootstrap(isReady: true);
       }
       return const BackendBootstrap(
@@ -339,6 +360,12 @@ String friendlyApiError(Object error) {
 
   final text = error.toString().toLowerCase();
 
+  if (text.contains('load failed') ||
+      text.contains('failed to fetch') ||
+      text.contains('clientexception') ||
+      text.contains('socketexception')) {
+    return 'تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد المحاولة.';
+  }
   if (text.contains('unauthenticated') || text.contains('not-signed-in')) {
     return 'انتهت جلسة الإدارة. سجل الخروج ثم ادخل من جديد وحاول مرة أخرى.';
   }
@@ -403,6 +430,7 @@ class AppUser {
     this.activeDeviceId,
     this.paymentAmount = '',
     this.subscriptionExpiresAt,
+    this.createdAt,
   }) : selectedSubjects = selectedSubjects ?? const [],
        managedCourseIds = managedCourseIds ?? const [];
 
@@ -423,6 +451,8 @@ class AppUser {
   String? activeDeviceId;
   String paymentAmount;
   DateTime? subscriptionExpiresAt;
+  // When the account was created (registration time), if known.
+  final DateTime? createdAt;
 
   bool get isSubscriptionExpired =>
       role == UserRole.student &&
@@ -482,6 +512,8 @@ class Lesson {
     required this.subject,
     required this.createdAt,
     this.isPublished = true,
+    this.resumesPdfUrl = '',
+    this.exercisesUrl = '',
   });
 
   final String id;
@@ -493,6 +525,8 @@ class Lesson {
   final String subject;
   final DateTime createdAt;
   bool isPublished;
+  String resumesPdfUrl;
+  String exercisesUrl;
 }
 
 class GuestContentItem {
@@ -1280,6 +1314,7 @@ class SchoolStore extends ChangeNotifier {
       classId: data['classId'] as String? ?? data['level'] as String?,
       courseId: data['courseId'] as String? ?? data['level'] as String?,
       subject: data['subject'] as String?,
+      createdAt: DateTime.tryParse('${data['createdAt'] ?? ''}'),
       selectedSubjects: stringListFromDynamic(data['selectedSubjects']),
       adminType: _adminTypeFromString(data['adminType'] as String?),
       managedCourseIds: stringListFromDynamic(data['managedCourseIds']),
@@ -1682,6 +1717,7 @@ class SchoolStore extends ChangeNotifier {
       paymentSenderPhone: user.paymentSenderPhone,
       paymentAmount: user.paymentAmount,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      createdAt: user.createdAt,
       activeDeviceId: user.activeDeviceId,
     );
     currentUser = users[index];
@@ -1804,6 +1840,7 @@ class SchoolStore extends ChangeNotifier {
       paymentSenderPhone: user.paymentSenderPhone,
       paymentAmount: user.paymentAmount,
       subscriptionExpiresAt: user.subscriptionExpiresAt,
+      createdAt: user.createdAt,
       activeDeviceId: user.activeDeviceId,
     );
     notifyListeners();
@@ -6989,18 +7026,12 @@ List<Widget> adminToolWidgets(BuildContext context) {
               _openAdminPage(context, const AdminPaymentRequestsPage()),
         ),
         AdminQuickActionData(
-          title: 'طلبات المجموعات',
-          metric: '${learn.groupSubs.where((g) => g.isPending).length}',
-          icon: Icons.groups_rounded,
-          color: const Color(0xFF1E9E63),
-          onTap: () => _openAdminPage(context, const AdminGroupRequests()),
-        ),
-        AdminQuickActionData(
-          title: 'طلبات الباقات',
-          metric: '${learn.featureSubs.where((f) => f.isPending).length}',
-          icon: Icons.inventory_2_rounded,
-          color: const Color(0xFFB07A12),
-          onTap: () => _openAdminPage(context, const AdminFeatureRequests()),
+          title: 'طلبات الخدمات',
+          metric:
+              '${(learn.groupSubs.where((g) => g.isPending).length) + (learn.featureSubs.where((f) => f.isPending).length)}',
+          icon: Icons.receipt_rounded,
+          color: const Color(0xFF8B5CF6),
+          onTap: () => _openAdminPage(context, const AdminPaymentRequests()),
         ),
         AdminQuickActionData(
           title: 'طرق الدفع',
@@ -8635,6 +8666,7 @@ class AdminStudentsReportPage extends StatefulWidget {
 class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
   static const allCoursesFilter = 'all';
   String selectedCourseId = allCoursesFilter;
+  String searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -8651,11 +8683,23 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
         }
         return a.name.compareTo(b.name);
       });
-    final filteredStudents = selectedCourseId == allCoursesFilter
+    var filteredStudents = selectedCourseId == allCoursesFilter
         ? students
         : students
               .where((student) => student.courseId == selectedCourseId)
               .toList();
+
+    // Apply search filter
+    if (searchQuery.isNotEmpty) {
+      final query = searchQuery.toLowerCase();
+      filteredStudents = filteredStudents
+          .where(
+            (s) =>
+                s.name.toLowerCase().contains(query) ||
+                s.phone.toLowerCase().contains(query),
+          )
+          .toList();
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FF),
@@ -8726,9 +8770,28 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
           SectionCard(
             title: 'جدول الطلاب',
             icon: Icons.grid_on_rounded,
-            child: filteredStudents.isEmpty
-                ? const EmptyState(text: 'لا توجد حسابات طلاب في هذا القسم.')
-                : LayoutBuilder(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  onChanged: (value) => setState(() => searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث بالاسم أو رقم الهاتف',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (filteredStudents.isEmpty)
+                  const EmptyState(text: 'لا توجد حسابات طلاب في هذا القسم.')
+                else
+                  LayoutBuilder(
                     builder: (context, constraints) {
                       return SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -8769,6 +8832,8 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
                       );
                     },
                   ),
+              ],
+            ),
           ),
         ],
       ),
@@ -8777,11 +8842,49 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
 
   DataRow _studentReportRow(SchoolStore store, AppUser student, int index) {
     final course = store.courseById(student.courseId);
+    final initials = student.name.isNotEmpty
+        ? student.name[0].toUpperCase()
+        : '؟';
+    final avatarColor = Color(
+      0xFF000000 | (student.id.hashCode & 0xFFFFFF),
+    ).withValues(alpha: 0.1);
 
     return DataRow(
+      onSelectChanged: (selected) {
+        if (selected != null && selected) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('فتح ملف: ${student.name}')));
+        }
+      },
       cells: [
         DataCell(Text(index.toString())),
-        DataCell(Text(student.name)),
+        DataCell(
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: avatarColor,
+                ),
+                child: Center(
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(student.name)),
+            ],
+          ),
+        ),
         DataCell(Text(student.phone)),
         DataCell(Text(course?.title ?? 'غير محدد')),
         DataCell(Text(statusLabel(student.status))),
@@ -9335,6 +9438,7 @@ class _CreateStudentFormState extends State<CreateStudentForm> {
         children: [
           TextField(
             controller: nameController,
+            inputFormatters: [nameInputFormatter],
             decoration: const InputDecoration(labelText: 'اسم الطالب'),
           ),
           const SizedBox(height: 10),
@@ -10196,7 +10300,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           const SizedBox(height: 16),
           const CreateLessonForm(),
           const SizedBox(height: 16),
-          const HomeBanner(),
           SectionCard(
             title: 'مجموعات موادي',
             icon: Icons.forum_rounded,
@@ -13492,10 +13595,12 @@ class _SecureVideoPageState extends State<SecureVideoPage> {
             ),
           );
         }
-        return SecureContentViewerPage(
+        return LessonDetailPage(
+          lessonId: widget.lesson.id,
           title: widget.lesson.title,
-          url: widget.lesson.url,
-          kind: SecureContentKind.video,
+          videoUrl: widget.lesson.url,
+          resumesPdfUrl: widget.lesson.resumesPdfUrl,
+          exercisesUrl: widget.lesson.exercisesUrl,
           localPath: snapshot.data,
         );
       },
@@ -13503,7 +13608,313 @@ class _SecureVideoPageState extends State<SecureVideoPage> {
   }
 }
 
+/// New lesson detail page with video + resumes + exercises
+class LessonDetailPage extends StatefulWidget {
+  const LessonDetailPage({
+    required this.lessonId,
+    required this.title,
+    required this.videoUrl,
+    required this.resumesPdfUrl,
+    required this.exercisesUrl,
+    this.localPath,
+    super.key,
+  });
+
+  final String lessonId;
+  final String title;
+  final String videoUrl;
+  final String resumesPdfUrl;
+  final String exercisesUrl;
+  final String? localPath;
+
+  @override
+  State<LessonDetailPage> createState() => _LessonDetailPageState();
+}
+
+class _LessonDetailPageState extends State<LessonDetailPage> {
+  late final String contentUrl;
+  late final bool useNativeVideo;
+  WebViewController? controller;
+
+  @override
+  void initState() {
+    super.initState();
+    contentUrl = toVideoViewerUrl(widget.videoUrl);
+    useNativeVideo = isDirectVideoUrl(contentUrl);
+    if (useNativeVideo || kIsWeb) {
+      return;
+    }
+
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      );
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
+
+    final webController = WebViewController.fromPlatformCreationParams(params)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white);
+
+    if (webController.platform is AndroidWebViewController) {
+      (webController.platform as AndroidWebViewController)
+          .setMediaPlaybackRequiresUserGesture(false);
+    }
+
+    webController.loadRequest(Uri.parse(contentUrl));
+    controller = webController;
+  }
+
+  @override
+  void dispose() {
+    controller?.clearCache();
+    super.dispose();
+  }
+
+  void _openFile(String url, String fileName) {
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('هذا الملف غير متوفر حالياً')),
+      );
+      return;
+    }
+    _launchUrl(url);
+  }
+
+  Future<void> _launchUrl(String url) async {
+    if (await canLaunchUrl(Uri.parse(url))) {
+      await launchUrl(Uri.parse(url));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: EpsilonAppBar(title: widget.title, showLogout: false),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          // Video player
+          if (useNativeVideo || kIsWeb)
+            _VideoPlayerWidget(url: contentUrl, localPath: widget.localPath)
+          else if (controller != null)
+            SizedBox(height: 300, child: WebViewWidget(controller: controller!))
+          else
+            SizedBox(
+              height: 300,
+              child: Container(
+                color: Colors.grey[200],
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+            ),
+          const SizedBox(height: 20),
+
+          // Resumes PDF Card
+          if (widget.resumesPdfUrl.isNotEmpty)
+            _FileCard(
+              icon: Icons.picture_as_pdf_rounded,
+              title: 'Resumes PDF',
+              subtitle: 'Téléchargez les résumés du cours',
+              onTap: () => _openFile(widget.resumesPdfUrl, 'resumes.pdf'),
+            ),
+          if (widget.resumesPdfUrl.isNotEmpty) const SizedBox(height: 12),
+
+          // Exercises Card
+          if (widget.exercisesUrl.isNotEmpty)
+            _FileCard(
+              icon: Icons.assignment_turned_in_rounded,
+              title: 'Exercices + Corriger sur le cour',
+              subtitle: 'Entraînez-vous et vérifiez vos réponses',
+              onTap: () => _openFile(widget.exercisesUrl, 'exercices.pdf'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoPlayerWidget extends StatefulWidget {
+  const _VideoPlayerWidget({required this.url, this.localPath});
+
+  final String url;
+  final String? localPath;
+
+  @override
+  State<_VideoPlayerWidget> createState() => __VideoPlayerWidgetState();
+}
+
+class __VideoPlayerWidgetState extends State<_VideoPlayerWidget> {
+  late VideoPlayerController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.localPath != null) {
+      _controller = VideoPlayerController.file(File(widget.localPath!));
+    } else {
+      _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    }
+    _controller.initialize().then((_) {
+      setState(() {});
+      _controller.play();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: _controller.value.isInitialized
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(_controller),
+                  if (!_controller.value.isPlaying)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow,
+                        color: Colors.white,
+                        size: 50,
+                      ),
+                    ),
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: VideoProgressIndicator(
+                      _controller,
+                      allowScrubbing: true,
+                    ),
+                  ),
+                ],
+              )
+            : Container(
+                color: Colors.grey[200],
+                child: const Center(child: CircularProgressIndicator()),
+              ),
+      ),
+    );
+  }
+}
+
+class _FileCard extends StatelessWidget {
+  const _FileCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE3EAF7)),
+            gradient: LinearGradient(
+              colors: [Colors.white, Colors.blue.withOpacity(0.03)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.blue.withOpacity(0.1),
+                      Colors.blue.withOpacity(0.05),
+                    ],
+                  ),
+                ),
+                child: Icon(icon, color: Colors.blue, size: 28),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1B2A4E),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF6B7A90),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.blue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 enum SecureContentKind { video, pdf }
+
+/// True when [url] points to a photo (PNG, JPG, WebP, GIF) rather than a PDF.
+bool isImageFileUrl(String url) {
+  final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+  return url.startsWith('data:image') ||
+      RegExp(r'\.(png|jpe?g|webp|gif)$').hasMatch(path);
+}
 
 class SecureContentViewerPage extends StatefulWidget {
   const SecureContentViewerPage({
@@ -13529,12 +13940,19 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   static const secureChannel = MethodChannel('epsilon/secure_window');
   late final String contentUrl;
   late final bool useNativeVideo;
+  late final bool isImage =
+      widget.kind == SecureContentKind.pdf && isImageFileUrl(widget.url);
   WebViewController? controller;
 
   @override
   void initState() {
     super.initState();
     enableSecureWindow();
+    if (isImage) {
+      contentUrl = widget.url;
+      useNativeVideo = false;
+      return;
+    }
     contentUrl = widget.kind == SecureContentKind.pdf
         ? pdfViewerUrl(widget.url)
         : toVideoViewerUrl(widget.url);
@@ -13556,7 +13974,9 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
 
     final webController = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.black);
+      ..setBackgroundColor(
+        widget.kind == SecureContentKind.video ? Colors.white : Colors.black,
+      );
 
     if (webController.platform is AndroidWebViewController) {
       (webController.platform as AndroidWebViewController)
@@ -13591,11 +14011,34 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Lesson videos: white background with the Epsilon name; PDFs stay dark.
+    final isVideo = widget.kind == SecureContentKind.video;
+    final bg = isVideo ? Colors.white : Colors.black;
+    final fg = isVideo ? const Color(0xFF172554) : Colors.white;
+    final player = isImage
+        ? InteractiveViewer(
+            maxScale: 6,
+            child: Center(
+              child: Image.network(
+                contentUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Text(
+                  'تعذر عرض الصورة',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+          )
+        : useNativeVideo
+        ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
+        : kIsWeb
+        ? webIframe(contentUrl)
+        : WebViewWidget(controller: controller!);
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: bg,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: bg,
+        foregroundColor: fg,
         title: Text(
           widget.title,
           maxLines: 1,
@@ -13603,11 +14046,27 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
         ),
       ),
-      body: useNativeVideo
-          ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
-          : kIsWeb
-          ? webIframe(contentUrl)
-          : WebViewWidget(controller: controller!),
+      body: Stack(
+        children: [
+          player,
+          if (isVideo)
+            const Positioned(
+              bottom: 14,
+              right: 16,
+              child: IgnorePointer(
+                child: Text(
+                  'Epsilon',
+                  style: TextStyle(
+                    color: Color(0x99172554),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

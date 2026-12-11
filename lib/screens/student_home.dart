@@ -78,16 +78,31 @@ class StudentShellState extends State<StudentShell> {
         index: tab,
         onChanged: goTab,
         items: [
-          EpsNavItem(tr('الرئيسية', 'Accueil'), Icons.home_outlined),
-          EpsNavItem(tr('موادي', 'Mes matières'), Icons.menu_book_outlined),
           EpsNavItem(
-            tr('مباشر', 'Direct'),
+            tr(tr('الرئيسية', 'Accueil'), 'Accueil'),
+            Icons.home_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('موادي', 'Mes matières'), 'Mes matières'),
+            Icons.menu_book_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('مباشر', 'Direct'), 'Direct'),
             Icons.sensors_rounded,
             dot: hasLive,
           ),
-          EpsNavItem(tr('المجموعات', 'Groupes'), Icons.forum_outlined),
-          EpsNavItem(tr('الاختبارات', 'Quiz'), Icons.sports_esports_outlined),
-          EpsNavItem(tr('حسابي', 'Compte'), Icons.person_outline_rounded),
+          EpsNavItem(
+            tr(tr('المجموعات', 'Groupes'), 'Groupes'),
+            Icons.forum_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('الاختبارات', 'Quiz'), 'Quiz'),
+            Icons.sports_esports_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('حسابي', 'Mon compte'), 'Compte'),
+            Icons.person_outline_rounded,
+          ),
         ],
       ),
     );
@@ -144,11 +159,11 @@ class AssistantFab extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.smart_toy_outlined,
                 color: Colors.white,
                 size: 21,
-                semanticLabel: 'مساعد إبسيلون',
+                semanticLabel: tr('مساعد إبسيلون', 'Assistant Epsilon'),
               ),
             ),
           ),
@@ -339,37 +354,37 @@ String firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 String timeAgo(DateTime at) {
   final diff = DateTime.now().difference(at);
   if (diff.inMinutes < 1) {
-    return 'الآن';
+    return tr('الآن', 'maintenant');
   }
   if (diff.inMinutes < 60) {
-    return 'منذ ${diff.inMinutes} دقيقة';
+    return tr('منذ ${diff.inMinutes} دقيقة', 'il y a ${diff.inMinutes} min');
   }
   if (diff.inHours < 24) {
     return diff.inHours == 1
-        ? 'منذ ساعة'
+        ? tr('منذ ساعة', 'il y a 1 h')
         : diff.inHours == 2
-        ? 'منذ ساعتين'
-        : 'منذ ${diff.inHours} ساعات';
+        ? tr('منذ ساعتين', 'il y a 2 h')
+        : tr('منذ ${diff.inHours} ساعات', 'il y a ${diff.inHours} h');
   }
   if (diff.inDays == 1) {
-    return 'أمس';
+    return tr('أمس', 'Hier');
   }
-  return 'منذ ${diff.inDays} أيام';
+  return tr('منذ ${diff.inDays} أيام', 'il y a ${diff.inDays} j');
 }
 
-const _arMonths = [
-  'يناير',
-  'فبراير',
-  'مارس',
-  'أبريل',
-  'مايو',
-  'يونيو',
-  'يوليو',
-  'أغسطس',
-  'سبتمبر',
-  'أكتوبر',
-  'نوفمبر',
-  'ديسمبر',
+final _arMonths = [
+  tr('يناير', 'janvier'),
+  tr('فبراير', 'février'),
+  tr('مارس', 'mars'),
+  tr('أبريل', 'avril'),
+  tr('مايو', 'mai'),
+  tr('يونيو', 'juin'),
+  tr('يوليو', 'juillet'),
+  tr('أغسطس', 'août'),
+  tr('سبتمبر', 'septembre'),
+  tr('أكتوبر', 'octobre'),
+  tr('نوفمبر', 'novembre'),
+  tr('ديسمبر', 'décembre'),
 ];
 
 String arMonth(DateTime d) => _arMonths[d.month - 1];
@@ -380,7 +395,7 @@ String hhmm(DateTime d) =>
 String liveWhen(DateTime d) {
   final now = DateTime.now();
   if (DateUtils.isSameDay(d, now)) {
-    return 'اليوم، ${hhmm(d)}';
+    return tr('اليوم، ${hhmm(d)}', 'Aujourd’hui, ${hhmm(d)}');
   }
   return '${d.day} ${arMonth(d)} • ${hhmm(d)}';
 }
@@ -435,20 +450,19 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               onProfile: () => shell?.goTab(5),
               onBell: () => pushPage(context, const StudentNotificationsPage()),
             ),
-            const HomeBanner(),
             // Rate the app: visible on the main screen.
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: FlatCard(
                 radius: 16,
                 onTap: () => pushPage(context, const RateAppScreen()),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.star_rounded, color: Color(0xFFF1B91C)),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'قيّم التطبيق',
+                        tr('قيّم التطبيق', 'Évalue l’application'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -462,13 +476,18 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               ),
             ),
             if (!learn.isSubscribed) ...[
-              _UpgradeCard(
-                onTap: () => pushPage(context, const UpgradeScreen()),
-              ),
+              // A paid request under review is not a free account: no upsell.
+              if (learn.hasPendingPayment)
+                const _PendingPaymentCard()
+              else
+                _UpgradeCard(
+                  onTap: () => pushPage(context, const UpgradeScreen()),
+                ),
               const SizedBox(height: 3),
             ],
             const UniversityResultsCard(),
             const SectionsCard(),
+            const HomeToolsRow(),
             const ArchiveCard(),
             const SizedBox(height: 4),
             if (heroes.isNotEmpty) ...[
@@ -484,8 +503,11 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
               _PagerDots(count: heroes.length, index: heroIndex),
             ],
             HomeSectionTitle(
-              tr('تابع التعلّم', 'Continuer'),
-              link: tr('عرض موادي', 'Voir mes matières'),
+              tr(tr('تابع التعلّم', 'Continuer à apprendre'), 'Continuer'),
+              link: tr(
+                tr('عرض موادي', 'Voir mes matières'),
+                'Voir mes matières',
+              ),
               onTap: () => shell?.goTab(1),
             ),
             if (active != null)
@@ -495,7 +517,7 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
                 onTap: () => pushPage(context, const SectionsScreen()),
               ),
             if (daily != null && learn.isSubscribed) ...[
-              const HomeSectionTitle('تحدي اليوم'),
+              HomeSectionTitle(tr('تحدي اليوم', 'Défi du jour')),
               _ChallengeCard(
                 quiz: daily,
                 streak: learn.profile?.activeStreak ?? 0,
@@ -503,8 +525,8 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
             ],
             if (announcement != null) ...[
               HomeSectionTitle(
-                'إعلانات الجامعة',
-                link: 'الكل',
+                tr('إعلانات الجامعة', 'Annonces de l’université'),
+                link: tr('الكل', 'Tout'),
                 onTap: () => pushPage(context, const AnnouncementsPage()),
               ),
               _AnnouncementCard(item: announcement),
@@ -543,7 +565,7 @@ class _HomeHead extends StatelessWidget {
       ),
     );
     return SizedBox(
-      height: 88,
+      height: 98,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -567,8 +589,8 @@ class _HomeHead extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'أهلاً بعودتك',
+                      Text(
+                        tr('أهلاً بعودتك', 'Bon retour'),
                         style: TextStyle(
                           fontSize: 11,
                           color: Eps.muted,
@@ -576,7 +598,7 @@ class _HomeHead extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        'مرحباً، $name',
+                        tr('مرحباً، $name', 'Bonjour, $name'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -592,7 +614,7 @@ class _HomeHead extends StatelessWidget {
                 const SizedBox(width: 12),
                 EpsIconButton(
                   icon: Icons.notifications_none_rounded,
-                  tooltip: 'الإشعارات',
+                  tooltip: tr('الإشعارات', 'Notifications'),
                   iconSize: 21,
                   badge: unread,
                   onTap: onBell,
@@ -659,13 +681,16 @@ class UpgradeBanner extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 9),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'أنت على الخطة المجانية',
+                    tr(
+                      'أنت على الخطة المجانية',
+                      'Tu es sur la formule gratuite',
+                    ),
                     style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w700,
@@ -674,7 +699,10 @@ class UpgradeBanner extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'رقِّ خطتك لتستفيد أكثر',
+                    tr(
+                      'رقِّ خطتك لتستفيد أكثر',
+                      'Passe à une formule supérieure pour en profiter davantage',
+                    ),
                     style: TextStyle(
                       fontSize: 6,
                       color: Color(0xFFDBE6FF),
@@ -695,8 +723,8 @@ class UpgradeBanner extends StatelessWidget {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(9),
                   ),
-                  child: const Text(
-                    'ترقية',
+                  child: Text(
+                    tr('ترقية', 'Passer à'),
                     style: TextStyle(
                       fontSize: 7,
                       fontWeight: FontWeight.w800,
@@ -737,6 +765,67 @@ class UpgradeBanner extends StatelessWidget {
 }
 
 /// Upgrade entry on the home screen for students on the free plan.
+/// Shown while the admin checks the student's payment.
+class _PendingPaymentCard extends StatelessWidget {
+  const _PendingPaymentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Eps.blueSoft),
+        boxShadow: Eps.cardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Eps.blueSoft,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: const Icon(
+              Icons.hourglass_top_rounded,
+              color: Eps.blue,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'طلب الاشتراك قيد المراجعة',
+                    'Demande en cours de vérification',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Eps.ink,
+                  ),
+                ),
+                Text(
+                  tr(
+                    'سيُفعَّل اشتراكك بعد تأكيد الإدارة للدفع.',
+                    'Votre abonnement sera activé après validation du paiement.',
+                  ),
+                  style: const TextStyle(fontSize: 9, color: Eps.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _UpgradeCard extends StatelessWidget {
   const _UpgradeCard({required this.onTap});
 
@@ -781,13 +870,13 @@ class _UpgradeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 9),
-            const Expanded(
+            Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'ترقية',
+                    tr('ترقية', 'Passer à'),
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w700,
@@ -796,7 +885,10 @@ class _UpgradeCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'افتح كل الدروس والجلسات والاختبارات',
+                    tr(
+                      'افتح كل الدروس والجلسات والاختبارات',
+                      'Débloque tous les cours, sessions et quiz',
+                    ),
                     style: TextStyle(
                       fontSize: 6.5,
                       color: Color(0xFFDBE6FF),
@@ -814,8 +906,8 @@ class _UpgradeCard extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: const Text(
-                'ترقية',
+              child: Text(
+                tr('ترقية', 'Passer à'),
                 style: TextStyle(
                   fontSize: 7,
                   fontWeight: FontWeight.w800,
@@ -907,7 +999,9 @@ class _LiveHero extends StatelessWidget {
             width: 150,
             height: 190,
             child: _TeacherVisual(
-              initial: teacher == null ? 'م' : firstLetter(teacher.name),
+              initial: teacher == null
+                  ? tr('م', 'h')
+                  : firstLetter(teacher.name),
             ),
           ),
           Padding(
@@ -920,8 +1014,8 @@ class _LiveHero extends StatelessWidget {
                 children: [
                   EpsBadge(
                     session.state == LiveState.live
-                        ? 'جلسة مباشرة'
-                        : 'جلسة قادمة',
+                        ? tr('جلسة مباشرة', 'Session en direct')
+                        : tr('جلسة قادمة', 'Session à venir'),
                     tone: EpsTone.orange,
                   ),
                   const SizedBox(height: 11),
@@ -936,7 +1030,9 @@ class _LiveHero extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    teacher == null ? session.title : 'مع ${teacher.name}',
+                    teacher == null
+                        ? session.title
+                        : tr('مع ${teacher.name}', 'avec ${teacher.name}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -969,7 +1065,10 @@ class _LiveHero extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${session.attendees} طالب',
+                        tr(
+                          '${session.attendees} طالب',
+                          '${session.attendees} étudiant(s)',
+                        ),
                         style: const TextStyle(
                           fontSize: 9.5,
                           color: Color(0xFFE4EAFF),
@@ -1000,8 +1099,8 @@ class _LiveHero extends StatelessWidget {
                           const SizedBox(width: 7),
                           Text(
                             session.state == LiveState.live
-                                ? 'انضم الآن'
-                                : 'ذكّرني',
+                                ? tr('انضم الآن', 'Rejoindre')
+                                : tr('ذكّرني', 'Rappelle-moi'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -1027,7 +1126,7 @@ String firstLetter(String name) {
       .replaceAll(RegExp(r'^(د\.|أ\.)\s*'), '')
       .trim()
       .split(RegExp(r'\s+'));
-  return parts.first.isEmpty ? 'م' : parts.first.characters.first;
+  return parts.first.isEmpty ? tr('م', 'h') : parts.first.characters.first;
 }
 
 class _DotGridPainter extends CustomPainter {
@@ -1260,12 +1359,15 @@ class _EmptyContinueCard extends StatelessWidget {
             child: const Icon(Icons.add_rounded, color: Eps.blue, size: 24),
           ),
           const SizedBox(width: 11),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ابدأ بإضافة أول مادة',
+                  tr(
+                    'ابدأ بإضافة أول مادة',
+                    'Commence par ajouter ta première matière',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -1275,7 +1377,10 @@ class _EmptyContinueCard extends StatelessWidget {
                 ),
                 SizedBox(height: 13),
                 Text(
-                  'اختر من المواد المتاحة حسب مستواك',
+                  tr(
+                    'اختر من المواد المتاحة حسب مستواك',
+                    'Choisis parmi les matières disponibles selon ton niveau',
+                  ),
                   style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.5),
                 ),
               ],
@@ -1332,8 +1437,8 @@ class _ChallengeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'اختبار يومي سريع',
+                Text(
+                  tr('اختبار يومي سريع', 'Quiz rapide du jour'),
                   style: TextStyle(
                     fontSize: 9,
                     color: Color(0xFF916818),
@@ -1341,7 +1446,10 @@ class _ChallengeCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${quiz.questionsCount} أسئلة، ${quiz.xpReward} نقطة خبرة',
+                  tr(
+                    '${quiz.questionsCount} أسئلة، ${quiz.xpReward} نقطة خبرة',
+                    '${quiz.questionsCount} questions, ${quiz.xpReward} points d’expérience',
+                  ),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Eps.ink,
@@ -1351,10 +1459,10 @@ class _ChallengeCard extends StatelessWidget {
                 const SizedBox(height: 7),
                 Text.rich(
                   TextSpan(
-                    text: 'حافظ على سلسلة ',
+                    text: tr('حافظ على سلسلة ', 'Garde ta série de '),
                     children: [
                       TextSpan(
-                        text: '$streak أيام',
+                        text: tr('$streak أيام', '$streak jours'),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ],
@@ -1438,7 +1546,7 @@ class AnnouncementsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
     return EpsPage(
-      title: 'إعلانات الجامعة',
+      title: tr('إعلانات الجامعة', 'Annonces de l’université'),
       children: [
         for (final item in learn.announcements)
           Padding(
@@ -1477,12 +1585,12 @@ class SectionsCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'الأقسام والاشتراك',
+                    tr('الأقسام والاشتراك', 'Sections et abonnement'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -1491,7 +1599,10 @@ class SectionsCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'اختر قسمك، وشاهد ما يقدمه، واشترك في موادك',
+                    tr(
+                      'اختر قسمك، وشاهد ما يقدمه، واشترك في موادك',
+                      'Choisis ta section, découvre ce qu’elle propose et abonne-toi à tes matières',
+                    ),
                     style: TextStyle(fontSize: 9, color: Eps.muted),
                   ),
                 ],
@@ -1505,38 +1616,72 @@ class SectionsCard extends StatelessWidget {
   }
 }
 
-/// The student illustrations at the top of the home: the girl and the boy,
-/// cut out with no background, so they look like animated characters.
-class HomeBanner extends StatelessWidget {
-  const HomeBanner({super.key});
+/// Two study tools on the home screen: the university timetable and the GPA calculator.
+class HomeToolsRow extends StatelessWidget {
+  const HomeToolsRow({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.only(bottom: 12),
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(child: _StudentCutout('assets/home/cut_girl.png')),
-          SizedBox(width: 6),
-          Expanded(child: _StudentCutout('assets/home/cut_boy.png')),
+          Expanded(
+            child: _HomeTool(
+              icon: Icons.calendar_month_outlined,
+              title: 'جدولي الجامعي',
+              onTap: () => pushPage(context, const TimetableScreen()),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: _HomeTool(
+              icon: Icons.calculate_outlined,
+              title: 'حاسبة المعدل',
+              onTap: () => pushPage(context, const GpaScreen()),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _StudentCutout extends StatelessWidget {
-  const _StudentCutout(this.asset);
+class _HomeTool extends StatelessWidget {
+  const _HomeTool({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
-  final String asset;
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 230,
-      child: Image.asset(asset, fit: BoxFit.contain),
+    return FlatCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Eps.blueSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: Eps.blue, size: 22),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900),
+          ),
+        ],
+      ),
     );
   }
 }
