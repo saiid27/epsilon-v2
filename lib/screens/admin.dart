@@ -163,10 +163,19 @@ Future<Map<String, dynamic>?> _editDialog(
                                                 await File(
                                                   picked.path,
                                                 ).readAsBytes();
+                                            if (bytes.length >
+                                                10 * 1024 * 1024) {
+                                              throw Exception(
+                                                'حجم الملف أكبر من 10 ميغابايت',
+                                              );
+                                            }
                                             final url = await repo
                                                 .uploadExamFile(
                                                   bytes,
                                                   'admin/${f.key}',
+                                                )
+                                                .timeout(
+                                                  const Duration(minutes: 3),
                                                 );
                                             controllers[f.key]!.text = url;
                                             controllers['size_text']?.text =
@@ -337,7 +346,7 @@ class _AdminConsoleState extends State<AdminConsole> {
         c.from('plans').select().order('sort_order'),
         c.from('student_files').select().order('created_at', ascending: false),
         c.from('faculties').select().order('created_at'),
-      ]);
+      ]).timeout(const Duration(seconds: 45));
       universityResultsUrl = await repo.setting(
         'universityResultsUrl',
         fallback: LearnStore.defaultUniversityResultsUrl,
@@ -361,10 +370,17 @@ class _AdminConsoleState extends State<AdminConsole> {
         error = null;
       });
       unawaited(loadOverviewExtras());
-    } on Object catch (e) {
+    } on TimeoutException {
+      if (!mounted) return;
       setState(() {
         loading = false;
-        error = '$e';
+        error = 'تأخر الخادم في الرد. تحقق من الإنترنت ثم أعد المحاولة.';
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        error = friendlyApiError(e);
       });
     }
   }
@@ -608,7 +624,22 @@ class _AdminConsoleState extends State<AdminConsole> {
               ? const Center(child: EpsLogoLoader())
               : error != null
               ? Center(
-                  child: Text(error!, style: const TextStyle(color: Eps.red)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Eps.red),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: load,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                  ),
                 )
               : RefreshIndicator(
                   onRefresh: load,
@@ -1144,17 +1175,70 @@ class _AdminConsoleState extends State<AdminConsole> {
     String done,
   ) async {
     final picked = await NativeFilePicker.pickPdfOrImage();
-    if (picked == null) return;
-    await run(() async {
-      final bytes =
-          NativeFilePicker.webFiles[picked.path] ??
-          await File(picked.path).readAsBytes();
-      final url = await repo.uploadExamFile(
-        bytes,
-        'lessons/${l['id']}/$folder',
+    if (picked == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    final bytes =
+        NativeFilePicker.webFiles[picked.path] ??
+        await File(picked.path).readAsBytes();
+    const maxBytes = 10 * 1024 * 1024;
+    if (bytes.length > maxBytes) {
+      final mb = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
+      say(
+        'حجم الملف $mb ميغابايت، والحد الأقصى 10 ميغابايت. صغّر الملف ثم أعد المحاولة.',
       );
-      await repo.update('lessons', '${l['id']}', {column: url});
-    }, done);
+      return;
+    }
+    if (!mounted) return;
+    // A blocking progress window while the file uploads, so the page never
+    // looks stuck; it always closes, on success, error or timeout.
+    final nav = Navigator.of(context, rootNavigator: true);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                SizedBox(width: 16),
+                Expanded(child: Text('جارِ رفع الملف...')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    try {
+      final url = await repo
+          .uploadExamFile(bytes, 'lessons/${l['id']}/$folder')
+          .timeout(const Duration(minutes: 3));
+      await repo
+          .update('lessons', '${l['id']}', {column: url})
+          .timeout(const Duration(seconds: 30));
+      // Update the row in place instead of reloading the whole dashboard.
+      if (mounted) {
+        setState(() {
+          for (final row in rows('lessons')) {
+            if ('${row['id']}' == '${l['id']}') row[column] = url;
+          }
+        });
+      }
+      say(done);
+    } on TimeoutException {
+      say('انتهت مهلة الرفع. تحقق من الإنترنت ثم أعد المحاولة.');
+    } on Object catch (e) {
+      say('خطأ: ${friendlyApiError(e)}');
+    } finally {
+      nav.pop();
+    }
   }
 
   Widget lessonRow(Map<String, dynamic> l) => rowTile(
