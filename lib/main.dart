@@ -8647,6 +8647,7 @@ class AdminStudentsReportPage extends StatefulWidget {
 class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
   static const allCoursesFilter = 'all';
   String selectedCourseId = allCoursesFilter;
+  String searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -8663,11 +8664,21 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
         }
         return a.name.compareTo(b.name);
       });
-    final filteredStudents = selectedCourseId == allCoursesFilter
+    var filteredStudents = selectedCourseId == allCoursesFilter
         ? students
         : students
               .where((student) => student.courseId == selectedCourseId)
               .toList();
+
+    // Apply search filter
+    if (searchQuery.isNotEmpty) {
+      final query = searchQuery.toLowerCase();
+      filteredStudents = filteredStudents
+          .where((s) =>
+              s.name.toLowerCase().contains(query) ||
+              s.phone.toLowerCase().contains(query))
+          .toList();
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FF),
@@ -8738,9 +8749,28 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
           SectionCard(
             title: 'جدول الطلاب',
             icon: Icons.grid_on_rounded,
-            child: filteredStudents.isEmpty
-                ? const EmptyState(text: 'لا توجد حسابات طلاب في هذا القسم.')
-                : LayoutBuilder(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  onChanged: (value) => setState(() => searchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث بالاسم أو رقم الهاتف',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (filteredStudents.isEmpty)
+                  const EmptyState(text: 'لا توجد حسابات طلاب في هذا القسم.')
+                else
+                  LayoutBuilder(
                     builder: (context, constraints) {
                       return SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -8781,6 +8811,8 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
                       );
                     },
                   ),
+              ],
+            ),
           ),
         ],
       ),
@@ -8789,11 +8821,47 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
 
   DataRow _studentReportRow(SchoolStore store, AppUser student, int index) {
     final course = store.courseById(student.courseId);
+    final initials = student.name.isNotEmpty ? student.name[0].toUpperCase() : '؟';
+    final avatarColor = Color(
+      0xFF000000 | (student.id.hashCode & 0xFFFFFF),
+    ).withValues(alpha: 0.1);
 
     return DataRow(
+      onSelectChanged: (selected) {
+        if (selected != null && selected) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('فتح ملف: ${student.name}')),
+          );
+        }
+      },
       cells: [
         DataCell(Text(index.toString())),
-        DataCell(Text(student.name)),
+        DataCell(
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: avatarColor,
+                ),
+                child: Center(
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(student.name)),
+            ],
+          ),
+        ),
         DataCell(Text(student.phone)),
         DataCell(Text(course?.title ?? 'غير محدد')),
         DataCell(Text(statusLabel(student.status))),

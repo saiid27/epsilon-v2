@@ -359,11 +359,15 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   /// Photo from the camera.
   Future<void> takePhoto() async {
-    if (kIsWeb) return;
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (picked == null) return;
-      await sendPickedImage(await picked.readAsBytes(), picked.name);
+      if (kIsWeb) {
+        // On web, use file picker for image
+        await pickFromGallery();
+      } else {
+        final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+        if (picked == null) return;
+        await sendPickedImage(await picked.readAsBytes(), picked.name);
+      }
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
     }
@@ -371,17 +375,31 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   /// Photo or video from the gallery (videos use the video path).
   Future<void> pickFromGallery() async {
-    if (kIsWeb) return;
     try {
-      final picked = await ImagePicker().pickMedia();
-      if (picked == null) return;
-      final lower = picked.name.toLowerCase();
-      final isVideo = (picked.mimeType ?? '').startsWith('video/') ||
-          ['.mp4', '.mov', '.m4v', '.3gp'].any(lower.endsWith);
-      if (isVideo) {
-        await pickVideo(ImageSource.gallery, preset: picked);
+      if (kIsWeb) {
+        // On web, use file picker
+        final picked = await NativeFilePicker.pickDocument();
+        if (picked == null) return;
+        final bytes = NativeFilePicker.webFiles[picked.path] ?? Uint8List(0);
+        if (bytes.isEmpty) return;
+        final lower = picked.name.toLowerCase();
+        final isVideo = ['.mp4', '.mov', '.mkv', '.m4v', '.3gp'].any(lower.endsWith);
+        if (isVideo) {
+          await pickVideo(ImageSource.gallery, preset: null);
+        } else {
+          await sendPickedImage(bytes, picked.name);
+        }
       } else {
-        await sendPickedImage(await picked.readAsBytes(), picked.name);
+        final picked = await ImagePicker().pickMedia();
+        if (picked == null) return;
+        final lower = picked.name.toLowerCase();
+        final isVideo = (picked.mimeType ?? '').startsWith('video/') ||
+            ['.mp4', '.mov', '.m4v', '.3gp'].any(lower.endsWith);
+        if (isVideo) {
+          await pickVideo(ImageSource.gallery, preset: picked);
+        } else {
+          await sendPickedImage(await picked.readAsBytes(), picked.name);
+        }
       }
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
@@ -397,7 +415,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   /// Sends the phone's current position as a map link.
   Future<void> shareLocation() async {
-    if (kIsWeb) return;
+    if (kIsWeb) {
+      setState(() => error = tr('خدمة الموقع غير متاحة على الويب.', 'La localisation n\'est pas disponible sur le web.'));
+      return;
+    }
     try {
       if (!await geo.Geolocator.isLocationServiceEnabled()) {
         setState(() => error = tr('فعّل خدمة الموقع في جهازك.', 'Active la localisation sur ton téléphone.'));
