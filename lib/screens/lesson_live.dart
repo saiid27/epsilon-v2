@@ -71,6 +71,25 @@ class LessonScreen extends StatefulWidget {
 }
 
 class _LessonScreenState extends State<LessonScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // The video starts on its own, so opening the lesson counts as watched.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final learn = LearnScope.read(context);
+      final lesson = learn.lessons
+          .where((l) => l.id == widget.lessonId)
+          .firstOrNull;
+      if (lesson != null &&
+          lesson.url.isNotEmpty &&
+          learn.userId != null &&
+          !learn.completedLessonIds.contains(lesson.id)) {
+        learn.toggleLessonDone(lesson);
+      }
+    });
+  }
+
   void play(EpsLesson lesson) {
     final learn = LearnScope.read(context);
     if (!learn.completedLessonIds.contains(lesson.id) && learn.userId != null) {
@@ -116,85 +135,50 @@ class _LessonScreenState extends State<LessonScreen> {
                         )
                       : null,
                 ),
-                GestureDetector(
-                  onTap: lesson.url.isEmpty ? null : () => play(lesson),
-                  child: Container(
-                    height: 220,
-                    clipBehavior: Clip.antiAlias,
+                if (lesson.url.isNotEmpty)
+                  // The video plays at the top as soon as the lesson opens.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: ColoredBox(
+                            color: Colors.black,
+                            child: _InlineLessonVideo(
+                              key: ValueKey(lesson.url),
+                              url: lesson.url,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: () => play(lesson),
+                          icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                          label: const Text('ملء الشاشة'),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Container(
+                    height: 120,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF1769FF), Color(0xFF0D47A1)],
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x1A1769FF),
-                          blurRadius: 12,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
+                      color: const Color(0xFFE8F1FF),
                     ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        for (final d in [200.0, 130.0])
-                          Container(
-                            width: d,
-                            height: d,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0x22FFFFFF),
-                                width: 2,
-                              ),
-                              color: const Color(0x0DFFFFFF),
-                            ),
-                          ),
-                        Text(
-                          subject?.icon ?? 'lim',
-                          textDirection: TextDirection.ltr,
-                          style: const TextStyle(
-                            fontFamily: 'serif',
-                            fontStyle: FontStyle.italic,
-                            fontSize: 56,
-                            color: Colors.white,
-                            height: 1,
-                          ),
-                        ),
-                        if (lesson.url.isNotEmpty)
-                          Positioned(
-                            right: 20,
-                            bottom: 20,
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Color(0x2A1769FF),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Color(0xFF1769FF),
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                      ],
+                    child: const Text(
+                      'فيديو الدرس لم يُرفع بعد',
+                      style: TextStyle(color: Eps.muted),
                     ),
                   ),
-                ),
                 const SizedBox(height: 18),
-                // Résumés PDF Card
-                if (lesson.pdfUrl.isNotEmpty) ...[
+                // Résumés PDF Card (shown even before the file is uploaded)
+                ...[
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -210,13 +194,10 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      onTap: () => pushPage(
+                      onTap: () => openLessonFile(
                         context,
-                        SecureContentViewerPage(
-                          title: '${lesson.title} - ملخص',
-                          url: lesson.pdfUrl,
-                          kind: SecureContentKind.pdf,
-                        ),
+                        '${lesson.title} - Résumés',
+                        lesson.pdfUrl,
                       ),
                       child: Row(
                         children: [
@@ -248,7 +229,9 @@ class _LessonScreenState extends State<LessonScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'ملخص الدرس كاملاً بصيغة PDF',
+                                  lesson.pdfUrl.isEmpty
+                                      ? 'لم يُرفع بعد'
+                                      : 'ملخص الدرس كاملاً',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF8794A8),
@@ -269,8 +252,7 @@ class _LessonScreenState extends State<LessonScreen> {
                   const SizedBox(height: 10),
                 ],
                 // Exercices + Corrigés Card
-                if (lesson.exercisesUrl.isNotEmpty ||
-                    learn.exercisesFor(lesson.id).isNotEmpty) ...[
+                ...[
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -286,16 +268,11 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      onTap: lesson.exercisesUrl.isEmpty
-                          ? () => setState(() {})
-                          : () => pushPage(
-                              context,
-                              SecureContentViewerPage(
-                                title: '${lesson.title} - تمارين',
-                                url: lesson.exercisesUrl,
-                                kind: SecureContentKind.pdf,
-                              ),
-                            ),
+                      onTap: () => openLessonFile(
+                        context,
+                        '${lesson.title} - Exercices',
+                        lesson.exercisesUrl,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -327,8 +304,8 @@ class _LessonScreenState extends State<LessonScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   lesson.exercisesUrl.isNotEmpty
-                                      ? 'تمارين مختارة محلولة بصيغة PDF'
-                                      : '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
+                                      ? 'تمارين مختارة محلولة'
+                                      : 'لم يُرفع بعد',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF8794A8),
@@ -418,10 +395,6 @@ class _LessonScreenState extends State<LessonScreen> {
                       ),
                     ),
                   ),
-                ],
-                for (final ex in learn.exercisesFor(lesson.id)) ...[
-                  const SizedBox(height: 10),
-                  ExerciseCard(exercise: ex),
                 ],
                 const SizedBox(height: 10),
                 AskLessonCard(
@@ -1702,5 +1675,53 @@ class _StreamLinkBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The lesson video inside the lesson page, playing as soon as it opens:
+/// direct files in the app player, links (Drive, YouTube...) in a web frame.
+class _InlineLessonVideo extends StatefulWidget {
+  const _InlineLessonVideo({required this.url, super.key});
+
+  final String url;
+
+  @override
+  State<_InlineLessonVideo> createState() => _InlineLessonVideoState();
+}
+
+class _InlineLessonVideoState extends State<_InlineLessonVideo> {
+  late final String viewerUrl = toVideoViewerUrl(widget.url);
+  late final bool direct = isDirectVideoUrl(viewerUrl);
+  WebViewController? controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (direct || kIsWeb) return;
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is WebKitWebViewPlatform) {
+      params = WebKitWebViewControllerCreationParams(
+        allowsInlineMediaPlayback: true,
+        mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+      );
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
+    final c = WebViewController.fromPlatformCreationParams(params)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black);
+    if (c.platform is AndroidWebViewController) {
+      (c.platform as AndroidWebViewController)
+          .setMediaPlaybackRequiresUserGesture(false);
+    }
+    c.loadRequest(Uri.parse(viewerUrl));
+    controller = c;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (direct) return NativeVideoPlayer(url: viewerUrl);
+    if (kIsWeb) return webIframe(viewerUrl);
+    return WebViewWidget(controller: controller!);
   }
 }

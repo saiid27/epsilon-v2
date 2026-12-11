@@ -548,8 +548,6 @@ class CourseScreen extends StatefulWidget {
 }
 
 class _CourseScreenState extends State<CourseScreen> {
-  int tab = 0;
-
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
@@ -656,63 +654,8 @@ class _CourseScreenState extends State<CourseScreen> {
                 const SizedBox(height: 10),
                 AskLessonCard(subjectName: subject.name),
                 const SizedBox(height: 15),
-                EpsSegmented(
-                  labels: [
-                    tr('الدروس', 'Cours'),
-                    tr('المباشر', 'Direct'),
-                    tr('الاختبارات', 'Quiz'),
-                    tr('المصادر', 'Ressources'),
-                  ],
-                  index: tab,
-                  onChanged: (i) => setState(() => tab = i),
-                ),
-                const SizedBox(height: 14),
-                ...switch (tab) {
-                  0 => _lessonsTab(context, learn, lessons),
-                  1 => [
-                    for (final s in learn.liveFor(subject.id))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: LiveSessionRow(session: s),
-                      ),
-                    if (learn.liveFor(subject.id).isEmpty)
-                      _EmptyNote(
-                        tr(
-                          'لا توجد جلسات مباشرة لهذه المادة بعد',
-                          'Aucune session en direct pour cette matière pour le moment',
-                        ),
-                      ),
-                  ],
-                  2 => [
-                    for (final q in learn.quizzesFor(subject.id))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: QuizRow(quiz: q),
-                      ),
-                    if (learn.quizzesFor(subject.id).isEmpty)
-                      _EmptyNote(
-                        tr(
-                          'لا توجد اختبارات لهذه المادة بعد',
-                          'Aucun quiz pour cette matière pour le moment',
-                        ),
-                      ),
-                  ],
-                  _ => [
-                    for (final pdf in learn.pdfsFor(subject.id))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: PdfRow(pdf: pdf),
-                      ),
-                    SubjectFiles(subjectId: subject.id),
-                    if (learn.pdfsFor(subject.id).isEmpty)
-                      _EmptyNote(
-                        tr(
-                          'لا توجد ملفات لهذه المادة بعد',
-                          'Aucun fichier pour cette matière pour le moment',
-                        ),
-                      ),
-                  ],
-                },
+                // Lessons only: live, tests and sources have their own places.
+                ..._lessonsTab(context, learn, lessons),
               ],
             ),
             // The assistant opens only after the student subscribes to the subject.
