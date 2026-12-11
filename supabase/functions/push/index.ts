@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     let failed = 0;
+    let firstError = '';
     const sendOne = async (token: string) => {
       const name = byToken.get(token) ?? '';
       const res = await fetch(url, {
@@ -122,13 +123,16 @@ Deno.serve(async (req) => {
         }),
       });
       if (res.ok) sent++;
-      else failed++;
+      else {
+        failed++;
+        if (!firstError) firstError = `${res.status} ${(await res.text()).slice(0, 300)}`;
+      }
     };
     // A few at a time, so a large class does not hit the time limit.
     for (let i = 0; i < tokens.length; i += 10) {
       await Promise.all(tokens.slice(i, i + 10).map(sendOne));
     }
-    return Response.json({ sent, failed });
+    return Response.json({ sent, failed, project: sa.project_id, ...(firstError ? { error: firstError } : {}) });
   } catch (e) {
     return new Response(`push failed: ${e}`, { status: 500 });
   }
