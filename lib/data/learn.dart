@@ -1121,13 +1121,17 @@ class LearnRepository {
     ).map(EpsSectionFeatureSub.fromRow).toList();
   }
 
-  /// The admin accepts or rejects a package payment; an accepted one lasts a month.
+  /// The admin accepts or rejects a package payment. Videos last a year,
+  /// the other packages (groups...) a month.
   Future<void> reviewSectionFeature({
     required EpsSectionFeatureSub sub,
     required bool approve,
     String reason = '',
   }) {
     final now = DateTime.now().toUtc();
+    final months = sub.feature == 'videos' || sub.feature == 'pkg_videos'
+        ? 12
+        : 1;
     return client
         .from('section_feature_subscriptions')
         .update({
@@ -1138,7 +1142,7 @@ class LearnRepository {
           if (approve)
             'expires_at': DateTime(
               now.year,
-              now.month + 1,
+              now.month + months,
               now.day,
             ).toUtc().toIso8601String(),
         })

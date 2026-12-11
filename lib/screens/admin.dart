@@ -266,6 +266,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     // الدفع والاشتراكات
     ('طلبات الدفع', Icons.credit_card_outlined),
     ('طلبات الخدمات', Icons.receipt_rounded),
+    ('المشتركون', Icons.card_membership_rounded),
     ('كل الأسعار', Icons.price_change_outlined),
     ('طرق الدفع', Icons.account_balance_wallet_outlined),
     ('المصاريف', Icons.payments_outlined),
@@ -449,6 +450,7 @@ class _AdminConsoleState extends State<AdminConsole> {
       ('الأسعار', embedded('prices', const AdminAllPrices())),
       ('خطط الاشتراك', listPage(plans())),
     ]),
+    'المشتركون' => embedded(label, const AdminSubscribersPage()),
     'طرق الدفع' => embedded(label, const AdminPaymentSettingsPage()),
     'المصاريف' => embedded(label, const AdminExpensesPage()),
     'إعدادات التطبيق' => embedded(label, const AdminAppSettings()),
@@ -2054,7 +2056,14 @@ class _Sidebar extends StatefulWidget {
     (
       'الدفع والاشتراكات',
       Icons.payments_rounded,
-      ['طلبات الدفع', 'طلبات الخدمات', 'كل الأسعار', 'طرق الدفع', 'المصاريف'],
+      [
+        'طلبات الدفع',
+        'طلبات الخدمات',
+        'المشتركون',
+        'كل الأسعار',
+        'طرق الدفع',
+        'المصاريف',
+      ],
     ),
     (
       'الطلاب',

@@ -77,6 +77,7 @@ part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
 part 'screens/admin_student_profile.dart';
+part 'screens/admin_subscribers.dart';
 part 'screens/pdf_exams.dart';
 part 'screens/admin_exam_submissions.dart';
 part 'screens/feature_art.dart';
