@@ -1511,7 +1511,7 @@ class _AdminConsoleState extends State<AdminConsole> {
               title:
                   '${student?['name'] ?? 'طالب'} — ${subjectName(sub.subjectId)}',
               subtitle: [
-                '#${sub.ref}',
+                sub.ref,
                 'MRU ${formatMru(sub.amount)}',
                 '${student?['phone'] ?? ''}',
                 if (sub.transactionRef.isNotEmpty)

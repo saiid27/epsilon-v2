@@ -2052,7 +2052,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.requestSectionFeature(
+        final requestRef = await learn.repo.requestSectionFeature(
           studentId: userId,
           courseId: featureOrder.courseId,
           feature: featureOrder.feature,
@@ -2064,7 +2064,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2078,7 +2078,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.requestGroupSubscription(
+        final requestRef = await learn.repo.requestGroupSubscription(
           studentId: userId,
           group: groupOrder,
           paymentMethodId: widget.paymentMethodId ?? fallbackMethod,
@@ -2088,7 +2088,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2102,7 +2102,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (userId == null) {
           throw StateError('سجّل دخولك أولاً.');
         }
-        await learn.repo.submitAssistantRequest(
+        final requestRef = await learn.repo.submitAssistantRequest(
           userId: userId,
           tier: order.tier,
           period: order.period,
@@ -2114,7 +2114,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(
-              builder: (_) => const PaymentConfirmationScreen(),
+              builder: (_) => PaymentConfirmationScreen(requestRef: requestRef),
             ),
             (route) => route.isFirst,
           );
@@ -2216,14 +2216,6 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         ),
       ),
     );
-    final store = StoreScope.of(context);
-    final methods = store.paymentMethods;
-    final method =
-        methods.where((m) => m.id == widget.paymentMethodId).firstOrNull ??
-        methods.firstOrNull;
-    final payTo = (method?.accountNumber.isNotEmpty ?? false)
-        ? method!.accountNumber
-        : store.paymentNumber;
     return EpsPage(
       title: 'رفع وصل الدفع',
       bottom: EpsPrimaryButton(
@@ -2233,33 +2225,6 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
         onPressed: file == null || !whatsappValid ? null : submit,
       ),
       children: [
-        // The number to pay first, before the receipt is uploaded.
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(Eps.radius),
-            boxShadow: Eps.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'ادفع إلى هذا الرقم أولاً${method == null ? '' : ' (${method.name})'}',
-                style: const TextStyle(fontSize: 10, color: Eps.muted),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                payTo.isEmpty ? 'لم يُحدَّد رقم بعد' : payTo,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                  color: Eps.ink,
-                ),
-              ),
-            ],
-          ),
-        ),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -2396,12 +2361,16 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
 
 /// Confirmation after sending the receipt (Figma: confirmation).
 class PaymentConfirmationScreen extends StatelessWidget {
-  const PaymentConfirmationScreen({super.key});
+  const PaymentConfirmationScreen({this.requestRef, super.key});
+
+  final String? requestRef;
 
   @override
   Widget build(BuildContext context) {
     final learn = LearnScope.of(context);
-    final ref = learn.lastRequest.firstOrNull?.ref ?? '';
+    final ref = (requestRef?.isNotEmpty ?? false)
+        ? requestRef!
+        : learn.lastRequest.firstOrNull?.ref ?? '';
     return Scaffold(
       backgroundColor: Eps.bg,
       body: SafeArea(
@@ -2466,7 +2435,7 @@ class PaymentConfirmationScreen extends StatelessWidget {
                     style: TextStyle(fontSize: 7, color: Eps.muted),
                   ),
                   Text(
-                    '#$ref',
+                    ref.isEmpty ? '—' : ref,
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
                       fontFamily: Eps.fontNum,
@@ -2500,14 +2469,13 @@ class PaymentConfirmationScreen extends StatelessWidget {
               ),
               onPressed: () => launchUrl(
                 Uri.parse(
-                  'https://wa.me/20522064?text=${Uri.encodeComponent('السلام عليكم، أرسلت وصل الدفع رقم #$ref وأريد متابعته')}',
+                  'https://wa.me/20522064?text=${Uri.encodeComponent('السلام عليكم، أرسلت وصل الدفع رقم $ref وأريد متابعته')}',
                 ),
                 mode: LaunchMode.externalApplication,
               ),
               icon: const Icon(Icons.chat_rounded, size: 18),
               label: const Text(
-                'تواصل عبر واتساب 20522064',
-                textDirection: TextDirection.ltr,
+                'تواصل معنا عبر واتساب',
                 style: TextStyle(fontWeight: FontWeight.w900),
               ),
             ),

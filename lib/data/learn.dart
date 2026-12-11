@@ -1128,7 +1128,7 @@ class LearnRepository {
 
   /// One request per student, section and feature; a new request replaces an
   /// earlier pending or rejected one.
-  Future<void> requestSectionFeature({
+  Future<String> requestSectionFeature({
     required String studentId,
     required String courseId,
     required String feature,
@@ -1144,16 +1144,21 @@ class LearnRepository {
         .eq('course_id', courseId)
         .eq('feature', feature)
         .inFilter('status', ['pending', 'rejected']);
-    await client.from('section_feature_subscriptions').insert({
-      'student_id': studentId,
-      'course_id': courseId,
-      'feature': feature,
-      'amount': amount,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef,
-      'status': 'pending',
-    });
+    final row = await client
+        .from('section_feature_subscriptions')
+        .insert({
+          'student_id': studentId,
+          'course_id': courseId,
+          'feature': feature,
+          'amount': amount,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef,
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// Sets the student's username: lowercase letters, digits or _, 3 to 20.
@@ -1591,7 +1596,7 @@ class LearnRepository {
   }
 
   /// A student's request to buy an assistant package, with the receipt.
-  Future<void> submitAssistantRequest({
+  Future<String> submitAssistantRequest({
     required String userId,
     required String tier,
     required String period,
@@ -1600,16 +1605,21 @@ class LearnRepository {
     required String receiptUrl,
     required String transactionRef,
   }) async {
-    await client.from('assistant_subscriptions').insert({
-      'student_id': userId,
-      'tier': tier,
-      'period': period,
-      'amount': amount,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef.trim(),
-      'status': 'pending',
-    });
+    final row = await client
+        .from('assistant_subscriptions')
+        .insert({
+          'student_id': userId,
+          'tier': tier,
+          'period': period,
+          'amount': amount,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef.trim(),
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// Every assistant package request, newest first, with the student's name.
@@ -2344,7 +2354,7 @@ class LearnRepository {
   }
 
   /// A student pays for one group; a new request replaces an earlier pending one.
-  Future<void> requestGroupSubscription({
+  Future<String> requestGroupSubscription({
     required String studentId,
     required EpsChatGroup group,
     required String? paymentMethodId,
@@ -2357,15 +2367,20 @@ class LearnRepository {
         .eq('student_id', studentId)
         .eq('group_id', group.id)
         .inFilter('status', ['pending', 'rejected']);
-    await client.from('group_subscriptions').insert({
-      'student_id': studentId,
-      'group_id': group.id,
-      'amount': group.price,
-      'payment_method_id': uuidOrNull(paymentMethodId),
-      'receipt_url': receiptUrl,
-      'transaction_ref': transactionRef,
-      'status': 'pending',
-    });
+    final row = await client
+        .from('group_subscriptions')
+        .insert({
+          'student_id': studentId,
+          'group_id': group.id,
+          'amount': group.price,
+          'payment_method_id': uuidOrNull(paymentMethodId),
+          'receipt_url': receiptUrl,
+          'transaction_ref': transactionRef,
+          'status': 'pending',
+        })
+        .select()
+        .single();
+    return _str(row['request_ref']);
   }
 
   /// The admin accepts or rejects a group payment; an accepted one lasts a month.
@@ -3347,7 +3362,7 @@ class LearnStore extends ChangeNotifier {
           EpsSubscription.fromRow({
             'id': 'local-${s.id}',
             'request_ref':
-                'EPS-${DateTime.now().millisecondsSinceEpoch % 1000000}',
+                'EP${DateTime.now().millisecondsSinceEpoch % 10000}',
             'subject_id': s.id,
             'plan_code': plan.code,
             'amount': plan.priceFor(cartAmounts[s.id] ?? s.monthlyPrice),
