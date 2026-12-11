@@ -20,6 +20,50 @@ class SupabaseRepository {
   final SupabaseClient client;
   static const _userIdKey = 'epsilon_supabase_user_id';
   static const _deviceIdKey = 'epsilon_device_id';
+  // The users.session_epoch seen at sign-in. When the admin signs a student
+  // out, the epoch goes up and this device's session ends.
+  static const _epochKey = 'epsilon_session_epoch';
+
+  static int? _epochOf(Map<String, dynamic> row) =>
+      row.containsKey('session_epoch')
+      ? int.tryParse('${row['session_epoch'] ?? 0}') ?? 0
+      : null;
+
+  /// Whether this device's session is still the account's session. Network
+  /// errors count as valid, so a weak connection never signs anyone out.
+  Future<bool> sessionValid() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString(_userIdKey);
+    if (userId == null || userId.trim().isEmpty) return true;
+    try {
+      final rows = _list(
+        await client.from('users').select().eq('id', userId).limit(1),
+      );
+      if (rows.isEmpty) return false;
+      final row = rows.first;
+      final epoch = _epochOf(row);
+      final mine = prefs.getInt(_epochKey);
+      if (epoch != null) {
+        if (mine == null) {
+          await prefs.setInt(_epochKey, epoch);
+        } else if (epoch != mine) {
+          await prefs.remove(_userIdKey);
+          return false;
+        }
+      }
+      final active = '${row['active_device_id'] ?? ''}'.trim();
+      final deviceId = await _deviceId();
+      if (active.isEmpty) {
+        await _setActiveDevice(userId, deviceId);
+      } else if (active != deviceId) {
+        await prefs.remove(_userIdKey);
+        return false;
+      }
+      return true;
+    } on Object {
+      return true;
+    }
+  }
 
   Future<void> initialize() async {}
 
@@ -45,6 +89,14 @@ class SupabaseRepository {
       return null;
     }
     final user = _userPayload(users.first);
+    // Signed out by the admin since this device signed in.
+    final epoch = _epochOf(users.first);
+    final mine = prefs.getInt(_epochKey);
+    if (epoch != null && mine != null && epoch != mine) {
+      await prefs.remove(_userIdKey);
+      return null;
+    }
+    if (epoch != null && mine == null) await prefs.setInt(_epochKey, epoch);
     final deviceId = await _deviceId();
     final activeDeviceId = '${user['activeDeviceId'] ?? ''}'.trim();
     if (activeDeviceId.isEmpty) {
@@ -89,6 +141,12 @@ class SupabaseRepository {
     await _setActiveDevice('${user['id']}', deviceId);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_userIdKey, '${user['id']}');
+    final epoch = _epochOf(users.first);
+    if (epoch != null) {
+      await prefs.setInt(_epochKey, epoch);
+    } else {
+      await prefs.remove(_epochKey);
+    }
     return {...user, 'activeDeviceId': deviceId};
   }
 
@@ -104,6 +162,26 @@ class SupabaseRepository {
           .eq('active_device_id', deviceId);
     }
     await prefs.remove(_userIdKey);
+    await prefs.remove(_epochKey);
+  }
+
+  /// The admin ends an account's session on every device: the device slot is
+  /// freed and the session epoch goes up, so the open app signs out within
+  /// half a minute. Returns false when the session_epoch column is missing
+  /// (only the device slot is freed then).
+  Future<bool> endSessionOf(String userId) async {
+    final rows = _list(
+      await client.from('users').select().eq('id', userId).limit(1),
+    );
+    final epoch = rows.isEmpty ? null : _epochOf(rows.first);
+    await client
+        .from('users')
+        .update({
+          'active_device_id': null,
+          if (epoch != null) 'session_epoch': epoch + 1,
+        })
+        .eq('id', userId);
+    return epoch != null;
   }
 
   Future<String> _deviceId() async {

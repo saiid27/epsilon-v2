@@ -246,6 +246,33 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
               onPressed: () => openWhatsapp(whatsapp),
             ),
           ],
+          const SizedBox(height: 8),
+          _line(
+            'الجلسة',
+            '${s['active_device_id'] ?? ''}'.trim().isEmpty
+                ? 'غير مسجّل دخول الآن'
+                : 'مسجّل دخول على هاتف',
+          ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Eps.red,
+              side: const BorderSide(color: Color(0xFFF6CDD2)),
+              minimumSize: const Size.fromHeight(42),
+            ),
+            onPressed: () async {
+              await endStudentSession(
+                context,
+                studentId,
+                name.isEmpty ? 'الطالب' : name,
+              );
+              if (mounted) {
+                setState(() => s['active_device_id'] = null);
+              }
+            },
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('تسجيل خروج الطالب من جلسته'),
+          ),
         ]),
         _card([
           const Text(
