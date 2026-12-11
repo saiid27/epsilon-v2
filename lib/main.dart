@@ -67,6 +67,7 @@ part 'screens/section_screen.dart';
 part 'screens/admin_all_prices.dart';
 part 'screens/admin_group_requests.dart';
 part 'screens/admin_feature_requests.dart';
+part 'screens/admin_payment_requests.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -7006,18 +7007,12 @@ List<Widget> adminToolWidgets(BuildContext context) {
               _openAdminPage(context, const AdminPaymentRequestsPage()),
         ),
         AdminQuickActionData(
-          title: 'طلبات المجموعات',
-          metric: '${learn.groupSubs.where((g) => g.isPending).length}',
-          icon: Icons.groups_rounded,
-          color: const Color(0xFF1E9E63),
-          onTap: () => _openAdminPage(context, const AdminGroupRequests()),
-        ),
-        AdminQuickActionData(
-          title: 'طلبات الباقات',
-          metric: '${learn.featureSubs.where((f) => f.isPending).length}',
-          icon: Icons.inventory_2_rounded,
-          color: const Color(0xFFB07A12),
-          onTap: () => _openAdminPage(context, const AdminFeatureRequests()),
+          title: 'طلبات الخدمات',
+          metric: '${(learn.groupSubs.where((g) => g.isPending).length) + (learn.featureSubs.where((f) => f.isPending).length)}',
+          icon: Icons.receipt_rounded,
+          color: const Color(0xFF8B5CF6),
+          onTap: () =>
+              _openAdminPage(context, const AdminPaymentRequests()),
         ),
         AdminQuickActionData(
           title: 'طرق الدفع',
