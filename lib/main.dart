@@ -56,6 +56,7 @@ part 'screens/checkout.dart';
 part 'screens/profile.dart';
 part 'screens/admin.dart';
 part 'screens/university_results.dart';
+part 'screens/downloads.dart';
 
 part 'screens/live_studio.dart';
 part 'screens/timetable.dart';

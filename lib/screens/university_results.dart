@@ -279,7 +279,25 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
               setState(() => failed = false);
             }
           },
-          onPageFinished: (_) => applyZoom(),
+          onPageFinished: (_) {
+            applyZoom();
+            controller
+                ?.runJavaScript(_downloadCatcherJs)
+                .catchError((Object _) {});
+          },
+          // A link to a file (or a download the page starts) is fetched
+          // inside the page and saved in the app's downloads log.
+          onNavigationRequest: (request) {
+            if (_looksLikeFile(request.url)) {
+              controller
+                  ?.runJavaScript(
+                    'window.__epsFetch && window.__epsFetch(${jsonEncode(request.url)});',
+                  )
+                  .catchError((Object _) {});
+              return NavigationDecision.prevent;
+            }
+            return NavigationDecision.navigate;
+          },
           onWebResourceError: (error) {
             if (error.isForMainFrame ?? true) {
               if (mounted) {
@@ -289,6 +307,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
           },
         ),
       )
+      ..addJavaScriptChannel('EpsDownload', onMessageReceived: onDownload)
       ..loadRequest(Uri.parse(url));
     final platform = controller!.platform;
     if (platform is AndroidWebViewController) {
@@ -326,8 +345,58 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
     controller?.loadRequest(Uri.parse(next));
   }
 
-  Future<void> openOutside() =>
-      launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  static bool _looksLikeFile(String url) => RegExp(
+    r'\.(pdf|docx?|xlsx?|zip)([?#]|$)',
+    caseSensitive: false,
+  ).hasMatch(url);
+
+  String get facultyName =>
+      links.firstWhere((l) => l.url == url, orElse: () => links.first).name;
+
+  /// A file sent by the page script: saved on the phone and logged.
+  Future<void> onDownload(JavaScriptMessage message) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = jsonDecode(message.message);
+      if (data is! Map) return;
+      if (data['status'] == 'start') {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('جارِ حفظ الملف في سجل التنزيلات...')),
+        );
+        return;
+      }
+      if (data['status'] == 'error') {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('تعذر تنزيل الملف. أعد المحاولة.')),
+        );
+        return;
+      }
+      final bytes = base64Decode('${data['data'] ?? ''}');
+      if (bytes.isEmpty) return;
+      final item = await AppDownloads.save(
+        bytes: bytes,
+        name: '${data['name'] ?? 'document'}',
+        mime: '${data['mime'] ?? 'application/octet-stream'}',
+        source: facultyName,
+      );
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('تم حفظ "${item.name}" في سجل التنزيلات'),
+            action: SnackBarAction(
+              label: 'فتح',
+              onPressed: () => openAppDownload(context, item),
+            ),
+          ),
+        );
+    } on Object {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('تعذر حفظ الملف على الهاتف.')),
+      );
+    }
+  }
 
   Future<bool> goBackInSite() async {
     final c = controller;
@@ -366,15 +435,23 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
                       .name,
                   onBack: () => Navigator.of(context).maybePop(),
                   action: kIsWeb
-                      ? EpsIconButton(
-                          icon: Icons.open_in_new_rounded,
-                          tooltip: 'فتح في نافذة جديدة',
-                          onTap: openOutside,
-                        )
-                      : EpsIconButton(
-                          icon: Icons.refresh_rounded,
-                          tooltip: 'تحديث',
-                          onTap: () => controller?.reload(),
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EpsIconButton(
+                              icon: Icons.download_rounded,
+                              tooltip: 'سجل التنزيلات',
+                              onTap: () =>
+                                  pushPage(context, const DownloadsLogPage()),
+                            ),
+                            const SizedBox(width: 6),
+                            EpsIconButton(
+                              icon: Icons.refresh_rounded,
+                              tooltip: 'تحديث',
+                              onTap: () => controller?.reload(),
+                            ),
+                          ],
                         ),
                 ),
               ),
@@ -422,10 +499,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
                 ),
               Expanded(
                 child: failed
-                    ? _ResultsError(
-                        onRetry: () => controller?.reload(),
-                        onOpen: openOutside,
-                      )
+                    ? _ResultsError(onRetry: () => controller?.reload())
                     : kIsWeb
                     ? LayoutBuilder(
                         builder: (context, box) {
@@ -446,21 +520,7 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
                                 color: Eps.blueSoft,
                                 child: Row(
                                   children: [
-                                    Expanded(
-                                      child: GestureDetector(
-                                        onTap: openOutside,
-                                        child: const Text(
-                                          'إذا لم تظهر الصفحة، اضغط لفتحها في نافذة جديدة',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w700,
-                                            color: Eps.blue,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    const Spacer(),
                                     IconButton(
                                       tooltip: 'تصغير',
                                       icon: const Icon(
@@ -539,10 +599,9 @@ class _UniversityResultsViewerState extends State<UniversityResultsViewer> {
 }
 
 class _ResultsError extends StatelessWidget {
-  const _ResultsError({required this.onRetry, required this.onOpen});
+  const _ResultsError({required this.onRetry});
 
   final VoidCallback onRetry;
-  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -568,7 +627,6 @@ class _ResultsError extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           EpsPrimaryButton(label: 'إعادة المحاولة', onPressed: onRetry),
-          TextButton(onPressed: onOpen, child: const Text('فتح في المتصفح')),
         ],
       ),
     );
@@ -693,3 +751,113 @@ class ArchiveCard extends StatelessWidget {
     );
   }
 }
+
+/// Injected in the university site: a download (a file link, or a form
+/// button such as "Télécharger la fiche") is fetched inside the page with the
+/// student's session and handed to the app, which keeps it on the phone.
+const _downloadCatcherJs = r'''
+(function () {
+  if (window.__epsDl) return;
+  window.__epsDl = true;
+  var labelRe = /t[ée]l[ée]charg|download|fiche|d[ée]rogation|imprimer|print|pdf|تحميل|تنزيل|استمارة|طلب/i;
+  var fileRe = /\.(pdf|docx?|xlsx?|zip)([?#]|$)/i;
+  var lastLabel = '';
+  var bypass = false;
+  function labelOf(el) {
+    if (!el) return '';
+    return ((el.innerText || el.value || el.title ||
+      (el.getAttribute && el.getAttribute('aria-label')) || '') + '').trim();
+  }
+  function post(obj) {
+    try { EpsDownload.postMessage(JSON.stringify(obj)); } catch (e) {}
+  }
+  function b64(buf) {
+    var bytes = new Uint8Array(buf), s = '', step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) {
+      s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(s);
+  }
+  function nameOf(res, fallback) {
+    var cd = res.headers.get('content-disposition') || '';
+    var m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+    var path = (res.url || '').split('?')[0].split('/').pop();
+    if (path && path.indexOf('.') > 0) return path;
+    return (fallback || 'document').slice(0, 60);
+  }
+  function isFile(res) {
+    var ct = (res.headers.get('content-type') || '').toLowerCase();
+    var cd = (res.headers.get('content-disposition') || '').toLowerCase();
+    if (cd.indexOf('attachment') >= 0) return true;
+    return !!ct && !/text\/|json|xml|javascript|css/.test(ct);
+  }
+  function save(res, label) {
+    post({ status: 'start' });
+    return res.arrayBuffer().then(function (buf) {
+      post({
+        name: nameOf(res, label),
+        mime: (res.headers.get('content-type') || 'application/octet-stream').split(';')[0],
+        data: b64(buf)
+      });
+    });
+  }
+  window.__epsFetch = function (u) {
+    fetch(u, { credentials: 'include' }).then(function (r) {
+      if (isFile(r)) return save(r, lastLabel);
+      bypass = true; location.href = u;
+    }).catch(function () { post({ status: 'error' }); });
+  };
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ?
+      e.target.closest('a,button,input[type=submit],input[type=button],input[type=image]') : null;
+    lastLabel = labelOf(el);
+    if (el && el.tagName === 'A' && /^https?:/.test(el.href || '') &&
+        (fileRe.test(el.href) || el.hasAttribute('download'))) {
+      e.preventDefault(); e.stopPropagation();
+      window.__epsFetch(el.href);
+    }
+  }, true);
+  var nativeSubmit = HTMLFormElement.prototype.submit;
+  function submitNative(form, submitter) {
+    if (submitter && submitter.name) {
+      var h = document.createElement('input');
+      h.type = 'hidden'; h.name = submitter.name; h.value = submitter.value || '';
+      form.appendChild(h);
+    }
+    bypass = true;
+    nativeSubmit.call(form);
+  }
+  function viaFetch(form, submitter) {
+    var fd = new FormData(form);
+    if (submitter && submitter.name) fd.append(submitter.name, submitter.value || '');
+    var method = (form.getAttribute('method') || 'GET').toUpperCase();
+    var action = form.action || location.href;
+    var req = method === 'POST'
+      ? fetch(action, {
+          method: 'POST', credentials: 'include',
+          body: form.enctype === 'multipart/form-data' ? fd : new URLSearchParams(fd)
+        })
+      : fetch(action + (action.indexOf('?') < 0 ? '?' : '&') + new URLSearchParams(fd),
+          { credentials: 'include' });
+    req.then(function (r) {
+      if (isFile(r)) return save(r, labelOf(submitter) || lastLabel);
+      submitNative(form, submitter);
+    }).catch(function () { submitNative(form, submitter); });
+  }
+  document.addEventListener('submit', function (e) {
+    if (bypass) { bypass = false; return; }
+    var label = labelOf(e.submitter) || lastLabel;
+    if (!labelRe.test(label)) return;
+    e.preventDefault();
+    viaFetch(e.target, e.submitter);
+  }, true);
+  HTMLFormElement.prototype.submit = function () {
+    if (bypass || !labelRe.test(lastLabel)) {
+      bypass = false;
+      return nativeSubmit.call(this);
+    }
+    viaFetch(this, null);
+  };
+})();
+''';

@@ -392,6 +392,13 @@ class ProfileTab extends StatelessWidget {
                 UniversityResultsPage(url: learn.universityResultsUrl),
               ),
             ),
+            if (!kIsWeb)
+              _MenuRow(
+                icon: Icons.download_rounded,
+                title: 'سجل التنزيلات',
+                subtitle: 'الملفات التي نزّلتها، محفوظة على هاتفك',
+                onTap: () => pushPage(context, const DownloadsLogPage()),
+              ),
             _MenuRow(
               icon: Icons.forum_outlined,
               title: 'محادثات موادي',
