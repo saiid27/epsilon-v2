@@ -188,10 +188,7 @@ class ProfileTab extends StatelessWidget {
                               colors: [Color(0xFFF2C27C), Color(0xFFBD782A)],
                             ),
                           ),
-                          child: _profileAvatarFace(
-                            learn.avatarUrl,
-                            user.name,
-                          ),
+                          child: _profileAvatarFace(learn.avatarUrl, user.name),
                         ),
                         Positioned(
                           left: -4,
@@ -3123,8 +3120,7 @@ class _GpaScreenState extends State<GpaScreen> {
 
   void addCard() => setState(() => cards.add(_GpaCard()));
 
-  void addLinked(_GpaCard card) =>
-      setState(() => card.linked.add(_GpaEntry()));
+  void addLinked(_GpaCard card) => setState(() => card.linked.add(_GpaEntry()));
 
   void removeLinked(_GpaCard card, _GpaEntry e) => setState(() {
     card.linked.remove(e);
@@ -3136,7 +3132,11 @@ class _GpaScreenState extends State<GpaScreen> {
     card.dispose();
   });
 
-  Widget _entryRow(_GpaEntry e, {required bool isMain, VoidCallback? onRemove}) {
+  Widget _entryRow(
+    _GpaEntry e, {
+    required bool isMain,
+    VoidCallback? onRemove,
+  }) {
     InputDecoration deco(String hint) => InputDecoration(hintText: hint);
     TextField markField(TextEditingController c, String hint) => TextField(
       controller: c,

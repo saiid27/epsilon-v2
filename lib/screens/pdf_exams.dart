@@ -83,7 +83,7 @@ class _PdfExamScreenState extends State<PdfExamScreen> {
     final learn = LearnScope.read(context);
     final id = learn.userId;
     if (id == null) return;
-    final picked = await NativeFilePicker.pickPdf();
+    final picked = await NativeFilePicker.pickPdfOrImage();
     if (picked == null) return;
     setState(() {
       busy = true;
@@ -108,12 +108,13 @@ class _PdfExamScreenState extends State<PdfExamScreen> {
       );
       await load();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم إرسال إجابتك')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('تم إرسال إجابتك')));
       }
     } on Object catch (e) {
-      if (mounted) setState(() => error = 'تعذر الإرسال: ${friendlyApiError(e)}');
+      if (mounted)
+        setState(() => error = 'تعذر الإرسال: ${friendlyApiError(e)}');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -129,7 +130,9 @@ class _PdfExamScreenState extends State<PdfExamScreen> {
       bottom: graded
           ? null
           : EpsPrimaryButton(
-              label: s == null ? 'رفع إجابتي (PDF)' : 'إعادة رفع إجابتي (PDF)',
+              label: s == null
+                  ? 'رفع إجابتي (PDF أو صورة)'
+                  : 'إعادة رفع إجابتي',
               icon: Icons.upload_file_rounded,
               loading: busy,
               onPressed: busy || loading ? null : upload,
@@ -137,13 +140,13 @@ class _PdfExamScreenState extends State<PdfExamScreen> {
       children: [
         FlatCard(
           child: const Text(
-            'حمّل الاختبار وحلّه على ورقة، ثم صوّر إجابتك أو احفظها PDF وارفعها هنا. ستظهر نتيجتك في هذه الصفحة بعد التصحيح.',
+            'حمّل الاختبار وحلّه على ورقة، ثم صوّر إجابتك (صورة) أو احفظها PDF وارفعها هنا. ستظهر نتيجتك في هذه الصفحة بعد التصحيح.',
             style: TextStyle(fontSize: 10, color: Eps.muted, height: 1.6),
           ),
         ),
         const SizedBox(height: 10),
         EpsPrimaryButton(
-          label: hasPaper ? 'عرض الاختبار (PDF)' : 'الاختبار لم يُرفع بعد',
+          label: hasPaper ? 'عرض الاختبار' : 'الاختبار لم يُرفع بعد',
           icon: Icons.description_outlined,
           onPressed: hasPaper
               ? () => pushPage(
@@ -192,7 +195,10 @@ class _PdfExamScreenState extends State<PdfExamScreen> {
               ],
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(error, style: const TextStyle(color: Eps.red, fontSize: 10)),
+                Text(
+                  error,
+                  style: const TextStyle(color: Eps.red, fontSize: 10),
+                ),
               ],
             ],
           ),

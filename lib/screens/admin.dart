@@ -147,7 +147,7 @@ Future<Map<String, dynamic>?> _editDialog(
                                       ? null
                                       : () async {
                                           final picked =
-                                              await NativeFilePicker.pickPdf();
+                                              await NativeFilePicker.pickPdfOrImage();
                                           if (picked == null ||
                                               !context.mounted) {
                                             return;
@@ -158,8 +158,8 @@ Future<Map<String, dynamic>?> _editDialog(
                                           setState(() => uploading = f.key);
                                           try {
                                             final bytes =
-                                                NativeFilePicker
-                                                    .webFiles[picked.path] ??
+                                                NativeFilePicker.webFiles[picked
+                                                    .path] ??
                                                 await File(
                                                   picked.path,
                                                 ).readAsBytes();
@@ -748,7 +748,12 @@ class _AdminConsoleState extends State<AdminConsole> {
       title: 'مصروف جديد',
       fields: const [
         _Field('label', 'البيان (مثال: كهرباء، أجرة أستاذ)', required: true),
-        _Field('amount', 'المبلغ (MRU)', kind: _FieldKind.number, required: true),
+        _Field(
+          'amount',
+          'المبلغ (MRU)',
+          kind: _FieldKind.number,
+          required: true,
+        ),
         _Field('spent_at', 'التاريخ', kind: _FieldKind.dateTime),
       ],
       initial: {'spent_at': DateTime.now().toUtc().toIso8601String()},
@@ -1138,7 +1143,8 @@ class _AdminConsoleState extends State<AdminConsole> {
           size: 19,
           color: '${l['pdf_url'] ?? ''}'.isEmpty ? null : Eps.green,
         ),
-        onPressed: () => uploadLessonPdf(l, 'pdf_url', 'resume', 'تم رفع الملخص'),
+        onPressed: () =>
+            uploadLessonPdf(l, 'pdf_url', 'resume', 'تم رفع الملخص'),
       ),
       IconButton(
         tooltip: '${l['exercises_url'] ?? ''}'.isEmpty
@@ -1149,12 +1155,8 @@ class _AdminConsoleState extends State<AdminConsole> {
           size: 19,
           color: '${l['exercises_url'] ?? ''}'.isEmpty ? null : Eps.green,
         ),
-        onPressed: () => uploadLessonPdf(
-          l,
-          'exercises_url',
-          'exercises',
-          'تم رفع التمارين',
-        ),
+        onPressed: () =>
+            uploadLessonPdf(l, 'exercises_url', 'exercises', 'تم رفع التمارين'),
       ),
     ],
     onEdit: () async {
@@ -1515,8 +1517,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           ? 'لا توجد وصولات مخزّنة داخل قاعدة البيانات'
           : 'تم نقل $moved وصل إلى التخزين';
     } on Object catch (e) {
-      message =
-          'توقف النقل بعد ${progress.value} وصل: ${friendlyApiError(e)}';
+      message = 'توقف النقل بعد ${progress.value} وصل: ${friendlyApiError(e)}';
     }
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
@@ -1637,9 +1638,7 @@ class _AdminConsoleState extends State<AdminConsole> {
                     final values = await _editDialog(
                       context,
                       title: 'سبب الرفض',
-                      fields: const [
-                        _Field('reason', 'السبب', required: true),
-                      ],
+                      fields: const [_Field('reason', 'السبب', required: true)],
                       initial: const {'reason': 'صورة الوصل غير واضحة'},
                     );
                     if (values != null) {
@@ -1736,8 +1735,13 @@ class _AdminConsoleState extends State<AdminConsole> {
         kind: _FieldKind.choice,
         options: {
           'app': 'أسئلة داخل التطبيق',
-          'pdf': 'PDF يحلّه الطالب ويرفع إجابته',
+          'pdf': 'ملف أو صورة يحلّه الطالب ويرفع إجابته',
         },
+      ),
+      const _Field(
+        'pdf_url',
+        'ملف الاختبار أو صورته (لطريقة الملف)',
+        kind: _FieldKind.file,
       ),
       const _Field('xp_reward', 'نقاط XP', kind: _FieldKind.number),
       const _Field(
@@ -1801,10 +1805,10 @@ class _AdminConsoleState extends State<AdminConsole> {
           extra: [
             if (q['exam_format'] == 'pdf') ...[
               IconButton(
-                tooltip: 'رفع ملف الاختبار PDF',
+                tooltip: 'رفع الاختبار (PDF أو صورة)',
                 icon: const Icon(Icons.upload_file_rounded, size: 19),
                 onPressed: () async {
-                  final picked = await NativeFilePicker.pickPdf();
+                  final picked = await NativeFilePicker.pickPdfOrImage();
                   if (picked == null) return;
                   await run(() async {
                     final bytes =
@@ -1871,12 +1875,7 @@ class _AdminConsoleState extends State<AdminConsole> {
         options: subjectOptions,
         required: true,
       ),
-      const _Field(
-        'url',
-        'الملف',
-        kind: _FieldKind.file,
-        required: true,
-      ),
+      const _Field('url', 'الملف', kind: _FieldKind.file, required: true),
       const _Field('page_count', 'عدد الصفحات', kind: _FieldKind.number),
       const _Field('size_text', 'الحجم (2.4 MB)'),
       const _Field('is_free', 'مجاني', kind: _FieldKind.toggle),

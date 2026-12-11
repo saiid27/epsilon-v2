@@ -166,9 +166,8 @@ class _OvData {
   static bool sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  int sumOn(List<_OvMoney> list, bool Function(DateTime) when) => list
-      .where((m) => when(m.at))
-      .fold(0, (t, m) => t + m.amount);
+  int sumOn(List<_OvMoney> list, bool Function(DateTime) when) =>
+      list.where((m) => when(m.at)).fold(0, (t, m) => t + m.amount);
 }
 
 class AdminOverview extends StatelessWidget {
@@ -304,9 +303,7 @@ class AdminOverview extends StatelessWidget {
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: [
-                  for (final c in cards) SizedBox(width: w, child: c),
-                ],
+                children: [for (final c in cards) SizedBox(width: w, child: c)],
               );
             },
           ),
@@ -699,9 +696,7 @@ class _OvFinanceCardState extends State<_OvFinanceCard> {
         selected: range == value,
         onSelected: (_) => setState(() => range = value),
         selectedColor: Eps.blue,
-        labelStyle: TextStyle(
-          color: range == value ? Colors.white : Eps.ink,
-        ),
+        labelStyle: TextStyle(color: range == value ? Colors.white : Eps.ink),
         showCheckmark: false,
       ),
     );
@@ -894,9 +889,7 @@ class _OvDayMoney extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ins = data.incomes
-        .where((m) => _OvData.sameDay(m.at, day))
-        .toList();
+    final ins = data.incomes.where((m) => _OvData.sameDay(m.at, day)).toList();
     final outs = data.expenses
         .where((m) => _OvData.sameDay(m.at, day))
         .toList();
@@ -1094,7 +1087,12 @@ class _OvStudentListState extends State<_OvStudentList> {
         ..add(heading('المجموعات'))
         ..addAll(
           groups.isEmpty
-              ? [const Text('ليس في أي مجموعة', style: TextStyle(color: Eps.muted))]
+              ? [
+                  const Text(
+                    'ليس في أي مجموعة',
+                    style: TextStyle(color: Eps.muted),
+                  ),
+                ]
               : [
                   for (final g in groups)
                     line(
@@ -1110,10 +1108,7 @@ class _OvStudentListState extends State<_OvStudentList> {
               ? [const Text('لا اشتراكات', style: TextStyle(color: Eps.muted))]
               : [
                   for (final x in subjects)
-                    line(
-                      d.subjects['${x['subject_id']}'] ?? 'مادة',
-                      state(x),
-                    ),
+                    line(d.subjects['${x['subject_id']}'] ?? 'مادة', state(x)),
                 ],
         );
     } else {

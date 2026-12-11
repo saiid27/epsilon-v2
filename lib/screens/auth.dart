@@ -28,75 +28,91 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return LanguageOverlay(child: Scaffold(
-      backgroundColor: Eps.bg,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
-            child: Stack(
-              children: [
-                ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 57),
-                  children: [
-                    if (registerMode && freeSignup)
-                      AuthHeader(
-                        title: tr('أنشئ حساباً مجانياً', 'Crée un compte gratuit'),
-                        subtitle: tr('معلوماتك فقط، وابدأ فوراً', 'Quelques informations, et c’est parti'),
-                        compact: true,
-                      )
-                    else if (registerMode)
-                      AuthHeader(
-                        title: tr('أنشئ حسابك', 'Crée ton compte'),
-                        subtitle: tr('معلوماتك، ثم اختر قسمك وموادك وادفع', 'Tes informations, puis choisis ta section, tes matières et paie'),
-                        compact: true,
-                      )
-                    else
-                      AuthHeader(
-                        title: tr('مرحباً بعودتك', 'Bon retour parmi nous'),
-                        subtitle: tr('سجّل الدخول لمتابعة رحلتك التعليمية', 'Connecte-toi pour continuer ton parcours'),
-                      ),
-                    if (registerMode && freeSignup) ...[
-                      const FreePlanStrip(),
-                      const SizedBox(height: 14),
-                      const RegisterCard(
-                        key: ValueKey('register-free'),
-                        free: true,
-                      ),
-                      // Approved student reviews, right under the free signup.
-                      const StudentReviews(),
-                    ] else if (registerMode)
-                      const RegisterCard(key: ValueKey('register'))
-                    else
-                      const LoginCard(key: ValueKey('login')),
-                    const SizedBox(height: 17),
-                    AuthSwitchLine(
-                      question: registerMode
-                          ? tr('لديك حساب بالفعل؟', 'Tu as déjà un compte ?')
-                          : tr('ليس لديك حساب؟', 'Tu n’as pas de compte ?'),
-                      action: registerMode ? tr('تسجيل الدخول', 'Se connecter') : tr('أنشئ حساباً', 'Créer un compte'),
-                      onTap: () => setMode(!registerMode),
-                    ),
-                    // The free signup card is for the login page only.
-                    if (!registerMode) ...[
+    return LanguageOverlay(
+      child: Scaffold(
+        backgroundColor: Eps.bg,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: Stack(
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(22, 0, 22, 57),
+                    children: [
+                      if (registerMode && freeSignup)
+                        AuthHeader(
+                          title: tr(
+                            'أنشئ حساباً مجانياً',
+                            'Crée un compte gratuit',
+                          ),
+                          subtitle: tr(
+                            'معلوماتك فقط، وابدأ فوراً',
+                            'Quelques informations, et c’est parti',
+                          ),
+                          compact: true,
+                        )
+                      else if (registerMode)
+                        AuthHeader(
+                          title: tr('أنشئ حسابك', 'Crée ton compte'),
+                          subtitle: tr(
+                            'معلوماتك، ثم اختر قسمك وموادك وادفع',
+                            'Tes informations, puis choisis ta section, tes matières et paie',
+                          ),
+                          compact: true,
+                        )
+                      else
+                        AuthHeader(
+                          title: tr('مرحباً بعودتك', 'Bon retour parmi nous'),
+                          subtitle: tr(
+                            'سجّل الدخول لمتابعة رحلتك التعليمية',
+                            'Connecte-toi pour continuer ton parcours',
+                          ),
+                        ),
+                      if (registerMode && freeSignup) ...[
+                        const FreePlanStrip(),
+                        const SizedBox(height: 14),
+                        const RegisterCard(
+                          key: ValueKey('register-free'),
+                          free: true,
+                        ),
+                        // Approved student reviews, right under the free signup.
+                        const StudentReviews(),
+                      ] else if (registerMode)
+                        const RegisterCard(key: ValueKey('register'))
+                      else
+                        const LoginCard(key: ValueKey('login')),
                       const SizedBox(height: 17),
-                      AuthFreeCard(onCreate: () => setMode(true, free: true)),
-                      const StudentReviews(),
+                      AuthSwitchLine(
+                        question: registerMode
+                            ? tr('لديك حساب بالفعل؟', 'Tu as déjà un compte ?')
+                            : tr('ليس لديك حساب؟', 'Tu n’as pas de compte ?'),
+                        action: registerMode
+                            ? tr('تسجيل الدخول', 'Se connecter')
+                            : tr('أنشئ حساباً', 'Créer un compte'),
+                        onTap: () => setMode(!registerMode),
+                      ),
+                      // The free signup card is for the login page only.
+                      if (!registerMode) ...[
+                        const SizedBox(height: 17),
+                        AuthFreeCard(onCreate: () => setMode(true, free: true)),
+                        const StudentReviews(),
+                      ],
                     ],
-                  ],
-                ),
-                if (registerMode)
-                  Positioned(
-                    top: 17,
-                    left: 18,
-                    child: AuthBackButton(onTap: () => setMode(false)),
                   ),
-              ],
+                  if (registerMode)
+                    Positioned(
+                      top: 17,
+                      left: 18,
+                      child: AuthBackButton(onTap: () => setMode(false)),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -502,7 +518,10 @@ class _EpsPasswordFieldState extends State<EpsPasswordField> {
           obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           color: const Color(0xFF8C95A7),
           size: 18,
-          semanticLabel: tr('إظهار أو إخفاء كلمة المرور', 'Afficher ou masquer le mot de passe'),
+          semanticLabel: tr(
+            'إظهار أو إخفاء كلمة المرور',
+            'Afficher ou masquer le mot de passe',
+          ),
         ),
       ),
     );
@@ -597,7 +616,10 @@ class _LoginCardState extends State<LoginCard> {
           controller: phoneController,
           textInputAction: TextInputAction.next,
           errorText: submitted && phoneInvalid
-              ? tr('أدخل رقم هاتف صحيحاً من 8 أرقام', 'Saisis un numéro valide à 8 chiffres')
+              ? tr(
+                  'أدخل رقم هاتف صحيحاً من 8 أرقام',
+                  'Saisis un numéro valide à 8 chiffres',
+                )
               : null,
         ),
         AuthLabel(
@@ -623,7 +645,10 @@ class _LoginCardState extends State<LoginCard> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => submit(),
           errorText: submitted && passwordInvalid
-              ? tr('كلمة المرور مطلوبة (6 أحرف على الأقل)', 'Mot de passe requis (au moins 6 caractères)')
+              ? tr(
+                  'كلمة المرور مطلوبة (6 أحرف على الأقل)',
+                  'Mot de passe requis (au moins 6 caractères)',
+                )
               : null,
         ),
         if (error != null) AuthErrorText(error!),
@@ -795,7 +820,10 @@ class FreePlanStrip extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tr('البث المباشر المجاني • ملفات PDF مختارة', 'Diffusion en direct gratuite • PDF sélectionnés'),
+                  tr(
+                    'البث المباشر المجاني • ملفات PDF مختارة',
+                    'Diffusion en direct gratuite • PDF sélectionnés',
+                  ),
                   style: TextStyle(fontSize: 9, color: Eps.ink),
                 ),
               ],
@@ -891,6 +919,7 @@ class _RegisterCardState extends State<RegisterCard> {
     final name = nameController.text.trim();
     return name.isEmpty || nameHasDigits(name);
   }
+
   bool get phoneInvalid => phoneController.text.trim().length != 8;
   bool get passwordInvalid => passwordController.text.length < 6;
   bool get confirmInvalid =>
@@ -908,7 +937,12 @@ class _RegisterCardState extends State<RegisterCard> {
       return;
     }
     if (widget.free && (facultyName == null || courseId == null)) {
-      setState(() => error = tr('اختر الكلية والقسم أولاً.', 'Choisis d’abord la faculté et la section.'));
+      setState(
+        () => error = tr(
+          'اختر الكلية والقسم أولاً.',
+          'Choisis d’abord la faculté et la section.',
+        ),
+      );
       return;
     }
     setState(() => sending = true);
@@ -962,7 +996,10 @@ class _RegisterCardState extends State<RegisterCard> {
         setState(
           () => error =
               store.lastError ??
-              tr('تم إنشاء الحساب، لكن تعذر الدخول. جرّب تسجيل الدخول بالرقم وكلمة المرور.', 'Compte créé, mais connexion impossible. Essaie de te connecter avec ton numéro et ton mot de passe.'),
+              tr(
+                'تم إنشاء الحساب، لكن تعذر الدخول. جرّب تسجيل الدخول بالرقم وكلمة المرور.',
+                'Compte créé, mais connexion impossible. Essaie de te connecter avec ton numéro et ton mot de passe.',
+              ),
         );
       }
     } on Object catch (e) {
@@ -989,8 +1026,11 @@ class _RegisterCardState extends State<RegisterCard> {
           inputFormatters: [nameInputFormatter],
           error: submitted && nameInvalid
               ? (nameHasDigits(nameController.text)
-                  ? tr('الاسم لا يجب أن يحتوي على أرقام', 'Le nom ne doit pas contenir de chiffres')
-                  : tr('الاسم الكامل مطلوب', 'Le nom complet est requis'))
+                    ? tr(
+                        'الاسم لا يجب أن يحتوي على أرقام',
+                        'Le nom ne doit pas contenir de chiffres',
+                      )
+                    : tr('الاسم الكامل مطلوب', 'Le nom complet est requis'))
               : null,
         ),
         AuthLabel(tr('رقم الهاتف', 'Numéro de téléphone'), top: 7),
@@ -999,7 +1039,10 @@ class _RegisterCardState extends State<RegisterCard> {
           height: 44,
           textInputAction: TextInputAction.next,
           errorText: phoneTaken
-              ? tr('هذا الرقم مسجل مسبقاً. سجّل الدخول بدلاً من ذلك.', 'Ce numéro est déjà enregistré. Connecte-toi plutôt.')
+              ? tr(
+                  'هذا الرقم مسجل مسبقاً. سجّل الدخول بدلاً من ذلك.',
+                  'Ce numéro est déjà enregistré. Connecte-toi plutôt.',
+                )
               : submitted && phoneInvalid
               ? tr('رقم الهاتف غير مكتمل', 'Numéro de téléphone incomplet')
               : null,
@@ -1010,7 +1053,9 @@ class _RegisterCardState extends State<RegisterCard> {
           height: 44,
           hint: tr('6 أحرف على الأقل', 'Au moins 6 caractères'),
           textInputAction: TextInputAction.next,
-          errorText: submitted && passwordInvalid ? tr('كلمة المرور قصيرة', 'Mot de passe trop court') : null,
+          errorText: submitted && passwordInvalid
+              ? tr('كلمة المرور قصيرة', 'Mot de passe trop court')
+              : null,
         ),
         AuthLabel(tr('تأكيد كلمة المرور', 'Confirmer le mot de passe'), top: 7),
         EpsPasswordField(
@@ -1020,7 +1065,10 @@ class _RegisterCardState extends State<RegisterCard> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => submit(),
           errorText: submitted && confirmInvalid
-              ? tr('كلمتا المرور غير متطابقتين', 'Les deux mots de passe ne correspondent pas')
+              ? tr(
+                  'كلمتا المرور غير متطابقتين',
+                  'Les deux mots de passe ne correspondent pas',
+                )
               : null,
         ),
         // Optional: a friend's code gives them and you a reward later.
@@ -1028,28 +1076,41 @@ class _RegisterCardState extends State<RegisterCard> {
           AuthLabel(tr('الكلية', 'Faculté'), top: 7),
           DropdownButtonFormField<String>(
             initialValue: facultyName,
-            decoration: InputDecoration(hintText: tr('اختر الكلية', 'Choisis la faculté')),
+            decoration: InputDecoration(
+              hintText: tr('اختر الكلية', 'Choisis la faculté'),
+            ),
             items: [
               for (final f in faculties)
                 DropdownMenuItem(value: f.name, child: Text(f.label)),
-              DropdownMenuItem(value: tr('أخرى', 'Autre'), child: Text(tr('أخرى', 'Autre'))),
+              DropdownMenuItem(
+                value: tr('أخرى', 'Autre'),
+                child: Text(tr('أخرى', 'Autre')),
+              ),
             ],
             onChanged: (v) => setState(() => facultyName = v),
           ),
           AuthLabel(tr('القسم', 'Section'), top: 7),
           DropdownButtonFormField<String>(
             initialValue: courseId,
-            decoration: InputDecoration(hintText: tr('اختر القسم', 'Choisis la section')),
+            decoration: InputDecoration(
+              hintText: tr('اختر القسم', 'Choisis la section'),
+            ),
             items: [
               for (final c in StoreScope.of(context).courses)
                 DropdownMenuItem(value: c.id, child: Text(c.title)),
-              DropdownMenuItem(value: 'other', child: Text(tr('أخرى', 'Autre'))),
+              DropdownMenuItem(
+                value: 'other',
+                child: Text(tr('أخرى', 'Autre')),
+              ),
             ],
             onChanged: (v) => setState(() => courseId = v),
           ),
         ],
         // Optional: a friend's code gives them and you a reward later.
-        AuthLabel(tr('كود الدعوة (اختياري)', 'Code d’invitation (facultatif)'), top: 7),
+        AuthLabel(
+          tr('كود الدعوة (اختياري)', 'Code d’invitation (facultatif)'),
+          top: 7,
+        ),
         AuthField(
           controller: referralController,
           height: 44,
@@ -1061,7 +1122,10 @@ class _RegisterCardState extends State<RegisterCard> {
         EpsPrimaryButton(
           label: widget.free
               ? tr('إنشاء الحساب المجاني', 'Créer mon compte gratuit')
-              : tr('التالي: اختيار القسم والمواد', 'Suivant : choix de la section et des matières'),
+              : tr(
+                  'التالي: اختيار القسم والمواد',
+                  'Suivant : choix de la section et des matières',
+                ),
           loading: sending,
           onPressed: submit,
         ),
@@ -1151,7 +1215,12 @@ class _SignupOtpScreenState extends State<SignupOtpScreen> {
 
   Future<void> verify() async {
     if (code.text.length != codeLength) {
-      setState(() => error = tr('أدخل رمز التحقق المكون من $codeLength أرقام.', 'Saisis le code de vérification à $codeLength chiffres.'));
+      setState(
+        () => error = tr(
+          'أدخل رمز التحقق المكون من $codeLength أرقام.',
+          'Saisis le code de vérification à $codeLength chiffres.',
+        ),
+      );
       return;
     }
     final store = StoreScope.of(context);
@@ -1189,16 +1258,28 @@ class _SignupOtpScreenState extends State<SignupOtpScreen> {
           messenger.showSnackBar(
             SnackBar(
               content: Text(
-                tr('تم إنشاء حسابك، لكن تعذر إرسال الوصل: ${friendlyApiError(e)}. أعد إرساله من حسابي.', 'Ton compte est créé, mais le reçu n’a pas pu être envoyé : ${friendlyApiError(e)}. Renvoie-le depuis mon compte.'),
+                tr(
+                  'تم إنشاء حسابك، لكن تعذر إرسال الوصل: ${friendlyApiError(e)}. أعد إرساله من حسابي.',
+                  'Ton compte est créé, mais le reçu n’a pas pu être envoyé : ${friendlyApiError(e)}. Renvoie-le depuis mon compte.',
+                ),
               ),
             ),
           );
         }
       } else {
-        setState(() => error = store.lastError ?? tr('تعذر تسجيل الدخول.', 'Connexion impossible.'));
+        setState(
+          () => error =
+              store.lastError ??
+              tr('تعذر تسجيل الدخول.', 'Connexion impossible.'),
+        );
       }
     } on Object catch (e) {
-      setState(() => error = tr('رمز التحقق غير صحيح. ${friendlyApiError(e)}', 'Code de vérification incorrect. ${friendlyApiError(e)}'));
+      setState(
+        () => error = tr(
+          'رمز التحقق غير صحيح. ${friendlyApiError(e)}',
+          'Code de vérification incorrect. ${friendlyApiError(e)}',
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => sending = false);
@@ -1243,7 +1324,10 @@ class _SignupOtpScreenState extends State<SignupOtpScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  tr('أرسلنا رمزاً من $codeLength أرقام إلى', 'Nous avons envoyé un code à $codeLength chiffres au'),
+                  tr(
+                    'أرسلنا رمزاً من $codeLength أرقام إلى',
+                    'Nous avons envoyé un code à $codeLength chiffres au',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.8),
                 ),
@@ -1339,7 +1423,10 @@ class _SignupOtpScreenState extends State<SignupOtpScreen> {
                     ),
                     if (seconds > 0)
                       Text(
-                        tr('إعادة الإرسال خلال 00:${seconds.toString().padLeft(2, '0')}', 'Renvoyer dans 00:${seconds.toString().padLeft(2, '0')}'),
+                        tr(
+                          'إعادة الإرسال خلال 00:${seconds.toString().padLeft(2, '0')}',
+                          'Renvoyer dans 00:${seconds.toString().padLeft(2, '0')}',
+                        ),
                         style: const TextStyle(
                           fontSize: 9,
                           color: Color(0xFF8992A3),

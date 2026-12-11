@@ -142,7 +142,8 @@ class _RegistrationCard extends StatelessWidget {
     final s = student;
     // The account's own proof first, then the receipts of the requests.
     final shown = <String>[
-      if ((s.paymentProofPath ?? '').trim().isNotEmpty) s.paymentProofPath!.trim(),
+      if ((s.paymentProofPath ?? '').trim().isNotEmpty)
+        s.paymentProofPath!.trim(),
       for (final r in receipts)
         if (r != (s.paymentProofPath ?? '').trim()) r,
     ];
@@ -317,7 +318,10 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
               children: [
                 pw.Text(
                   'Epsilon Education',
-                  style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
+                  style: pw.TextStyle(
+                    fontSize: 20,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
                 ),
                 if (logo != null)
                   pw.Image(logo, height: 50, width: 50)
@@ -347,14 +351,8 @@ Future<void> downloadRegistrationPdf(BuildContext context, AppUser s) async {
               'رقم الهاتف: ${s.phone}',
               style: const pw.TextStyle(fontSize: 12),
             ),
-            pw.Text(
-              'القسم: $course',
-              style: const pw.TextStyle(fontSize: 12),
-            ),
-            pw.Text(
-              'الحالة: $status',
-              style: const pw.TextStyle(fontSize: 12),
-            ),
+            pw.Text('القسم: $course', style: const pw.TextStyle(fontSize: 12)),
+            pw.Text('الحالة: $status', style: const pw.TextStyle(fontSize: 12)),
             pw.SizedBox(height: 10),
 
             // Subscription Information

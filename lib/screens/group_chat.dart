@@ -1,4 +1,5 @@
 part of '../main.dart';
+
 const _reactionEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 /// Generate a short ID for a user (e.g., "ST#A2F5")
@@ -157,7 +158,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         ? m.body
         : (m.imageUrl.isNotEmpty
               ? tr(tr('صورة', 'Photo'), 'Photo')
-              : (m.videoUrl.isNotEmpty ? tr(tr('فيديو', 'Vidéo'), 'Vidéo') : tr(tr('رسالة صوتية', 'Message vocal'), 'Message vocal')));
+              : (m.videoUrl.isNotEmpty
+                    ? tr(tr('فيديو', 'Vidéo'), 'Vidéo')
+                    : tr(tr('رسالة صوتية', 'Message vocal'), 'Message vocal')));
     return GestureDetector(
       onTap: () => showDialog<void>(
         context: context,
@@ -183,7 +186,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tr(tr('رسالة مثبتة • ${m.senderName} (${_generateShortUserId(m.senderId)})', 'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})'), 'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})'),
+                    tr(
+                      tr(
+                        'رسالة مثبتة • ${m.senderName} (${_generateShortUserId(m.senderId)})',
+                        'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})',
+                      ),
+                      'Message épinglé • ${m.senderName} (${_generateShortUserId(m.senderId)})',
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       color: _accent,
@@ -268,47 +277,47 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         maxChildSize: 0.95,
         expand: false,
         builder: (_, scrollController) => SafeArea(
-        child: SingleChildScrollView(
-          controller: scrollController,
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Color(0xFFE6EBF2),
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            controller: scrollController,
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Color(0xFFE6EBF2),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: 18),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                itemCount: options.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 14,
-                  crossAxisSpacing: 4,
-                  childAspectRatio: 0.8,
+                SizedBox(height: 18),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  itemCount: options.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 4,
+                    childAspectRatio: 0.8,
+                  ),
+                  itemBuilder: (_, i) => _attachTile(c, options[i]),
                 ),
-                itemBuilder: (_, i) => _attachTile(c, options[i]),
-              ),
-              SizedBox(height: 12),
-              _RecentMediaStrip(
-                onPick: (bytes, name) {
-                  Navigator.pop(c);
-                  sendPickedImage(bytes, name);
-                },
-              ),
-            ],
+                SizedBox(height: 12),
+                _RecentMediaStrip(
+                  onPick: (bytes, name) {
+                    Navigator.pop(c);
+                    sendPickedImage(bytes, name);
+                  },
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -351,7 +360,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   /// Sends a picked photo; the limit is 7 MB, as for the other photos.
   Future<void> sendPickedImage(Uint8List bytes, String name) async {
     if (bytes.length > 7 * 1024 * 1024) {
-      setState(() => error = tr('الصورة أكبر من 7 ميغابايت.', 'L’image dépasse 7 Mo.'));
+      setState(
+        () => error = tr('الصورة أكبر من 7 ميغابايت.', 'L’image dépasse 7 Mo.'),
+      );
       return;
     }
     await send(image: bytes, imageName: name);
@@ -364,7 +375,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         // On web, use file picker for image
         await pickFromGallery();
       } else {
-        final picked = await ImagePicker().pickImage(source: ImageSource.camera);
+        final picked = await ImagePicker().pickImage(
+          source: ImageSource.camera,
+        );
         if (picked == null) return;
         await sendPickedImage(await picked.readAsBytes(), picked.name);
       }
@@ -383,7 +396,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         final bytes = NativeFilePicker.webFiles[picked.path] ?? Uint8List(0);
         if (bytes.isEmpty) return;
         final lower = picked.name.toLowerCase();
-        final isVideo = ['.mp4', '.mov', '.mkv', '.m4v', '.3gp'].any(lower.endsWith);
+        final isVideo = [
+          '.mp4',
+          '.mov',
+          '.mkv',
+          '.m4v',
+          '.3gp',
+        ].any(lower.endsWith);
         if (isVideo) {
           await pickVideo(ImageSource.gallery, preset: null);
         } else {
@@ -393,7 +412,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         final picked = await ImagePicker().pickMedia();
         if (picked == null) return;
         final lower = picked.name.toLowerCase();
-        final isVideo = (picked.mimeType ?? '').startsWith('video/') ||
+        final isVideo =
+            (picked.mimeType ?? '').startsWith('video/') ||
             ['.mp4', '.mov', '.m4v', '.3gp'].any(lower.endsWith);
         if (isVideo) {
           await pickVideo(ImageSource.gallery, preset: picked);
@@ -416,12 +436,22 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
   /// Sends the phone's current position as a map link.
   Future<void> shareLocation() async {
     if (kIsWeb) {
-      setState(() => error = tr('خدمة الموقع غير متاحة على الويب.', 'La localisation n\'est pas disponible sur le web.'));
+      setState(
+        () => error = tr(
+          'خدمة الموقع غير متاحة على الويب.',
+          'La localisation n\'est pas disponible sur le web.',
+        ),
+      );
       return;
     }
     try {
       if (!await geo.Geolocator.isLocationServiceEnabled()) {
-        setState(() => error = tr('فعّل خدمة الموقع في جهازك.', 'Active la localisation sur ton téléphone.'));
+        setState(
+          () => error = tr(
+            'فعّل خدمة الموقع في جهازك.',
+            'Active la localisation sur ton téléphone.',
+          ),
+        );
         return;
       }
       var perm = await geo.Geolocator.checkPermission();
@@ -430,15 +460,27 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       }
       if (perm == geo.LocationPermission.denied ||
           perm == geo.LocationPermission.deniedForever) {
-        setState(() => error = tr('اسمح للتطبيق بالوصول إلى موقعك من الإعدادات.', 'Autorise la localisation dans les réglages.'));
+        setState(
+          () => error = tr(
+            'اسمح للتطبيق بالوصول إلى موقعك من الإعدادات.',
+            'Autorise la localisation dans les réglages.',
+          ),
+        );
         return;
       }
       final pos = await geo.Geolocator.getCurrentPosition(
-        locationSettings: geo.LocationSettings(accuracy: geo.LocationAccuracy.high),
+        locationSettings: geo.LocationSettings(
+          accuracy: geo.LocationAccuracy.high,
+        ),
       );
       final lat = pos.latitude.toStringAsFixed(6);
       final lng = pos.longitude.toStringAsFixed(6);
-      await sendLine(tr('📍 موقعي: https://maps.google.com/?q=$lat,$lng', '📍 Ma position : https://maps.google.com/?q=$lat,$lng'));
+      await sendLine(
+        tr(
+          '📍 موقعي: https://maps.google.com/?q=$lat,$lng',
+          '📍 Ma position : https://maps.google.com/?q=$lat,$lng',
+        ),
+      );
     } on Object catch (e) {
       if (mounted) setState(() => error = friendlyApiError(e));
     }
@@ -449,7 +491,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     if (kIsWeb) return;
     try {
       if (!await fc.FlutterContacts.requestPermission(readonly: true)) {
-        setState(() => error = tr('اسمح للتطبيق بالوصول إلى جهات الاتصال.', 'Autorise l’accès aux contacts.'));
+        setState(
+          () => error = tr(
+            'اسمح للتطبيق بالوصول إلى جهات الاتصال.',
+            'Autorise l’accès aux contacts.',
+          ),
+        );
         return;
       }
       final all = await fc.FlutterContacts.getContacts(withProperties: true);
@@ -491,7 +538,11 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
               SizedBox(height: 12),
               OutlinedButton.icon(
                 icon: Icon(Icons.calendar_today_rounded, size: 18),
-                label: Text(date == null ? tr('اختر التاريخ', 'Choisir la date') : _chatDateLabel(date!)),
+                label: Text(
+                  date == null
+                      ? tr('اختر التاريخ', 'Choisir la date')
+                      : _chatDateLabel(date!),
+                ),
                 onPressed: () async {
                   final d = await showDatePicker(
                     context: context,
@@ -532,7 +583,15 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final user = me;
     if (g0 == null || user == null) return;
     if (kIsWeb) {
-      setState(() => error = tr(tr('رفع الفيديو متاح في التطبيق على الهاتف.', 'L’envoi de vidéos est disponible dans l’application sur téléphone.'), 'L’envoi de vidéos est disponible dans l’application sur téléphone.'));
+      setState(
+        () => error = tr(
+          tr(
+            'رفع الفيديو متاح في التطبيق على الهاتف.',
+            'L’envoi de vidéos est disponible dans l’application sur téléphone.',
+          ),
+          'L’envoi de vidéos est disponible dans l’application sur téléphone.',
+        ),
+      );
       return;
     }
     try {
@@ -540,7 +599,15 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       if (picked == null) return;
       final bytes = await picked.readAsBytes();
       if (bytes.length > 50 * 1024 * 1024) {
-        setState(() => error = tr(tr('الفيديو أكبر من 50 ميغابايت. سجّله بجودة أقل.', 'La vidéo dépasse 50 Mo. Enregistre-la en qualité inférieure.'), 'La vidéo dépasse 50 Mo. Enregistre-la en qualité inférieure.'));
+        setState(
+          () => error = tr(
+            tr(
+              'الفيديو أكبر من 50 ميغابايت. سجّله بجودة أقل.',
+              'La vidéo dépasse 50 Mo. Enregistre-la en qualité inférieure.',
+            ),
+            'La vidéo dépasse 50 Mo. Enregistre-la en qualité inférieure.',
+          ),
+        );
         return;
       }
       final ext = picked.name.contains('.')
@@ -611,7 +678,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        tr('متبقي $days ${days == 1 ? 'يوم' : 'أيام'} • جدّد اشتراكك لكي لا تفقد الخدمة', 'Il reste $days ${days == 1 ? 'jour' : 'jours'} • renouvelle ton abonnement pour ne pas perdre le service'),
+        tr(
+          'متبقي $days ${days == 1 ? 'يوم' : 'أيام'} • جدّد اشتراكك لكي لا تفقد الخدمة',
+          'Il reste $days ${days == 1 ? 'jour' : 'jours'} • renouvelle ton abonnement pour ne pas perdre le service',
+        ),
         style: TextStyle(
           color: Color(0xFF3A2A00),
           fontSize: 10,
@@ -623,14 +693,34 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
 
   void pickLook() {
     if (ChatLook.all.length == 1) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(tr(tr('كل المحادثات بلون واحد.', 'Toutes les conversations ont une seule couleur.'), 'Toutes les conversations ont une seule couleur.'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              tr(
+                'كل المحادثات بلون واحد.',
+                'Toutes les conversations ont une seule couleur.',
+              ),
+              'Toutes les conversations ont une seule couleur.',
+            ),
+          ),
+        ),
+      );
       return;
     }
     if (!isStaff) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr(tr('الأستاذ هو من يختار لون المحادثة.', 'L’enseignant choisit la couleur de la conversation.'), 'L’enseignant choisit la couleur de la conversation.'))),
+        SnackBar(
+          content: Text(
+            tr(
+              tr(
+                'الأستاذ هو من يختار لون المحادثة.',
+                'L’enseignant choisit la couleur de la conversation.',
+              ),
+              'L’enseignant choisit la couleur de la conversation.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -694,7 +784,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             Padding(
               padding: EdgeInsets.fromLTRB(4, 4, 4, 10),
               child: Text(
-                tr(tr('أفراد المجموعة (${members.length})', 'Membres du groupe (${members.length})'), 'Membres du groupe (${members.length})'),
+                tr(
+                  tr(
+                    'أفراد المجموعة (${members.length})',
+                    'Membres du groupe (${members.length})',
+                  ),
+                  'Membres du groupe (${members.length})',
+                ),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -706,7 +802,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
               Padding(
                 padding: EdgeInsets.all(12),
                 child: Text(
-                  tr(tr('لا يوجد طلاب مشتركون بعد.', 'Aucun étudiant inscrit pour le moment.'), 'Aucun étudiant inscrit pour le moment.'),
+                  tr(
+                    tr(
+                      'لا يوجد طلاب مشتركون بعد.',
+                      'Aucun étudiant inscrit pour le moment.',
+                    ),
+                    'Aucun étudiant inscrit pour le moment.',
+                  ),
                   style: TextStyle(color: _muted),
                 ),
               ),
@@ -776,7 +878,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       if (mounted) {
         setState(() {
           loading = false;
-          error = tr(tr('تعذر فتح المجموعة: ${friendlyApiError(e)}', 'Impossible d’ouvrir le groupe : ${friendlyApiError(e)}'), 'Impossible d’ouvrir le groupe : ${friendlyApiError(e)}');
+          error = tr(
+            tr(
+              'تعذر فتح المجموعة: ${friendlyApiError(e)}',
+              'Impossible d’ouvrir le groupe : ${friendlyApiError(e)}',
+            ),
+            'Impossible d’ouvrir le groupe : ${friendlyApiError(e)}',
+          );
         });
       }
     }
@@ -828,7 +936,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     } on Object catch (e) {
       if (mounted)
         setState(
-          () => error = tr(tr('تعذر تحميل الرسائل الأقدم: ${friendlyApiError(e)}', 'Impossible de charger les anciens messages : ${friendlyApiError(e)}'), 'Impossible de charger les anciens messages : ${friendlyApiError(e)}'),
+          () => error = tr(
+            tr(
+              'تعذر تحميل الرسائل الأقدم: ${friendlyApiError(e)}',
+              'Impossible de charger les anciens messages : ${friendlyApiError(e)}',
+            ),
+            'Impossible de charger les anciens messages : ${friendlyApiError(e)}',
+          ),
         );
     } finally {
       loadingOlder = false;
@@ -962,7 +1076,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                       controller: options[i],
                       style: TextStyle(color: Colors.white),
                       decoration: InputDecoration(
-                        hintText: tr(tr('الخيار ${i + 1}', 'Option ${i + 1}'), 'Option ${i + 1}'),
+                        hintText: tr(
+                          tr('الخيار ${i + 1}', 'Option ${i + 1}'),
+                          'Option ${i + 1}',
+                        ),
                         hintStyle: TextStyle(color: _muted),
                       ),
                     ),
@@ -972,7 +1089,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     onPressed: () =>
                         setSheet(() => options.add(TextEditingController())),
                     icon: Icon(Icons.add_rounded, color: _accent),
-                    label: Text(tr(tr('إضافة خيار', 'Ajouter une option'), 'Ajouter une option'), style: TextStyle(color: _accent)),
+                    label: Text(
+                      tr(
+                        tr('إضافة خيار', 'Ajouter une option'),
+                        'Ajouter une option',
+                      ),
+                      style: TextStyle(color: _accent),
+                    ),
                   ),
                 SizedBox(height: 8),
                 FilledButton(
@@ -984,7 +1107,15 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     if (q.isEmpty || list.length < 2) {
                       ScaffoldMessenger.of(c).showSnackBar(
                         SnackBar(
-                          content: Text(tr(tr('اكتب السؤال وخيارين على الأقل', 'Écris la question et au moins deux options'), 'Écris la question et au moins deux options')),
+                          content: Text(
+                            tr(
+                              tr(
+                                'اكتب السؤال وخيارين على الأقل',
+                                'Écris la question et au moins deux options',
+                              ),
+                              'Écris la question et au moins deux options',
+                            ),
+                          ),
                         ),
                       );
                       return;
@@ -992,7 +1123,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     Navigator.pop(c);
                     sendPoll(q, list);
                   },
-                  child: Text(tr(tr('إرسال الاستطلاع', 'Envoyer le sondage'), 'Envoyer le sondage')),
+                  child: Text(
+                    tr(
+                      tr('إرسال الاستطلاع', 'Envoyer le sondage'),
+                      'Envoyer le sondage',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1043,7 +1179,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(tr(tr('تعديل الرسالة', 'Modifier le message'), 'Modifier le message')),
+        title: Text(
+          tr(tr('تعديل الرسالة', 'Modifier le message'), 'Modifier le message'),
+        ),
         content: TextField(
           controller: controller,
           maxLines: 4,
@@ -1074,8 +1212,21 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(tr(tr('حذف الرسالة؟', 'Supprimer le message ?'), 'Supprimer le message ?')),
-        content: Text(tr(tr('ستُحذف للجميع ولا يمكن استرجاعها.', 'Il sera supprimé pour tout le monde, sans possibilité de le récupérer.'), 'Il sera supprimé pour tout le monde, sans possibilité de le récupérer.')),
+        title: Text(
+          tr(
+            tr('حذف الرسالة؟', 'Supprimer le message ?'),
+            'Supprimer le message ?',
+          ),
+        ),
+        content: Text(
+          tr(
+            tr(
+              'ستُحذف للجميع ولا يمكن استرجاعها.',
+              'Il sera supprimé pour tout le monde, sans possibilité de le récupérer.',
+            ),
+            'Il sera supprimé pour tout le monde, sans possibilité de le récupérer.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
@@ -1083,7 +1234,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(tr(tr('حذف', 'Supprimer'), 'Supprimer'), style: TextStyle(color: Colors.red)),
+            child: Text(
+              tr(tr('حذف', 'Supprimer'), 'Supprimer'),
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -1127,7 +1281,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     removeMessage(m);
                   },
                   icon: Icon(Icons.delete_outline_rounded, color: Colors.red),
-                  label: Text(tr(tr('حذف', 'Supprimer'), 'Supprimer'), style: TextStyle(color: Colors.red)),
+                  label: Text(
+                    tr(tr('حذف', 'Supprimer'), 'Supprimer'),
+                    style: TextStyle(color: Colors.red),
+                  ),
                 ),
               TextButton.icon(
                 onPressed: () {
@@ -1149,7 +1306,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                         : Icons.push_pin_rounded,
                   ),
                   label: Text(
-                    group?.pinnedId == m.id ? tr(tr('إلغاء التثبيت', 'Désépingler'), 'Désépingler') : tr(tr('تثبيت', 'Épingler'), 'Épingler'),
+                    group?.pinnedId == m.id
+                        ? tr(tr('إلغاء التثبيت', 'Désépingler'), 'Désépingler')
+                        : tr(tr('تثبيت', 'Épingler'), 'Épingler'),
                   ),
                 ),
               for (final e in _reactionEmojis)
@@ -1188,13 +1347,27 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
     final user = me;
     if (g == null || user == null) return;
     if (kIsWeb) {
-      setState(() => error = tr(tr('التسجيل الصوتي متاح في التطبيق على الهاتف.', 'L’enregistrement vocal est disponible dans l’application sur téléphone.'), 'L’enregistrement vocal est disponible dans l’application sur téléphone.'));
+      setState(
+        () => error = tr(
+          tr(
+            'التسجيل الصوتي متاح في التطبيق على الهاتف.',
+            'L’enregistrement vocal est disponible dans l’application sur téléphone.',
+          ),
+          'L’enregistrement vocal est disponible dans l’application sur téléphone.',
+        ),
+      );
       return;
     }
     try {
       if (!await recorder.hasPermission()) {
         setState(
-          () => error = tr(tr('اسمح للتطبيق باستخدام الميكروفون من الإعدادات.', 'Autorise l’application à utiliser le micro dans les réglages.'), 'Autorise l’application à utiliser le micro dans les réglages.'),
+          () => error = tr(
+            tr(
+              'اسمح للتطبيق باستخدام الميكروفون من الإعدادات.',
+              'Autorise l’application à utiliser le micro dans les réglages.',
+            ),
+            'Autorise l’application à utiliser le micro dans les réglages.',
+          ),
         );
         return;
       }
@@ -1287,7 +1460,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       if (path == null) return;
       final bytes = await File(path).readAsBytes();
       if (bytes.length > 7 * 1024 * 1024) {
-        setState(() => error = tr(tr('التسجيل طويل جداً.', 'L’enregistrement est trop long.'), 'L’enregistrement est trop long.'));
+        setState(
+          () => error = tr(
+            tr('التسجيل طويل جداً.', 'L’enregistrement est trop long.'),
+            'L’enregistrement est trop long.',
+          ),
+        );
         return;
       }
       setState(() => sending = true);
@@ -1327,7 +1505,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
       child: Row(
         children: [
           IconButton(
-            tooltip: tr(tr('إلغاء التسجيل', 'Annuler l’enregistrement'), 'Annuler l’enregistrement'),
+            tooltip: tr(
+              tr('إلغاء التسجيل', 'Annuler l’enregistrement'),
+              'Annuler l’enregistrement',
+            ),
             icon: Icon(Icons.delete_outline_rounded, color: Color(0xFFE53935)),
             onPressed: cancelRecording,
           ),
@@ -1350,7 +1531,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
             ),
           ),
           IconButton(
-            tooltip: paused ? tr(tr('متابعة التسجيل', 'Reprendre l’enregistrement'), 'Reprendre l’enregistrement') : tr(tr('إيقاف مؤقت', 'Pause'), 'Pause'),
+            tooltip: paused
+                ? tr(
+                    tr('متابعة التسجيل', 'Reprendre l’enregistrement'),
+                    'Reprendre l’enregistrement',
+                  )
+                : tr(tr('إيقاف مؤقت', 'Pause'), 'Pause'),
             icon: Icon(
               paused ? Icons.mic_rounded : Icons.pause_rounded,
               color: chatLook.value.text,
@@ -1480,7 +1666,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         NativeFilePicker.webFiles[picked.path] ??
         await File(picked.path).readAsBytes();
     if (bytes.length > 25 * 1024 * 1024) {
-      setState(() => error = tr(tr('الملف أكبر من 25 ميغابايت.', 'Le fichier dépasse 25 Mo.'), 'Le fichier dépasse 25 Mo.'));
+      setState(
+        () => error = tr(
+          tr('الملف أكبر من 25 ميغابايت.', 'Le fichier dépasse 25 Mo.'),
+          'Le fichier dépasse 25 Mo.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -1512,7 +1703,12 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
         NativeFilePicker.webFiles[picked.path] ??
         await File(picked.path).readAsBytes();
     if (bytes.length > 7 * 1024 * 1024) {
-      setState(() => error = tr(tr('الصورة أكبر من 7 ميغابايت.', 'L’image dépasse 7 Mo.'), 'L’image dépasse 7 Mo.'));
+      setState(
+        () => error = tr(
+          tr('الصورة أكبر من 7 ميغابايت.', 'L’image dépasse 7 Mo.'),
+          'L’image dépasse 7 Mo.',
+        ),
+      );
       return;
     }
     await send(image: bytes, imageName: picked.name);
@@ -1599,7 +1795,9 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                           Text(
                             [
                               if (online > 0) '$online متصل',
-                              locked ? 'مقفلة • الأستاذ يتكلم' : 'مفتوحة للأسئلة',
+                              locked
+                                  ? 'مقفلة • الأستاذ يتكلم'
+                                  : 'مفتوحة للأسئلة',
                             ].join(' • '),
                             style: TextStyle(color: _muted, fontSize: 12),
                           ),
@@ -1610,7 +1808,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   ),
                   PopupMenuButton<String>(
                     tooltip: tr(tr('خيارات', 'Options'), 'Options'),
-                    icon: Icon(Icons.more_vert_rounded, color: chatLook.value.text),
+                    icon: Icon(
+                      Icons.more_vert_rounded,
+                      color: chatLook.value.text,
+                    ),
                     onSelected: (v) {
                       if (v == 'look') pickLook();
                       if (v == 'lock') toggleLock();
@@ -1619,16 +1820,36 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                     itemBuilder: (_) => [
                       PopupMenuItem(
                         value: 'info',
-                        child: Text(tr(tr('معلومات المجموعة', 'Infos du groupe'), 'Infos du groupe')),
+                        child: Text(
+                          tr(
+                            tr('معلومات المجموعة', 'Infos du groupe'),
+                            'Infos du groupe',
+                          ),
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'look',
-                        child: Text(tr(tr('شكل المحادثة', 'Apparence de la conversation'), 'Apparence de la conversation')),
+                        child: Text(
+                          tr(
+                            tr('شكل المحادثة', 'Apparence de la conversation'),
+                            'Apparence de la conversation',
+                          ),
+                        ),
                       ),
                       if (isStaff)
                         PopupMenuItem(
                           value: 'lock',
-                          child: Text(locked ? tr(tr('فتح المجموعة', 'Ouvrir le groupe'), 'Ouvrir le groupe') : tr(tr('قفل المجموعة', 'Fermer le groupe'), 'Fermer le groupe')),
+                          child: Text(
+                            locked
+                                ? tr(
+                                    tr('فتح المجموعة', 'Ouvrir le groupe'),
+                                    'Ouvrir le groupe',
+                                  )
+                                : tr(
+                                    tr('قفل المجموعة', 'Fermer le groupe'),
+                                    'Fermer le groupe',
+                                  ),
+                          ),
                         ),
                     ],
                   ),
@@ -1642,7 +1863,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   child: Padding(
                     padding: EdgeInsets.all(24),
                     child: Text(
-                      tr(tr('هذه المجموعة للمشتركين في المادة. اشترك فيها لفتحها وطرح أسئلتك.', 'Ce groupe est réservé aux abonnés de la matière. Abonne-toi pour y accéder et poser tes questions.'), 'Ce groupe est réservé aux abonnés de la matière. Abonne-toi pour y accéder et poser tes questions.'),
+                      tr(
+                        tr(
+                          'هذه المجموعة للمشتركين في المادة. اشترك فيها لفتحها وطرح أسئلتك.',
+                          'Ce groupe est réservé aux abonnés de la matière. Abonne-toi pour y accéder et poser tes questions.',
+                        ),
+                        'Ce groupe est réservé aux abonnés de la matière. Abonne-toi pour y accéder et poser tes questions.',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,
@@ -1665,7 +1892,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                       Image.asset(
                         'assets/chat/chat_wall.jpg',
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stack) => SizedBox.shrink(),
+                        errorBuilder: (context, error, stack) =>
+                            SizedBox.shrink(),
                       ),
                     ListView.builder(
                       controller: scroll,
@@ -1698,8 +1926,17 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                                     ),
                               label: Text(
                                 loadingOlder
-                                    ? tr(tr('جارٍ التحميل...', 'Chargement...'), 'Chargement...')
-                                    : tr(tr('تحميل رسائل أقدم', 'Charger les anciens messages'), 'Charger les anciens messages'),
+                                    ? tr(
+                                        tr('جارٍ التحميل...', 'Chargement...'),
+                                        'Chargement...',
+                                      )
+                                    : tr(
+                                        tr(
+                                          'تحميل رسائل أقدم',
+                                          'Charger les anciens messages',
+                                        ),
+                                        'Charger les anciens messages',
+                                      ),
                                 style: TextStyle(fontSize: 11, color: _accent),
                               ),
                             ),
@@ -1779,7 +2016,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                                 ? replyingTo!.body
                                 : (replyingTo!.imageUrl.isNotEmpty
                                       ? tr(tr('صورة', 'Photo'), 'Photo')
-                                      : tr(tr('رسالة صوتية', 'Message vocal'), 'Message vocal')),
+                                      : tr(
+                                          tr('رسالة صوتية', 'Message vocal'),
+                                          'Message vocal',
+                                        )),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: _muted, fontSize: 12),
@@ -1804,7 +2044,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  tr(tr('المجموعة مقفلة الآن. سيفتحها الأستاذ لتطرح أسئلتك.', 'Le groupe est fermé pour le moment. L’enseignant le rouvrira pour que tu poses tes questions.'), 'Le groupe est fermé pour le moment. L’enseignant le rouvrira pour que tu poses tes questions.'),
+                  tr(
+                    tr(
+                      'المجموعة مقفلة الآن. سيفتحها الأستاذ لتطرح أسئلتك.',
+                      'Le groupe est fermé pour le moment. L’enseignant le rouvrira pour que tu poses tes questions.',
+                    ),
+                    'Le groupe est fermé pour le moment. L’enseignant le rouvrira pour que tu poses tes questions.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, color: _muted),
                 ),
@@ -1855,7 +2101,13 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                                 // The app theme fills inputs with white: keep this one clear.
                                 filled: true,
                                 fillColor: Colors.transparent,
-                                hintText: tr(tr('اكتب رسالة للمجموعة...', 'Écris un message au groupe...'), 'Écris un message au groupe...'),
+                                hintText: tr(
+                                  tr(
+                                    'اكتب رسالة للمجموعة...',
+                                    'Écris un message au groupe...',
+                                  ),
+                                  'Écris un message au groupe...',
+                                ),
                                 hintStyle: TextStyle(
                                   color: _muted,
                                   fontSize: 16,
@@ -1867,7 +2119,10 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                           ),
                           if (isStaff)
                             IconButton(
-                              tooltip: tr(tr('موضوع الحصة', 'Sujet de la séance'), 'Sujet de la séance'),
+                              tooltip: tr(
+                                tr('موضوع الحصة', 'Sujet de la séance'),
+                                'Sujet de la séance',
+                              ),
                               icon: Icon(
                                 Icons.campaign_rounded,
                                 color: topicMode ? Color(0xFF2563EB) : _muted,
@@ -2075,7 +2330,13 @@ class _Bubble extends StatelessWidget {
                                       ? quoted!.body
                                       : (quoted!.imageUrl.isNotEmpty
                                             ? tr(tr('صورة', 'Photo'), 'Photo')
-                                            : tr(tr('رسالة صوتية', 'Message vocal'), 'Message vocal')),
+                                            : tr(
+                                                tr(
+                                                  'رسالة صوتية',
+                                                  'Message vocal',
+                                                ),
+                                                'Message vocal',
+                                              )),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -2193,7 +2454,10 @@ class _Bubble extends StatelessWidget {
                               children: [
                                 if (message.isTopic)
                                   Text(
-                                    tr(tr('موضوع الحصة', 'Sujet de la séance'), 'Sujet de la séance'),
+                                    tr(
+                                      tr('موضوع الحصة', 'Sujet de la séance'),
+                                      'Sujet de la séance',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w900,
@@ -2220,10 +2484,20 @@ class _Bubble extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
-                            message.edited ? tr(tr('معدّلة • $timeText', 'Modifié • $timeText'), 'Modifié • $timeText') : timeText,
+                            message.edited
+                                ? tr(
+                                    tr(
+                                      'معدّلة • $timeText',
+                                      'Modifié • $timeText',
+                                    ),
+                                    'Modifié • $timeText',
+                                  )
+                                : timeText,
                             style: TextStyle(
                               fontSize: 11,
-                              color: mine ? chatLook.value.text.withValues(alpha: 0.7) : _muted,
+                              color: mine
+                                  ? chatLook.value.text.withValues(alpha: 0.7)
+                                  : _muted,
                             ),
                           ),
                         ),
@@ -2390,7 +2664,10 @@ class _ContactPickerSheetState extends State<_ContactPickerSheet> {
                       backgroundColor: Color(0xFFE8F1FF),
                       child: Text(
                         name.isEmpty ? '?' : name.substring(0, 1),
-                        style: TextStyle(color: Color(0xFF1769FF), fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: Color(0xFF1769FF),
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     title: Text(name),
@@ -2435,7 +2712,11 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
     try {
       final state = await pm.PhotoManager.requestPermissionExtend();
       if (!state.isAuth) {
-        if (mounted) setState(() { denied = true; loaded = true; });
+        if (mounted)
+          setState(() {
+            denied = true;
+            loaded = true;
+          });
         return;
       }
       final paths = await pm.PhotoManager.getAssetPathList(
@@ -2457,7 +2738,11 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
         });
       }
     } on Object catch (_) {
-      if (mounted) setState(() { denied = true; loaded = true; });
+      if (mounted)
+        setState(() {
+          denied = true;
+          loaded = true;
+        });
     }
   }
 
@@ -2475,11 +2760,19 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
       children: [
         Row(
           children: [
-            Icon(Icons.photo_library_rounded, color: Color(0xFF2563EB), size: 20),
+            Icon(
+              Icons.photo_library_rounded,
+              color: Color(0xFF2563EB),
+              size: 20,
+            ),
             SizedBox(width: 8),
             Text(
               tr('الصور', 'Photos récentes'),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: text),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: text,
+              ),
             ),
           ],
         ),
@@ -2494,7 +2787,9 @@ class _RecentMediaStripState extends State<_RecentMediaStrip> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () => pm.PhotoManager.openSetting(),
-              child: Text(tr('السماح بالوصول إلى الصور', 'Autoriser l’accès aux photos')),
+              child: Text(
+                tr('السماح بالوصول إلى الصور', 'Autoriser l’accès aux photos'),
+              ),
             ),
           )
         else if (assets.isEmpty)
@@ -2622,7 +2917,10 @@ class _VoiceRow extends StatelessWidget {
         ],
         if (onReply != null)
           IconButton(
-            tooltip: tr(tr('رد على الرسالة الصوتية', 'Répondre au message vocal'), 'Répondre au message vocal'),
+            tooltip: tr(
+              tr('رد على الرسالة الصوتية', 'Répondre au message vocal'),
+              'Répondre au message vocal',
+            ),
             visualDensity: VisualDensity.compact,
             icon: Icon(Icons.reply_rounded, size: 20, color: Color(0xFF64748B)),
             onPressed: onReply,
@@ -2630,7 +2928,9 @@ class _VoiceRow extends StatelessWidget {
         if (opened) ...[
           SizedBox(width: 6),
           Text(
-            playing ? tr(tr('يُشغَّل', 'En lecture'), 'En lecture') : tr(tr('تم الفتح', 'Écouté'), 'Écouté'),
+            playing
+                ? tr(tr('يُشغَّل', 'En lecture'), 'En lecture')
+                : tr(tr('تم الفتح', 'Écouté'), 'Écouté'),
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -2885,7 +3185,10 @@ class _PollBox extends StatelessWidget {
               ),
             ),
           ),
-        Text(tr(tr('$total صوت', '$total voix'), '$total voix'), style: TextStyle(color: look.muted, fontSize: 11)),
+        Text(
+          tr(tr('$total صوت', '$total voix'), '$total voix'),
+          style: TextStyle(color: look.muted, fontSize: 11),
+        ),
       ],
     );
   }
@@ -2961,7 +3264,10 @@ class _PendingVideoBubble extends StatelessWidget {
           ),
           child: failed
               ? Text(
-                  tr('${pending.error}\nاضغط للإغلاق', '${pending.error}\nAppuie pour fermer'),
+                  tr(
+                    '${pending.error}\nاضغط للإغلاق',
+                    '${pending.error}\nAppuie pour fermer',
+                  ),
                   style: TextStyle(color: chatLook.value.text, fontSize: 12),
                 )
               : Row(
@@ -2995,7 +3301,13 @@ class _PendingVideoBubble extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          tr(tr('جاري إرسال الفيديو', 'Envoi de la vidéo en cours'), 'Envoi de la vidéo en cours'),
+                          tr(
+                            tr(
+                              'جاري إرسال الفيديو',
+                              'Envoi de la vidéo en cours',
+                            ),
+                            'Envoi de la vidéo en cours',
+                          ),
                           style: TextStyle(
                             color: chatLook.value.text,
                             fontSize: 12,
@@ -3003,8 +3315,17 @@ class _PendingVideoBubble extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          tr(tr('${mb(pending.sent)} / ${mb(pending.total)} ميغابايت', '${mb(pending.sent)} / ${mb(pending.total)} Mo'), '${mb(pending.sent)} / ${mb(pending.total)} Mo'),
-                          style: TextStyle(color: chatLook.value.muted, fontSize: 11),
+                          tr(
+                            tr(
+                              '${mb(pending.sent)} / ${mb(pending.total)} ميغابايت',
+                              '${mb(pending.sent)} / ${mb(pending.total)} Mo',
+                            ),
+                            '${mb(pending.sent)} / ${mb(pending.total)} Mo',
+                          ),
+                          style: TextStyle(
+                            color: chatLook.value.muted,
+                            fontSize: 11,
+                          ),
                         ),
                       ],
                     ),
@@ -3015,7 +3336,6 @@ class _PendingVideoBubble extends StatelessWidget {
     );
   }
 }
-
 
 /// Joins two lists of messages without duplicates, oldest first.
 List<EpsChatMessage> mergeMessages(
@@ -3082,9 +3402,16 @@ class _ChatVideoDownloadState extends State<_ChatVideoDownload> {
       localPath = await VideoDownloads.localPathFor(key);
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(tr(tr('تعذر تحميل الفيديو', 'Impossible de charger la vidéo'), 'Impossible de charger la vidéo'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                tr('تعذر تحميل الفيديو', 'Impossible de charger la vidéo'),
+                'Impossible de charger la vidéo',
+              ),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -3125,7 +3452,15 @@ class _ChatVideoDownloadState extends State<_ChatVideoDownload> {
           )
         : IconButton(
             visualDensity: VisualDensity.compact,
-            tooltip: localPath != null ? tr(tr('محمّل للمشاهدة بدون إنترنت', 'Téléchargée pour regarder hors connexion'), 'Téléchargée pour regarder hors connexion') : tr(tr('تحميل', 'Télécharger'), 'Télécharger'),
+            tooltip: localPath != null
+                ? tr(
+                    tr(
+                      'محمّل للمشاهدة بدون إنترنت',
+                      'Téléchargée pour regarder hors connexion',
+                    ),
+                    'Téléchargée pour regarder hors connexion',
+                  )
+                : tr(tr('تحميل', 'Télécharger'), 'Télécharger'),
             onPressed: localPath != null ? null : download,
             icon: Icon(
               localPath != null

@@ -196,7 +196,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               const SizedBox(height: 4),
               Center(
                 child: Text(
-                  group.active ? widget.subjectName : tr('المجموعة مخفية', 'Groupe masqué'),
+                  group.active
+                      ? widget.subjectName
+                      : tr('المجموعة مخفية', 'Groupe masqué'),
                   style: TextStyle(color: _muted, fontSize: 12),
                 ),
               ),
@@ -221,7 +223,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                           learn.repo.updateChatGroup(group.id, description: v),
                     ),
                     child: Text(
-                      tr('إضافة وصف للمجموعة', 'Ajouter une description au groupe'),
+                      tr(
+                        'إضافة وصف للمجموعة',
+                        'Ajouter une description au groupe',
+                      ),
                       style: TextStyle(
                         color: _accent,
                         fontWeight: FontWeight.w800,
@@ -264,7 +269,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     controller: messageSearch,
                     onChanged: (v) => setState(() => messageQuery = v.trim()),
                     decoration: InputDecoration(
-                      hintText: tr('ابحث في الرسائل', 'Rechercher dans les messages'),
+                      hintText: tr(
+                        'ابحث في الرسائل',
+                        'Rechercher dans les messages',
+                      ),
                       prefixIcon: Icon(Icons.search_rounded),
                     ),
                   ),
@@ -321,7 +329,8 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     final teacherIds = {for (final t in teachers) t.id};
     final list = members
         .where(
-          (m) => !teacherIds.contains(m.id) && (q.isEmpty || m.name.contains(q)),
+          (m) =>
+              !teacherIds.contains(m.id) && (q.isEmpty || m.name.contains(q)),
         )
         .toList();
     final shownTeachers = [
@@ -342,7 +351,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             controller: memberSearch,
             onChanged: (v) => setState(() => memberQuery = v),
             decoration: InputDecoration(
-              hintText: tr('$total عضوًا - ابحث', '$total membre(s) - Rechercher'),
+              hintText: tr(
+                '$total عضوًا - ابحث',
+                '$total membre(s) - Rechercher',
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
             ),
           ),
@@ -350,7 +362,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
-            tr('المتصلون الآن: $onlineCount من $total', 'En ligne maintenant : $onlineCount sur $total'),
+            tr(
+              'المتصلون الآن: $onlineCount من $total',
+              'En ligne maintenant : $onlineCount sur $total',
+            ),
             style: const TextStyle(
               color: Color(0xFF16A36A),
               fontWeight: FontWeight.w800,
@@ -370,10 +385,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               photo: teacherInfos[t.id]?.photo ?? '',
               online: online.contains(t.id),
             ),
-            title: Text(
-              t.name,
-              style: TextStyle(color: chatLook.value.text),
-            ),
+            title: Text(t.name, style: TextStyle(color: chatLook.value.text)),
             subtitle: _usernameText(teacherInfos[t.id]?.username ?? ''),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -400,7 +412,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         if (!loading && list.isEmpty && !showTeacher)
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(tr('لا يوجد أعضاء بعد.', 'Aucun membre pour le moment.'), style: TextStyle(color: _muted)),
+            child: Text(
+              tr('لا يوجد أعضاء بعد.', 'Aucun membre pour le moment.'),
+              style: TextStyle(color: _muted),
+            ),
           ),
       ],
     );
@@ -502,7 +517,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           ),
         const SizedBox(height: 16),
         Text(
-          tr('التسجيلات الصوتية (${voices.length})', 'Messages vocaux (${voices.length})'),
+          tr(
+            'التسجيلات الصوتية (${voices.length})',
+            'Messages vocaux (${voices.length})',
+          ),
           style: TextStyle(color: _muted, fontWeight: FontWeight.w800),
         ),
       ],
@@ -548,7 +566,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               style: TextStyle(color: chatLook.value.text),
             ),
             subtitle: Text(
-              tr('عند الإيقاف تختفي عن الطلاب', 'Lorsque c’est désactivé, le groupe disparaît pour les étudiants'),
+              tr(
+                'عند الإيقاف تختفي عن الطلاب',
+                'Lorsque c’est désactivé, le groupe disparaît pour les étudiants',
+              ),
               style: TextStyle(color: _muted, fontSize: 11),
             ),
             value: group.active,

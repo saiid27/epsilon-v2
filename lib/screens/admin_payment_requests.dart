@@ -95,9 +95,9 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
       await _load();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyApiError(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
       }
     }
   }
@@ -113,9 +113,9 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
       await _load();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyApiError(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyApiError(e))));
       }
     }
   }
@@ -155,16 +155,16 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
         .toList();
 
     final otherPending = featureSubs
-        .where((s) =>
-            s.isPending &&
-            s.feature != 'videos' &&
-            s.feature != 'assistant')
+        .where(
+          (s) =>
+              s.isPending && s.feature != 'videos' && s.feature != 'assistant',
+        )
         .toList();
     final otherDone = featureSubs
-        .where((s) =>
-            !s.isPending &&
-            s.feature != 'videos' &&
-            s.feature != 'assistant')
+        .where(
+          (s) =>
+              !s.isPending && s.feature != 'videos' && s.feature != 'assistant',
+        )
         .toList();
 
     return EpsPage(
@@ -216,8 +216,10 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
                         if (group == null) return 'مجموعة';
                         return group.name.isNotEmpty
                             ? group.name
-                            : (learn.subjectById(group.subjectId)?.displayName ??
-                                'مجموعة');
+                            : (learn
+                                      .subjectById(group.subjectId)
+                                      ?.displayName ??
+                                  'مجموعة');
                       },
                       buildSubtitle: (item) {
                         final g = item as EpsGroupSub;
@@ -233,7 +235,8 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
                       onShowReceipt: _showReceipt,
                       buildTitle: (item) {
                         final f = item as EpsSectionFeatureSub;
-                        final course = learn.sectionById(f.courseId)?.title ?? 'قسم';
+                        final course =
+                            learn.sectionById(f.courseId)?.title ?? 'قسم';
                         return '${_featureNames[f.feature] ?? f.feature} · $course';
                       },
                       buildSubtitle: (item) {
@@ -250,7 +253,8 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
                       onShowReceipt: _showReceipt,
                       buildTitle: (item) {
                         final f = item as EpsSectionFeatureSub;
-                        final course = learn.sectionById(f.courseId)?.title ?? 'قسم';
+                        final course =
+                            learn.sectionById(f.courseId)?.title ?? 'قسم';
                         return '${_featureNames[f.feature] ?? f.feature} · $course';
                       },
                       buildSubtitle: (item) {
@@ -267,7 +271,8 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
                       onShowReceipt: _showReceipt,
                       buildTitle: (item) {
                         final f = item as EpsSectionFeatureSub;
-                        final course = learn.sectionById(f.courseId)?.title ?? 'قسم';
+                        final course =
+                            learn.sectionById(f.courseId)?.title ?? 'قسم';
                         return '${_featureNames[f.feature] ?? f.feature} · $course';
                       },
                       buildSubtitle: (item) {
@@ -421,8 +426,7 @@ class _PaymentTab<T> extends StatelessWidget {
                 Row(
                   children: [
                     TextButton(
-                      onPressed: () =>
-                          onShowReceipt(_getReceiptUrl(item)),
+                      onPressed: () => onShowReceipt(_getReceiptUrl(item)),
                       child: const Text('عرض الوصل'),
                     ),
                     const Spacer(),

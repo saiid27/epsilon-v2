@@ -40,7 +40,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
     if (id == null) {
       setState(() {
         loading = false;
-        error = tr('سجّل دخولك لعرض جدولك.', 'Connecte-toi pour voir ton emploi du temps.');
+        error = tr(
+          'سجّل دخولك لعرض جدولك.',
+          'Connecte-toi pour voir ton emploi du temps.',
+        );
       });
       return;
     }
@@ -60,7 +63,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
       if (mounted) {
         setState(() {
           loading = false;
-          error = tr('تعذر تحميل الجدول: $e', 'Impossible de charger l’emploi du temps : $e');
+          error = tr(
+            'تعذر تحميل الجدول: $e',
+            'Impossible de charger l’emploi du temps : $e',
+          );
         });
       }
     }
@@ -73,9 +79,11 @@ class _TimetableScreenState extends State<TimetableScreen> {
       await load();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(tr('تعذر الحذف: $e', 'Suppression impossible : $e'))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('تعذر الحذف: $e', 'Suppression impossible : $e')),
+          ),
+        );
       }
     }
   }
@@ -109,7 +117,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
       title: tr('جدولي الجامعي', 'Mon emploi du temps'),
       children: [
         Text(
-          tr('أدخل حصصك، وسيصلك كل مساء الساعة 9 تذكير بحصص الغد.', 'Saisis tes cours, tu recevras chaque soir à 21 h un rappel de ceux de demain.'),
+          tr(
+            'أدخل حصصك، وسيصلك كل مساء الساعة 9 تذكير بحصص الغد.',
+            'Saisis tes cours, tu recevras chaque soir à 21 h un rappel de ceux de demain.',
+          ),
           style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
@@ -149,7 +160,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
           Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Text(
-              tr('لا توجد حصص لهذا اليوم بعد.', 'Aucun cours ce jour-là pour le moment.'),
+              tr(
+                'لا توجد حصص لهذا اليوم بعد.',
+                'Aucun cours ce jour-là pour le moment.',
+              ),
               style: TextStyle(fontSize: 10, color: Eps.muted),
             ),
           )
@@ -195,7 +209,10 @@ class _TimetableScreenState extends State<TimetableScreen> {
                           ),
                           if (item.room.isNotEmpty)
                             Text(
-                              tr('القاعة: ${item.room}', 'Salle : ${item.room}'),
+                              tr(
+                                'القاعة: ${item.room}',
+                                'Salle : ${item.room}',
+                              ),
                               style: const TextStyle(
                                 fontSize: 9,
                                 color: Eps.muted,
@@ -225,11 +242,7 @@ class _TimetableScreenState extends State<TimetableScreen> {
 }
 
 class _ClassSheet extends StatefulWidget {
-  _ClassSheet({
-    required this.userId,
-    required this.initialDay,
-    this.existing,
-  });
+  _ClassSheet({required this.userId, required this.initialDay, this.existing});
 
   final String userId;
   final int initialDay;
@@ -300,11 +313,21 @@ class _ClassSheetState extends State<_ClassSheet> {
   Future<void> save() async {
     final name = currentSubjectName() ?? '';
     if (name.isEmpty) {
-      setState(() => error = tr('اختر المادة، أو اكتب اسمها.', 'Choisis la matière ou écris son nom.'));
+      setState(
+        () => error = tr(
+          'اختر المادة، أو اكتب اسمها.',
+          'Choisis la matière ou écris son nom.',
+        ),
+      );
       return;
     }
     if (start == null) {
-      setState(() => error = tr('حدّد وقت بداية الحصة.', 'Indique l’heure de début du cours.'));
+      setState(
+        () => error = tr(
+          'حدّد وقت بداية الحصة.',
+          'Indique l’heure de début du cours.',
+        ),
+      );
       return;
     }
     final t = start!;
@@ -377,7 +400,9 @@ class _ClassSheetState extends State<_ClassSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              editing ? tr('تعديل الحصة', 'Modifier le cours') : tr('حصة جديدة', 'Nouveau cours'),
+              editing
+                  ? tr('تعديل الحصة', 'Modifier le cours')
+                  : tr('حصة جديدة', 'Nouveau cours'),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
@@ -395,13 +420,17 @@ class _ClassSheetState extends State<_ClassSheet> {
               const SizedBox(height: 10),
               TextField(
                 controller: otherName,
-                decoration: InputDecoration(labelText: tr('اسم المادة', 'Nom de la matière')),
+                decoration: InputDecoration(
+                  labelText: tr('اسم المادة', 'Nom de la matière'),
+                ),
               ),
             ],
             const SizedBox(height: 10),
             TextField(
               controller: room,
-              decoration: InputDecoration(labelText: tr('القاعة (اختياري)', 'Salle (facultatif)')),
+              decoration: InputDecoration(
+                labelText: tr('القاعة (اختياري)', 'Salle (facultatif)'),
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -425,7 +454,9 @@ class _ClassSheetState extends State<_ClassSheet> {
             ],
             const SizedBox(height: 14),
             EpsPrimaryButton(
-              label: editing ? tr('حفظ التعديل', 'Enregistrer les modifications') : tr('حفظ الحصة', 'Enregistrer le cours'),
+              label: editing
+                  ? tr('حفظ التعديل', 'Enregistrer les modifications')
+                  : tr('حفظ الحصة', 'Enregistrer le cours'),
               loading: saving,
               onPressed: saving ? null : save,
             ),

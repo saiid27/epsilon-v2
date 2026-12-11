@@ -78,16 +78,31 @@ class StudentShellState extends State<StudentShell> {
         index: tab,
         onChanged: goTab,
         items: [
-          EpsNavItem(tr(tr('الرئيسية', 'Accueil'), 'Accueil'), Icons.home_outlined),
-          EpsNavItem(tr(tr('موادي', 'Mes matières'), 'Mes matières'), Icons.menu_book_outlined),
+          EpsNavItem(
+            tr(tr('الرئيسية', 'Accueil'), 'Accueil'),
+            Icons.home_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('موادي', 'Mes matières'), 'Mes matières'),
+            Icons.menu_book_outlined,
+          ),
           EpsNavItem(
             tr(tr('مباشر', 'Direct'), 'Direct'),
             Icons.sensors_rounded,
             dot: hasLive,
           ),
-          EpsNavItem(tr(tr('المجموعات', 'Groupes'), 'Groupes'), Icons.forum_outlined),
-          EpsNavItem(tr(tr('الاختبارات', 'Quiz'), 'Quiz'), Icons.sports_esports_outlined),
-          EpsNavItem(tr(tr('حسابي', 'Mon compte'), 'Compte'), Icons.person_outline_rounded),
+          EpsNavItem(
+            tr(tr('المجموعات', 'Groupes'), 'Groupes'),
+            Icons.forum_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('الاختبارات', 'Quiz'), 'Quiz'),
+            Icons.sports_esports_outlined,
+          ),
+          EpsNavItem(
+            tr(tr('حسابي', 'Mon compte'), 'Compte'),
+            Icons.person_outline_rounded,
+          ),
         ],
       ),
     );
@@ -489,7 +504,10 @@ class _StudentHomeTabState extends State<StudentHomeTab> {
             ],
             HomeSectionTitle(
               tr(tr('تابع التعلّم', 'Continuer à apprendre'), 'Continuer'),
-              link: tr(tr('عرض موادي', 'Voir mes matières'), 'Voir mes matières'),
+              link: tr(
+                tr('عرض موادي', 'Voir mes matières'),
+                'Voir mes matières',
+              ),
               onTap: () => shell?.goTab(1),
             ),
             if (active != null)
@@ -669,7 +687,10 @@ class UpgradeBanner extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    tr('أنت على الخطة المجانية', 'Tu es sur la formule gratuite'),
+                    tr(
+                      'أنت على الخطة المجانية',
+                      'Tu es sur la formule gratuite',
+                    ),
                     style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w700,
@@ -678,7 +699,10 @@ class UpgradeBanner extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    tr('رقِّ خطتك لتستفيد أكثر', 'Passe à une formule supérieure pour en profiter davantage'),
+                    tr(
+                      'رقِّ خطتك لتستفيد أكثر',
+                      'Passe à une formule supérieure pour en profiter davantage',
+                    ),
                     style: TextStyle(
                       fontSize: 6,
                       color: Color(0xFFDBE6FF),
@@ -776,7 +800,10 @@ class _PendingPaymentCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tr('طلب الاشتراك قيد المراجعة', 'Demande en cours de vérification'),
+                  tr(
+                    'طلب الاشتراك قيد المراجعة',
+                    'Demande en cours de vérification',
+                  ),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -858,7 +885,10 @@ class _UpgradeCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    tr('افتح كل الدروس والجلسات والاختبارات', 'Débloque tous les cours, sessions et quiz'),
+                    tr(
+                      'افتح كل الدروس والجلسات والاختبارات',
+                      'Débloque tous les cours, sessions et quiz',
+                    ),
                     style: TextStyle(
                       fontSize: 6.5,
                       color: Color(0xFFDBE6FF),
@@ -969,7 +999,9 @@ class _LiveHero extends StatelessWidget {
             width: 150,
             height: 190,
             child: _TeacherVisual(
-              initial: teacher == null ? tr('م', 'h') : firstLetter(teacher.name),
+              initial: teacher == null
+                  ? tr('م', 'h')
+                  : firstLetter(teacher.name),
             ),
           ),
           Padding(
@@ -998,7 +1030,9 @@ class _LiveHero extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    teacher == null ? session.title : tr('مع ${teacher.name}', 'avec ${teacher.name}'),
+                    teacher == null
+                        ? session.title
+                        : tr('مع ${teacher.name}', 'avec ${teacher.name}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1031,7 +1065,10 @@ class _LiveHero extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        tr('${session.attendees} طالب', '${session.attendees} étudiant(s)'),
+                        tr(
+                          '${session.attendees} طالب',
+                          '${session.attendees} étudiant(s)',
+                        ),
                         style: const TextStyle(
                           fontSize: 9.5,
                           color: Color(0xFFE4EAFF),
@@ -1327,7 +1364,10 @@ class _EmptyContinueCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tr('ابدأ بإضافة أول مادة', 'Commence par ajouter ta première matière'),
+                  tr(
+                    'ابدأ بإضافة أول مادة',
+                    'Commence par ajouter ta première matière',
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -1337,7 +1377,10 @@ class _EmptyContinueCard extends StatelessWidget {
                 ),
                 SizedBox(height: 13),
                 Text(
-                  tr('اختر من المواد المتاحة حسب مستواك', 'Choisis parmi les matières disponibles selon ton niveau'),
+                  tr(
+                    'اختر من المواد المتاحة حسب مستواك',
+                    'Choisis parmi les matières disponibles selon ton niveau',
+                  ),
                   style: TextStyle(fontSize: 9, color: Eps.muted, height: 1.5),
                 ),
               ],
@@ -1403,7 +1446,10 @@ class _ChallengeCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tr('${quiz.questionsCount} أسئلة، ${quiz.xpReward} نقطة خبرة', '${quiz.questionsCount} questions, ${quiz.xpReward} points d’expérience'),
+                  tr(
+                    '${quiz.questionsCount} أسئلة، ${quiz.xpReward} نقطة خبرة',
+                    '${quiz.questionsCount} questions, ${quiz.xpReward} points d’expérience',
+                  ),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Eps.ink,
@@ -1553,7 +1599,10 @@ class SectionsCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    tr('اختر قسمك، وشاهد ما يقدمه، واشترك في موادك', 'Choisis ta section, découvre ce qu’elle propose et abonne-toi à tes matières'),
+                    tr(
+                      'اختر قسمك، وشاهد ما يقدمه، واشترك في موادك',
+                      'Choisis ta section, découvre ce qu’elle propose et abonne-toi à tes matières',
+                    ),
                     style: TextStyle(fontSize: 9, color: Eps.muted),
                   ),
                 ],
@@ -1566,7 +1615,6 @@ class SectionsCard extends StatelessWidget {
     );
   }
 }
-
 
 /// Two study tools on the home screen: the university timetable and the GPA calculator.
 class HomeToolsRow extends StatelessWidget {
@@ -1600,7 +1648,11 @@ class HomeToolsRow extends StatelessWidget {
 }
 
 class _HomeTool extends StatelessWidget {
-  const _HomeTool({required this.icon, required this.title, required this.onTap});
+  const _HomeTool({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String title;

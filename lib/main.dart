@@ -120,9 +120,8 @@ class NativeFilePicker {
   static Future<PickedNativeFile?> pickPdf() => _pickFile('pdf');
 
   /// A PDF or a photo (PNG, JPG, WebP) in one picker on the web.
-  static Future<PickedNativeFile?> pickPdfOrImage() async => kIsWeb
-      ? _pickFile('pdf_or_image')
-      : await pickPdf() ?? await pickImage();
+  static Future<PickedNativeFile?> pickPdfOrImage() async =>
+      kIsWeb ? _pickFile('pdf_or_image') : await pickPdf() ?? await pickImage();
 
   /// A document: PDF, Word, PowerPoint, Excel, text or zip.
   static Future<PickedNativeFile?> pickDocument() => _pickFile('document');
@@ -7020,11 +7019,11 @@ List<Widget> adminToolWidgets(BuildContext context) {
         ),
         AdminQuickActionData(
           title: 'طلبات الخدمات',
-          metric: '${(learn.groupSubs.where((g) => g.isPending).length) + (learn.featureSubs.where((f) => f.isPending).length)}',
+          metric:
+              '${(learn.groupSubs.where((g) => g.isPending).length) + (learn.featureSubs.where((f) => f.isPending).length)}',
           icon: Icons.receipt_rounded,
           color: const Color(0xFF8B5CF6),
-          onTap: () =>
-              _openAdminPage(context, const AdminPaymentRequests()),
+          onTap: () => _openAdminPage(context, const AdminPaymentRequests()),
         ),
         AdminQuickActionData(
           title: 'طرق الدفع',
@@ -8686,9 +8685,11 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
     if (searchQuery.isNotEmpty) {
       final query = searchQuery.toLowerCase();
       filteredStudents = filteredStudents
-          .where((s) =>
-              s.name.toLowerCase().contains(query) ||
-              s.phone.toLowerCase().contains(query))
+          .where(
+            (s) =>
+                s.name.toLowerCase().contains(query) ||
+                s.phone.toLowerCase().contains(query),
+          )
           .toList();
     }
 
@@ -8833,7 +8834,9 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
 
   DataRow _studentReportRow(SchoolStore store, AppUser student, int index) {
     final course = store.courseById(student.courseId);
-    final initials = student.name.isNotEmpty ? student.name[0].toUpperCase() : '؟';
+    final initials = student.name.isNotEmpty
+        ? student.name[0].toUpperCase()
+        : '؟';
     final avatarColor = Color(
       0xFF000000 | (student.id.hashCode & 0xFFFFFF),
     ).withValues(alpha: 0.1);
@@ -8841,9 +8844,9 @@ class _AdminStudentsReportPageState extends State<AdminStudentsReportPage> {
     return DataRow(
       onSelectChanged: (selected) {
         if (selected != null && selected) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('فتح ملف: ${student.name}')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('فتح ملف: ${student.name}')));
         }
       },
       cells: [
@@ -13689,23 +13692,15 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
         children: [
           // Video player
           if (useNativeVideo || kIsWeb)
-            _VideoPlayerWidget(
-              url: contentUrl,
-              localPath: widget.localPath,
-            )
+            _VideoPlayerWidget(url: contentUrl, localPath: widget.localPath)
           else if (controller != null)
-            SizedBox(
-              height: 300,
-              child: WebViewWidget(controller: controller!),
-            )
+            SizedBox(height: 300, child: WebViewWidget(controller: controller!))
           else
             SizedBox(
               height: 300,
               child: Container(
                 color: Colors.grey[200],
-                child: const Center(
-                  child: CircularProgressIndicator(),
-                ),
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
           const SizedBox(height: 20),
@@ -13735,10 +13730,7 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
 }
 
 class _VideoPlayerWidget extends StatefulWidget {
-  const _VideoPlayerWidget({
-    required this.url,
-    this.localPath,
-  });
+  const _VideoPlayerWidget({required this.url, this.localPath});
 
   final String url;
   final String? localPath;
@@ -13841,10 +13833,7 @@ class _FileCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFE3EAF7)),
             gradient: LinearGradient(
-              colors: [
-                Colors.white,
-                Colors.blue.withOpacity(0.03),
-              ],
+              colors: [Colors.white, Colors.blue.withOpacity(0.03)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -13896,8 +13885,11 @@ class _FileCard extends StatelessWidget {
                   color: Colors.blue,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.arrow_forward_ios,
-                    color: Colors.white, size: 18),
+                child: const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Colors.white,
+                  size: 18,
+                ),
               ),
             ],
           ),
@@ -13908,6 +13900,13 @@ class _FileCard extends StatelessWidget {
 }
 
 enum SecureContentKind { video, pdf }
+
+/// True when [url] points to a photo (PNG, JPG, WebP, GIF) rather than a PDF.
+bool isImageFileUrl(String url) {
+  final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+  return url.startsWith('data:image') ||
+      RegExp(r'\.(png|jpe?g|webp|gif)$').hasMatch(path);
+}
 
 class SecureContentViewerPage extends StatefulWidget {
   const SecureContentViewerPage({
@@ -13933,12 +13932,19 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   static const secureChannel = MethodChannel('epsilon/secure_window');
   late final String contentUrl;
   late final bool useNativeVideo;
+  late final bool isImage =
+      widget.kind == SecureContentKind.pdf && isImageFileUrl(widget.url);
   WebViewController? controller;
 
   @override
   void initState() {
     super.initState();
     enableSecureWindow();
+    if (isImage) {
+      contentUrl = widget.url;
+      useNativeVideo = false;
+      return;
+    }
     contentUrl = widget.kind == SecureContentKind.pdf
         ? pdfViewerUrl(widget.url)
         : toVideoViewerUrl(widget.url);
@@ -14001,7 +14007,21 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
     final isVideo = widget.kind == SecureContentKind.video;
     final bg = isVideo ? Colors.white : Colors.black;
     final fg = isVideo ? const Color(0xFF172554) : Colors.white;
-    final player = useNativeVideo
+    final player = isImage
+        ? InteractiveViewer(
+            maxScale: 6,
+            child: Center(
+              child: Image.network(
+                contentUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Text(
+                  'تعذر عرض الصورة',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+          )
+        : useNativeVideo
         ? NativeVideoPlayer(url: contentUrl, localPath: widget.localPath)
         : kIsWeb
         ? webIframe(contentUrl)

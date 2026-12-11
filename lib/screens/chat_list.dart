@@ -209,7 +209,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ];
     if (mine.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('لا توجد مواد لإضافة مجموعة إليها.', 'Aucune matière à laquelle ajouter un groupe.'))),
+        SnackBar(
+          content: Text(
+            tr(
+              'لا توجد مواد لإضافة مجموعة إليها.',
+              'Aucune matière à laquelle ajouter un groupe.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -240,14 +247,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ),
               TextField(
                 controller: name,
-                decoration: InputDecoration(labelText: tr('اسم المجموعة', 'Nom du groupe')),
+                decoration: InputDecoration(
+                  labelText: tr('اسم المجموعة', 'Nom du groupe'),
+                ),
               ),
               if (isAdmin)
                 TextField(
                   controller: price,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: tr('سعر الاشتراك (MRU / شهر)', 'Prix de l’abonnement (MRU / mois)'),
+                    labelText: tr(
+                      'سعر الاشتراك (MRU / شهر)',
+                      'Prix de l’abonnement (MRU / mois)',
+                    ),
                   ),
                 ),
             ],
@@ -327,7 +339,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
     final isAdmin = StoreScope.of(context).currentUser?.role == UserRole.admin;
     return EpsPage(
-      title: isAdmin ? tr('مجموعات الدردشة', 'Groupes de discussion') : tr('المجموعات', 'Groupes'),
+      title: isAdmin
+          ? tr('مجموعات الدردشة', 'Groupes de discussion')
+          : tr('المجموعات', 'Groupes'),
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -379,7 +393,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   bottom: 4,
                 ),
                 child: Text(
-                  learn.subjectById(subjectId)?.displayName ?? tr('مادة', 'Matière'),
+                  learn.subjectById(subjectId)?.displayName ??
+                      tr('مادة', 'Matière'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
@@ -458,8 +473,14 @@ class _ChatGroupRow extends StatelessWidget {
         : (subject?.displayName ?? tr('مجموعة', 'Groupe'));
     final preview = locked
         ? (group.price > 0
-              ? tr('مقفلة · ${formatMru(group.price)} MRU / شهر', 'Fermé · ${formatMru(group.price)} MRU / mois')
-              : tr('غير متاحة للاشتراك بعد', 'Pas encore disponible à l’abonnement'))
+              ? tr(
+                  'مقفلة · ${formatMru(group.price)} MRU / شهر',
+                  'Fermé · ${formatMru(group.price)} MRU / mois',
+                )
+              : tr(
+                  'غير متاحة للاشتراك بعد',
+                  'Pas encore disponible à l’abonnement',
+                ))
         : last == null
         ? tr('لا توجد رسائل بعد', 'Aucun message pour le moment')
         : (last!.audioUrl.isNotEmpty
@@ -553,7 +574,9 @@ class _ChatGroupRow extends StatelessWidget {
               ),
               if (staff)
                 IconButton(
-                  tooltip: group.starred ? tr('إلغاء التمييز', 'Retirer le favori') : tr('تمييز', 'Mettre en favori'),
+                  tooltip: group.starred
+                      ? tr('إلغاء التمييز', 'Retirer le favori')
+                      : tr('تمييز', 'Mettre en favori'),
                   onPressed: onStar,
                   icon: Icon(
                     group.starred

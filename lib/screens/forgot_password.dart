@@ -66,7 +66,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> sendCode(SchoolStore store) async {
     final phone = phoneController.text.trim();
     if (phone.isEmpty) {
-      fail(tr('أدخل رقم الهاتف أولا.', 'Saisis d’abord ton numéro de téléphone.'));
+      fail(
+        tr('أدخل رقم الهاتف أولا.', 'Saisis d’abord ton numéro de téléphone.'),
+      );
       return;
     }
     setState(() {
@@ -87,7 +89,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       codeFocus.requestFocus();
     } on Object catch (error) {
       if (mounted) {
-        fail(tr('تعذر إرسال الرمز: ${friendlyApiError(error)}', 'Impossible d’envoyer le code : ${friendlyApiError(error)}'));
+        fail(
+          tr(
+            'تعذر إرسال الرمز: ${friendlyApiError(error)}',
+            'Impossible d’envoyer le code : ${friendlyApiError(error)}',
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -98,7 +105,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
   void confirmCode() {
     if (codeController.text.trim().length != codeLength) {
-      fail(tr('أدخل رمز التحقق المكون من $codeLength أرقام.', 'Saisis le code de vérification à $codeLength chiffres.'));
+      fail(
+        tr(
+          'أدخل رمز التحقق المكون من $codeLength أرقام.',
+          'Saisis le code de vérification à $codeLength chiffres.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -110,11 +122,21 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> resetPassword(SchoolStore store) async {
     final password = passwordController.text;
     if (password.length < 6) {
-      fail(tr('كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.', 'Le mot de passe doit contenir au moins 6 caractères ou chiffres.'));
+      fail(
+        tr(
+          'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل.',
+          'Le mot de passe doit contenir au moins 6 caractères ou chiffres.',
+        ),
+      );
       return;
     }
     if (password != confirmPasswordController.text) {
-      fail(tr('تأكيد كلمة المرور غير مطابق.', 'La confirmation ne correspond pas au mot de passe.'));
+      fail(
+        tr(
+          'تأكيد كلمة المرور غير مطابق.',
+          'La confirmation ne correspond pas au mot de passe.',
+        ),
+      );
       return;
     }
     setState(() {
@@ -132,7 +154,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       }
       setState(() {
         success = true;
-        message = tr('تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.', 'Mot de passe modifié avec succès. Tu peux te connecter maintenant.');
+        message = tr(
+          'تم تغيير كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.',
+          'Mot de passe modifié avec succès. Tu peux te connecter maintenant.',
+        );
       });
       await Future<void>.delayed(const Duration(milliseconds: 1600));
       if (mounted) {
@@ -140,7 +165,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       }
     } on Object catch (error) {
       if (mounted) {
-        fail(tr('تعذر تغيير كلمة المرور: ${friendlyApiError(error)}', 'Impossible de modifier le mot de passe : ${friendlyApiError(error)}'));
+        fail(
+          tr(
+            'تعذر تغيير كلمة المرور: ${friendlyApiError(error)}',
+            'Impossible de modifier le mot de passe : ${friendlyApiError(error)}',
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -170,7 +200,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         Icons.lock_outline_rounded,
         tr('نسيت كلمة المرور؟', 'Mot de passe oublié ?'),
         Text(
-          tr('أدخل رقم هاتفك وسنرسل إليك رمزاً لاستعادة حسابك.', 'Saisis ton numéro et nous t’enverrons un code pour récupérer ton compte.'),
+          tr(
+            'أدخل رقم هاتفك وسنرسل إليك رمزاً لاستعادة حسابك.',
+            'Saisis ton numéro et nous t’enverrons un code pour récupérer ton compte.',
+          ),
           textAlign: TextAlign.center,
           style: subStyle,
         ),
@@ -181,7 +214,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         Column(
           children: [
             Text(
-              tr('أرسلنا رمزاً من $codeLength أرقام إلى', 'Nous avons envoyé un code à $codeLength chiffres au'),
+              tr(
+                'أرسلنا رمزاً من $codeLength أرقام إلى',
+                'Nous avons envoyé un code à $codeLength chiffres au',
+              ),
               textAlign: TextAlign.center,
               style: subStyle,
             ),
@@ -197,7 +233,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         Icons.check_rounded,
         tr('أنشئ كلمة مرور جديدة', 'Crée un nouveau mot de passe'),
         Text(
-          tr('اختر كلمة مرور قوية ومختلفة عن كلمات المرور السابقة.', 'Choisis un mot de passe solide, différent des précédents.'),
+          tr(
+            'اختر كلمة مرور قوية ومختلفة عن كلمات المرور السابقة.',
+            'Choisis un mot de passe solide, différent des précédents.',
+          ),
           textAlign: TextAlign.center,
           style: subStyle,
         ),
@@ -384,7 +423,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           ),
         ),
         const SizedBox(height: 26),
-        EpsPrimaryButton(label: tr('تحقق من الرمز', 'Vérifier le code'), onPressed: confirmCode),
+        EpsPrimaryButton(
+          label: tr('تحقق من الرمز', 'Vérifier le code'),
+          onPressed: confirmCode,
+        ),
         const SizedBox(height: 20),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,

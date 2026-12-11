@@ -40,10 +40,8 @@ class _AdminQuizSubmissionsState extends State<AdminQuizSubmissions> {
   Future<void> grade(EpsQuizSubmission s) async {
     final result = await showDialog<({double grade, String feedback})>(
       context: context,
-      builder: (_) => _GradeDialog(
-        initialGrade: s.grade,
-        initialFeedback: s.feedback,
-      ),
+      builder: (_) =>
+          _GradeDialog(initialGrade: s.grade, initialFeedback: s.feedback),
     );
     if (result == null || !mounted) return;
     try {
@@ -55,7 +53,8 @@ class _AdminQuizSubmissionsState extends State<AdminQuizSubmissions> {
       );
       await load();
     } on Object catch (e) {
-      if (mounted) setState(() => error = 'تعذر حفظ التصحيح: ${friendlyApiError(e)}');
+      if (mounted)
+        setState(() => error = 'تعذر حفظ التصحيح: ${friendlyApiError(e)}');
     }
   }
 
@@ -117,13 +116,18 @@ class _AdminQuizSubmissionsState extends State<AdminQuizSubmissions> {
                               kind: SecureContentKind.pdf,
                             ),
                           ),
-                          icon: const Icon(Icons.description_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.description_outlined,
+                            size: 16,
+                          ),
                           label: const Text('فتح الإجابة'),
                         ),
                         const Spacer(),
                         FilledButton(
                           onPressed: () => grade(s),
-                          child: Text(s.grade == null ? 'تصحيح' : 'تعديل التصحيح'),
+                          child: Text(
+                            s.grade == null ? 'تصحيح' : 'تعديل التصحيح',
+                          ),
                         ),
                       ],
                     ),
@@ -137,7 +141,10 @@ class _AdminQuizSubmissionsState extends State<AdminQuizSubmissions> {
 }
 
 class _GradeDialog extends StatefulWidget {
-  const _GradeDialog({required this.initialGrade, required this.initialFeedback});
+  const _GradeDialog({
+    required this.initialGrade,
+    required this.initialFeedback,
+  });
 
   final double? initialGrade;
   final String initialFeedback;

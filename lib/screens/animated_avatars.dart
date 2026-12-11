@@ -115,9 +115,8 @@ class _AnimatedStudentAvatarState extends State<AnimatedStudentAvatar>
       height: widget.size,
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (context, child) => CustomPaint(
-          painter: _AvatarPainter(look, _controller.value),
-        ),
+        builder: (context, child) =>
+            CustomPaint(painter: _AvatarPainter(look, _controller.value)),
       ),
     );
   }
@@ -256,11 +255,7 @@ class _AvatarPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = headR * 0.08;
       for (final dx in [-0.36, 0.36]) {
-        canvas.drawCircle(
-          Offset(cx + headR * dx, eyeY),
-          headR * 0.2,
-          frame,
-        );
+        canvas.drawCircle(Offset(cx + headR * dx, eyeY), headR * 0.2, frame);
       }
       canvas.drawLine(
         Offset(cx - headR * 0.16, eyeY),

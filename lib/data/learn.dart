@@ -796,6 +796,7 @@ class EpsQuiz {
   final bool isFree;
   final DateTime? publishDate;
   final int questionsCount;
+
   /// 'app' (questions in the app) or 'pdf' (solved on paper, answer uploaded).
   final String examFormat;
   final String pdfUrl;
@@ -1095,13 +1096,10 @@ class LearnRepository {
         .single();
     final rest = payload.length < 2
         ? const []
-        : await client
-              .from('subject_subscriptions')
-              .insert([
-                for (final p in payload.skip(1))
-                  {...p, 'request_ref': first['request_ref']},
-              ])
-              .select();
+        : await client.from('subject_subscriptions').insert([
+            for (final p in payload.skip(1))
+              {...p, 'request_ref': first['request_ref']},
+          ]).select();
     return [first, ..._list(rest)].map(EpsSubscription.fromRow).toList();
   }
 
@@ -2842,21 +2840,41 @@ class LearnRepository {
   Future<void> update(String table, String id, Map<String, dynamic> values) =>
       client.from(table).update(values).eq('id', id);
 
-  /// Uploads an exam file (a PDF) and returns its public address.
+  /// Uploads an exam file (a PDF or a photo) and returns its public address.
   Future<String> uploadExamFile(Uint8List bytes, String folder) async {
-    final path = '$folder/${DateTime.now().millisecondsSinceEpoch}.pdf';
+    final (ext, type) = _examFileType(bytes);
+    final path = '$folder/${DateTime.now().millisecondsSinceEpoch}.$ext';
     await client.storage
         .from('exam-files')
         .uploadBinary(
           path,
           bytes,
-          fileOptions: FileOptions(contentType: 'application/pdf', upsert: false),
+          fileOptions: FileOptions(contentType: type, upsert: false),
         );
     return client.storage.from('exam-files').getPublicUrl(path);
   }
 
+  /// File extension and content type from the first bytes of the file.
+  static (String, String) _examFileType(Uint8List b) {
+    bool starts(List<int> sig, [int at = 0]) =>
+        b.length >= at + sig.length &&
+        [
+          for (var i = 0; i < sig.length; i++) b[at + i] == sig[i],
+        ].every((x) => x);
+    if (starts([0x89, 0x50, 0x4E, 0x47])) return ('png', 'image/png');
+    if (starts([0xFF, 0xD8, 0xFF])) return ('jpg', 'image/jpeg');
+    if (starts([0x52, 0x49, 0x46, 0x46]) &&
+        starts([0x57, 0x45, 0x42, 0x50], 8)) {
+      return ('webp', 'image/webp');
+    }
+    return ('pdf', 'application/pdf');
+  }
+
   /// The student's answer to one PDF exam, or null if none was sent yet.
-  Future<EpsQuizSubmission?> mySubmission(String quizId, String studentId) async {
+  Future<EpsQuizSubmission?> mySubmission(
+    String quizId,
+    String studentId,
+  ) async {
     final rows = _list(
       await client
           .from('quiz_submissions')
@@ -2958,6 +2976,7 @@ class LearnStore extends ChangeNotifier {
   List<EpsLiveSession> liveSessions = [];
   Set<String> reminders = {};
   List<EpsQuiz> quizzes = [];
+
   /// PDF exams (solved on paper); kept apart from the in-app quizzes.
   List<EpsQuiz> pdfExams = [];
   List<EpsAttempt> attempts = [];
@@ -3426,8 +3445,7 @@ class LearnStore extends ChangeNotifier {
         for (final s in cartSubjects)
           EpsSubscription.fromRow({
             'id': 'local-${s.id}',
-            'request_ref':
-                'EP${DateTime.now().millisecondsSinceEpoch % 10000}',
+            'request_ref': 'EP${DateTime.now().millisecondsSinceEpoch % 10000}',
             'subject_id': s.id,
             'plan_code': plan.code,
             'amount': plan.priceFor(cartAmounts[s.id] ?? s.monthlyPrice),

@@ -493,7 +493,10 @@ class _AdminGroupsState extends State<AdminGroups> {
                       ),
                       TextButton.icon(
                         onPressed: busy ? null : () => linkGroupTeachers(g),
-                        icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_rounded,
+                          size: 16,
+                        ),
                         label: const Text('الأساتذة'),
                       ),
                       TextButton(

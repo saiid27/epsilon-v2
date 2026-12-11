@@ -75,10 +75,7 @@ class AdminDetailPage extends StatelessWidget {
                     ? null
                     : Text(
                         g.note,
-                        style: const TextStyle(
-                          fontSize: 9,
-                          color: Eps.blue,
-                        ),
+                        style: const TextStyle(fontSize: 9, color: Eps.blue),
                       ),
                 children: [
                   if (g.lines.isEmpty)
@@ -328,10 +325,10 @@ class AdminDetails {
       if (s['status'] != 'active' || !_notExpired(s, now)) continue;
       final subject = subjectById['${s['subject_id']}'];
       final section = _text(subject?['course_id']);
-      bySection.putIfAbsent(section, () => {}).putIfAbsent(
-        '${s['student_id']}',
-        () => [],
-      ).add(_subjectOf(subjectById, s['subject_id']));
+      bySection
+          .putIfAbsent(section, () => {})
+          .putIfAbsent('${s['student_id']}', () => [])
+          .add(_subjectOf(subjectById, s['subject_id']));
     }
     AdminDetailGroup group(String id, String title) {
       final entries = bySection[id] ?? const <String, List<String>>{};
@@ -351,8 +348,7 @@ class AdminDetails {
 
     final groups = [
       for (final c in courses) group('${c['id']}', _text(c['title'])),
-      if (bySection.containsKey(''))
-        group('', 'بدون قسم'),
+      if (bySection.containsKey('')) group('', 'بدون قسم'),
     ];
     return AdminDetailPage(
       title: 'الطلاب حسب القسم',
