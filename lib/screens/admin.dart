@@ -1775,6 +1775,15 @@ class _AdminConsoleState extends State<AdminConsole> {
           ],
           extra: [
             IconButton(
+              tooltip: 'تسجيل خروج الطالب من جلسته',
+              icon: const Icon(Icons.logout_rounded, size: 19, color: Eps.red),
+              onPressed: () => endStudentSession(
+                context,
+                '${u['id']}',
+                '${u['name'] ?? 'الطالب'}',
+              ),
+            ),
+            IconButton(
               tooltip: 'الملف الشخصي للطالب',
               icon: const Icon(Icons.person_search_rounded, size: 19),
               onPressed: () => pushPage(

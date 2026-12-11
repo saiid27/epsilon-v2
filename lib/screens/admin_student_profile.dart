@@ -293,6 +293,21 @@ class _AdminStudentProfileState extends State<AdminStudentProfile> {
                 ? null
                 : () => setStatus(isActive ? 'frozen' : 'active'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Eps.red,
+              side: const BorderSide(color: Color(0xFFF6CDD2)),
+              minimumSize: const Size.fromHeight(44),
+            ),
+            onPressed: () => endStudentSession(
+              context,
+              studentId,
+              name.isEmpty ? 'الطالب' : name,
+            ),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('تسجيل خروج من الجلسة (بدون تجميد)'),
+          ),
         ]),
         _card([
           const Text(

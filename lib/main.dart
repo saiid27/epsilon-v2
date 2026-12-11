@@ -1504,7 +1504,7 @@ class SchoolStore extends ChangeNotifier {
   AccountStatus _statusFromString(String? value) {
     return switch (value) {
       'active' => AccountStatus.active,
-      'blocked' => AccountStatus.blocked,
+      'blocked' || 'frozen' => AccountStatus.blocked,
       'rejected' => AccountStatus.rejected,
       _ => AccountStatus.pending,
     };

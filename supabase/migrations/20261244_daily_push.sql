@@ -132,7 +132,7 @@ begin
   select array_agg(u.id::text) into ids
   from public.users u
   where coalesce(u.push_token, '') <> ''
-    and coalesce(u.status, 'active') not in ('blocked', 'rejected')
+    and coalesce(u.status, 'active') not in ('blocked', 'frozen', 'rejected')
     and (
       coalesce(s.audience, 'students') = 'everyone'
       or (u.role = 'student' and (
