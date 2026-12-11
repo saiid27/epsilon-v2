@@ -16,8 +16,7 @@ create extension if not exists pg_net;
 create table if not exists public.daily_push_messages (
   id uuid primary key default gen_random_uuid(),
   slot text not null default 'any' check (slot in ('morning', 'evening', 'any')),
-  kind text not null default 'motivation'
-    check (kind in ('motivation', 'promo', 'teaser')),
+  kind text not null default 'motivation',
   title text not null,
   body text not null,
   active boolean not null default true,
@@ -26,18 +25,28 @@ create table if not exists public.daily_push_messages (
   created_at timestamptz not null default now()
 );
 
+-- Kinds: motivation, promo, teaser, quran, dhikr, wisdom, dua.
+alter table public.daily_push_messages
+  drop constraint if exists daily_push_messages_kind_check;
+alter table public.daily_push_messages
+  add constraint daily_push_messages_kind_check
+  check (kind in ('motivation', 'promo', 'teaser', 'quran', 'dhikr', 'wisdom', 'dua'));
+
 create table if not exists public.daily_push_settings (
   id integer primary key default 1 check (id = 1),
   enabled boolean not null default true,
   morning_time time not null default '08:00',
   evening_time time not null default '20:00',
-  audience text not null default 'students'
+  audience text not null default 'everyone'
     check (audience in ('students', 'subscribers', 'everyone')),
   last_morning date,
   last_evening date,
   updated_at timestamptz not null default now()
 );
 insert into public.daily_push_settings (id) values (1) on conflict do nothing;
+-- Everyone who has the app receives the daily messages.
+alter table public.daily_push_settings alter column audience set default 'everyone';
+update public.daily_push_settings set audience = 'everyone' where audience = 'students';
 
 create table if not exists public.daily_push_log (
   id bigserial primary key,
@@ -227,7 +236,8 @@ exception when others then
   raise notice 'pg_cron is not available: %', sqlerrm;
 end $$;
 
--- Starter messages (only when the table is empty). The admin edits them later.
+-- Starter messages: each is added once (by its title), so running this file
+-- again only adds the missing ones. The admin edits them later.
 insert into public.daily_push_messages (slot, kind, title, body)
 select v.slot, v.kind, v.title, v.body
 from (values
@@ -262,6 +272,46 @@ from (values
   ('any', 'teaser', 'اشتقنا لك 💙', 'مرّ وقت منذ آخر زيارة. دروسك وملخصاتك كلها بانتظارك في Epsilon.'),
   ('any', 'teaser', 'ملفات جديدة في الأرشيف 📂', 'زملاؤك شاركوا ملخصات ومراجعات جديدة. ألقِ نظرة الآن.'),
   ('any', 'teaser', 'هل تعرف هذه الحيلة؟ 💡', 'في Epsilon يمكنك فتح الملخص والتمارين مباشرة من قائمة الدروس. جرّبها الآن.'),
-  ('any', 'teaser', 'اختبر نفسك الليلة 🎯', 'اختبارات جديدة متاحة. اعرف مستواك الحقيقي قبل الامتحان.')
+  ('any', 'teaser', 'اختبر نفسك الليلة 🎯', 'اختبارات جديدة متاحة. اعرف مستواك الحقيقي قبل الامتحان.'),
+  -- Morning remembrances (أذكار الصباح)
+  ('morning', 'dhikr', 'أذكار الصباح 🌅', 'أصبحنا وأصبح الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له. صباحك بركة وتوفيق يا {name}.'),
+  ('morning', 'dhikr', 'ابدأ يومك بذكر الله ☀️', 'اللهم بك أصبحنا، وبك أمسينا، وبك نحيا، وبك نموت، وإليك النشور.'),
+  ('morning', 'dhikr', 'حصّن يومك 🤍', 'بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم (ثلاث مرات).'),
+  ('morning', 'dhikr', 'رضيت بالله ربا 🌿', 'رضيت بالله ربا، وبالإسلام دينا، وبمحمد ﷺ نبيا. ثم توكل على الله وابدأ درسك.'),
+  ('morning', 'dhikr', 'دعاء الصباح للطالب 📚', 'اللهم إني أسألك علما نافعا، ورزقا طيبا، وعملا متقبلا.'),
+  ('morning', 'dhikr', 'يا حي يا قيوم 🤲', 'يا حي يا قيوم برحمتك أستغيث، أصلح لي شأني كله، ولا تكلني إلى نفسي طرفة عين.'),
+  -- Evening remembrances (أذكار المساء)
+  ('evening', 'dhikr', 'أذكار المساء 🌙', 'أمسينا وأمسى الملك لله، والحمد لله، لا إله إلا الله وحده لا شريك له. مساؤك طمأنينة يا {name}.'),
+  ('evening', 'dhikr', 'مساء الذكر والسكينة ✨', 'اللهم بك أمسينا، وبك أصبحنا، وبك نحيا، وبك نموت، وإليك المصير.'),
+  ('evening', 'dhikr', 'حصّن ليلتك 🤍', 'أعوذ بكلمات الله التامات من شر ما خلق (ثلاث مرات).'),
+  ('evening', 'dhikr', 'قبل أن تنام 🌌', 'اقرأ آية الكرسي، ثم قل: باسمك اللهم أموت وأحيا. نوما هنيئا وغدا أجمل.'),
+  ('evening', 'dhikr', 'سبحان الله وبحمده 💚', 'من قالها مئة مرة حُطّت خطاياه وإن كانت مثل زبد البحر. جرّبها الآن بعد مراجعتك.'),
+  -- Quran
+  ('morning', 'quran', '﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾ 📖', 'دعاء علّمه الله لنبيه ﷺ. اجعله شعارك اليوم وأنت تفتح دروسك. [طه: 114]'),
+  ('any', 'quran', '﴿إِنَّ مَعَ الْعُسْرِ يُسْرًا﴾', 'إن كان الدرس صعبا اليوم فبعد الصبر فهم ونجاح بإذن الله. [الشرح: 6]'),
+  ('any', 'quran', '﴿وَأَن لَّيْسَ لِلْإِنسَانِ إِلَّا مَا سَعَىٰ﴾', 'جهدك اليوم هو نتيجتك غدا. اسعَ والله لا يضيع تعبك. [النجم: 39]'),
+  ('morning', 'quran', '﴿يَرْفَعِ اللَّهُ الَّذِينَ آمَنُوا مِنكُمْ وَالَّذِينَ أُوتُوا الْعِلْمَ دَرَجَاتٍ﴾', 'العلم رفعة في الدنيا والآخرة. ابدأ يومك بنية طلب العلم. [المجادلة: 11]'),
+  ('any', 'quran', '﴿وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ﴾', 'عليه توكلت وإليه أنيب. خذ بالأسباب وادرس، والتوفيق من الله. [هود: 88]'),
+  ('evening', 'quran', '﴿لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا﴾', 'لا تحمّل نفسك فوق طاقتها؛ قليل دائم خير من كثير منقطع. [البقرة: 286]'),
+  ('any', 'quran', '﴿رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي﴾', 'دعاء موسى عليه السلام، قله قبل المراجعة وقبل الامتحان. [طه: 25-26]'),
+  ('evening', 'quran', '﴿وَلَا تَيْأَسُوا مِن رَّوْحِ اللَّهِ﴾', 'مهما تأخرت في المراجعة، الباب ما زال مفتوحا. ابدأ الليلة ولو بدرس واحد. [يوسف: 87]'),
+  ('any', 'quran', '﴿وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا﴾', 'من اجتهد هداه الله إلى الطريق. واصل يا {name}. [العنكبوت: 69]'),
+  ('any', 'quran', '﴿فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ﴾', 'اعزم على خطتك الدراسية اليوم، وتوكل على الله. [آل عمران: 159]'),
+  -- Hadith and wisdom (حكم)
+  ('morning', 'wisdom', 'طريقك إلى الجنة 🌟', 'قال ﷺ: «من سلك طريقا يلتمس فيه علما سهّل الله له به طريقا إلى الجنة». رواه مسلم.'),
+  ('any', 'wisdom', 'احرص على ما ينفعك 💡', 'قال ﷺ: «احرص على ما ينفعك، واستعن بالله ولا تعجز». رواه مسلم.'),
+  ('evening', 'wisdom', 'حكمة الليلة 🌙', 'بقدر الكدّ تُكتسب المعالي، ومن طلب العلا سهر الليالي.'),
+  ('any', 'wisdom', 'حكمة اليوم 🪨', 'قطرة الماء تثقب الصخر لا بالقوة ولكن بالتكرار. راجع قليلا كل يوم.'),
+  ('morning', 'wisdom', 'من جدّ وجد 🌾', 'من جدّ وجد، ومن زرع حصد، ومن سار على الدرب وصل.'),
+  ('any', 'wisdom', 'العلم نور ✨', 'قال الإمام الشافعي: شكوت إلى وكيع سوء حفظي، فأرشدني إلى ترك المعاصي، وأخبرني بأن العلم نور، ونور الله لا يُهدى لعاصي.'),
+  ('any', 'wisdom', 'العلم في الصغر 🖋️', 'العلم في الصغر كالنقش على الحجر. ما تتعلمه اليوم يبقى معك العمر كله.'),
+  -- Prayers for success (دعاء بالتوفيق)
+  ('morning', 'dua', 'دعاء التيسير 🤲', 'اللهم لا سهل إلا ما جعلته سهلا، وأنت تجعل الحزن إذا شئت سهلا. وفقك الله يا {name}.'),
+  ('evening', 'dua', 'دعاء بالتوفيق 🤲', 'اللهم انفعني بما علمتني، وعلمني ما ينفعني، وزدني علما. نسأل الله لك النجاح والتفوق.'),
+  ('any', 'dua', 'دعاء قبل المذاكرة 📖', 'اللهم إني أستودعك ما قرأت وما حفظت وما تعلمت، فردّه إليّ عند حاجتي إليه.'),
+  ('evening', 'dua', 'دعوة لك من Epsilon 💙', 'رب يسّر ولا تعسّر، وتمّم بالخير. نسأل الله أن يكتب لك النجاح في امتحاناتك يا {name}.'),
+  ('morning', 'dua', 'دعاء الخروج للدراسة 🚶', 'بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله. يوم موفق بإذن الله.')
 ) as v(slot, kind, title, body)
-where not exists (select 1 from public.daily_push_messages);
+where not exists (
+  select 1 from public.daily_push_messages d where d.title = v.title
+);

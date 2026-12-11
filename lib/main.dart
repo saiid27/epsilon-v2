@@ -179,6 +179,9 @@ Future<void> main() async {
   final backendStatus = await BackendBootstrap.initialize();
   // Push setup runs in the background: on iOS it can wait for an APNs token
   // (never available in the simulator), and it must not block the first screen.
+  FirebasePush.showInApp = (id, title, body) => unawaited(
+    PushNotifications.showLocalNotification(id: id, title: title, body: body),
+  );
   unawaited(FirebasePush.init());
   runApp(EpsilonApp(backendStatus: backendStatus));
 }

@@ -16,6 +16,10 @@ class _AdminDailyPushPageState extends State<AdminDailyPushPage> {
     'motivation': ('تحفيزية', EpsTone.green, Icons.bolt_rounded),
     'promo': ('دعائية', EpsTone.blue, Icons.campaign_rounded),
     'teaser': ('تشويقية', EpsTone.orange, Icons.auto_awesome_rounded),
+    'quran': ('آية قرآنية', EpsTone.green, Icons.menu_book_rounded),
+    'dhikr': ('أذكار', EpsTone.blue, Icons.wb_twilight_rounded),
+    'wisdom': ('حكمة', EpsTone.gray, Icons.lightbulb_outline_rounded),
+    'dua': ('دعاء بالتوفيق', EpsTone.orange, Icons.volunteer_activism_rounded),
   };
   static const slots = {
     'morning': ('الصباح', Icons.wb_sunny_rounded),
@@ -30,7 +34,7 @@ class _AdminDailyPushPageState extends State<AdminDailyPushPage> {
   bool enabled = true;
   TimeOfDay morning = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay evening = const TimeOfDay(hour: 20, minute: 0);
-  String audience = 'students';
+  String audience = 'everyone';
   List<Map<String, dynamic>> messages = [];
   List<Map<String, dynamic>> log = [];
   String sending = '';
@@ -79,7 +83,7 @@ class _AdminDailyPushPageState extends State<AdminDailyPushPage> {
           enabled = s['enabled'] != false;
           morning = _time(s['morning_time'], morning);
           evening = _time(s['evening_time'], evening);
-          audience = '${s['audience'] ?? 'students'}';
+          audience = '${s['audience'] ?? 'everyone'}';
         }
         messages = List<Map<String, dynamic>>.from(m);
         log = List<Map<String, dynamic>>.from(l);

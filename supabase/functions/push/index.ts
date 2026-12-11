@@ -75,6 +75,11 @@ Deno.serve(async (req) => {
     }
     const tokens = [...byToken.keys()];
     if (tokens.length === 0) return Response.json({ sent: 0, failed: 0 });
+    const tagOf = (a: string, b: string) => {
+      let h = 0;
+      for (const c of a + '|' + b) h = (h * 31 + c.charCodeAt(0)) | 0;
+      return 'eps' + (h >>> 0).toString(36);
+    };
     const fill = (v: string, name: string) =>
       personal ? v.replaceAll('{name}', name || 'بطل').replace(/\s+([،,!؟?])/g, '$1') : v;
 
@@ -97,7 +102,22 @@ Deno.serve(async (req) => {
             token,
             notification: { title: fill(title, name), body: fill(text, name) },
             ...(Object.keys(data).length ? { data } : {}),
-            android: { priority: 'high' },
+            // The app's high-importance channel, so the message drops down
+            // at the top of the screen (heads-up) with sound. The tag keeps
+            // one copy if the same message arrives twice.
+            android: {
+              priority: 'high',
+              notification: {
+                channel_id: 'epsilon_notifications',
+                notification_priority: 'PRIORITY_HIGH',
+                default_sound: true,
+                tag: data.tag || tagOf(title, text),
+              },
+            },
+            apns: {
+              headers: { 'apns-priority': '10' },
+              payload: { aps: { sound: 'default' } },
+            },
           },
         }),
       });

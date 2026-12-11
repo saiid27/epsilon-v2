@@ -13,6 +13,13 @@ class FirebasePush {
   static bool ready = false;
   static String? token;
 
+  /// Shows a message that arrives while the app is open (Firebase shows
+  /// nothing by itself then). Set by main.dart to a local notification.
+  static void Function(String id, String title, String body)? showInApp;
+
+  /// Ids already shown, so a message is never shown twice.
+  static final Set<String> _shown = {};
+
   static Future<void> init() async {
     if (kIsWeb) return;
     try {
@@ -23,6 +30,20 @@ class FirebasePush {
       token = await messaging.getToken();
       messaging.onTokenRefresh.listen((t) {
         token = t;
+      });
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      FirebaseMessaging.onMessage.listen((m) {
+        final n = m.notification;
+        if (n == null) return;
+        // iOS shows it itself (options above); Android needs a local one.
+        if (defaultTargetPlatform != TargetPlatform.android) return;
+        final id = m.messageId ?? '${n.title}|${n.body}';
+        if (!_shown.add(id)) return;
+        showInApp?.call(id, n.title ?? 'Epsilon', n.body ?? '');
       });
       ready = true;
     } on Object catch (e) {
