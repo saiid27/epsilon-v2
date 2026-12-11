@@ -5,7 +5,11 @@
 -- The admin manages everything from the panel (الرسائل اليومية): the texts,
 -- the times, on/off, and "send now". pg_cron checks every 10 minutes and
 -- sends each slot once a day. Mauritania is on UTC, so times are UTC.
--- {name} in a title or text is replaced with the student's first name.
+-- {name} in a title or text is replaced with the student's first name by the
+-- "push" function (deploy its new version first), once this is turned on:
+--   insert into public.push_config values ('personal_names', 'on')
+--   on conflict (key) do update set value = 'on';
+-- Until then {name} becomes «بطل» so no student ever sees the raw tag.
 
 create extension if not exists pg_net;
 
@@ -82,6 +86,9 @@ declare
   m public.daily_push_messages;
   ids text[];
   chunk text[];
+  personal text;
+  t_title text;
+  t_body text;
   i integer;
   total integer := 0;
 begin
@@ -100,6 +107,7 @@ begin
   if secret is null or base is null then
     raise exception 'push_config is missing push_secret or supabase_url';
   end if;
+  select value into personal from public.push_config where key = 'personal_names';
   select * into s from public.daily_push_settings where id = 1;
 
   -- The least-sent active message of this slot (ties broken at random), so
@@ -128,6 +136,12 @@ begin
       ))
     );
   ids := coalesce(ids, '{}');
+  t_title := m.title;
+  t_body := m.body;
+  if coalesce(personal, '') <> 'on' then
+    t_title := replace(t_title, '{name}', 'بطل');
+    t_body := replace(t_body, '{name}', 'بطل');
+  end if;
 
   -- 100 students per call, so each call finishes quickly.
   i := 1;
@@ -141,8 +155,8 @@ begin
       ),
       body := jsonb_build_object(
         'user_ids', to_jsonb(chunk),
-        'title', m.title,
-        'body', m.body,
+        'title', t_title,
+        'body', t_body,
         'data', jsonb_build_object('type', 'daily', 'slot', which)
       )
     );
