@@ -1546,21 +1546,31 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   List<Widget> payments() {
     final students = {for (final u in rows('students')) '${u['id']}': u};
-    // Only the requests waiting for review (قيد المراجعة).
-    final subs = rows('subs').where((s) => s['status'] == 'pending').toList();
+    // Only the requests waiting for review (قيد المراجعة). Subjects sent with
+    // the same receipt are one payment, reviewed together.
+    final batches = <String, List<EpsSubscription>>{};
+    for (final s in rows('subs').where((s) => s['status'] == 'pending')) {
+      final sub = EpsSubscription.fromRow(s);
+      final key = sub.receiptUrl.isEmpty
+          ? sub.id
+          : '${sub.studentId}|${sub.receiptUrl.hashCode}';
+      (batches[key] ??= []).add(sub);
+    }
     return [
-      for (final s in subs)
+      for (final batch in batches.values)
         Builder(
           builder: (context) {
-            final sub = EpsSubscription.fromRow(s);
+            final sub = batch.first;
             final student = students[sub.studentId];
             final badge = subscriptionBadge(sub)!;
+            final total = batch.fold<int>(0, (t, s) => t + s.amount);
             return rowTile(
               title:
-                  '${student?['name'] ?? 'طالب'} — ${subjectName(sub.subjectId)}',
+                  '${student?['name'] ?? 'طالب'} — ${batch.map((s) => subjectName(s.subjectId)).join('، ')}',
               subtitle: [
-                sub.ref,
-                'MRU ${formatMru(sub.amount)}',
+                {for (final s in batch) s.ref}.join('، '),
+                if (batch.length > 1) '${batch.length} مواد',
+                'MRU ${formatMru(total)}',
                 '${student?['phone'] ?? ''}',
                 if (sub.transactionRef.isNotEmpty)
                   'عملية ${sub.transactionRef}',
@@ -1585,59 +1595,57 @@ class _AdminConsoleState extends State<AdminConsole> {
                       ),
                     ),
                   ),
-                if (sub.status == SubscriptionStatus.pending) ...[
-                  IconButton(
-                    tooltip: 'قبول',
-                    icon: const Icon(
-                      Icons.check_circle_outline_rounded,
-                      color: Eps.green,
-                    ),
-                    onPressed: () {
-                      final months =
-                          LearnScope.read(
-                            context,
-                          ).planByCode(sub.planCode)?.months ??
-                          1;
-                      run(
-                        () => repo.reviewSubscription(
-                          subscription: sub,
-                          approve: true,
-                          months: months,
+                IconButton(
+                  tooltip: batch.length > 1 ? 'قبول الكل' : 'قبول',
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: Eps.green,
+                  ),
+                  onPressed: () {
+                    final months =
+                        LearnScope.read(
+                          context,
+                        ).planByCode(sub.planCode)?.months ??
+                        1;
+                    run(
+                      () => repo.reviewSubscriptions(
+                        subscriptions: batch,
+                        approve: true,
+                        months: months,
+                      ),
+                      'تم تفعيل الاشتراك وإشعار الطالب',
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: batch.length > 1 ? 'رفض الكل' : 'رفض',
+                  icon: const Icon(Icons.cancel_outlined, color: Eps.red),
+                  onPressed: () async {
+                    final values = await _editDialog(
+                      context,
+                      title: 'سبب الرفض',
+                      fields: const [
+                        _Field('reason', 'السبب', required: true),
+                      ],
+                      initial: const {'reason': 'صورة الوصل غير واضحة'},
+                    );
+                    if (values != null) {
+                      await run(
+                        () => repo.reviewSubscriptions(
+                          subscriptions: batch,
+                          approve: false,
+                          reason: '${values['reason']}',
                         ),
-                        'تم تفعيل الاشتراك وإشعار الطالب',
+                        'تم رفض الطلب وإشعار الطالب',
                       );
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'رفض',
-                    icon: const Icon(Icons.cancel_outlined, color: Eps.red),
-                    onPressed: () async {
-                      final values = await _editDialog(
-                        context,
-                        title: 'سبب الرفض',
-                        fields: const [
-                          _Field('reason', 'السبب', required: true),
-                        ],
-                        initial: const {'reason': 'صورة الوصل غير واضحة'},
-                      );
-                      if (values != null) {
-                        await run(
-                          () => repo.reviewSubscription(
-                            subscription: sub,
-                            approve: false,
-                            reason: '${values['reason']}',
-                          ),
-                          'تم رفض الطلب وإشعار الطالب',
-                        );
-                      }
-                    },
-                  ),
-                ],
+                    }
+                  },
+                ),
               ],
             );
           },
         ),
-      if (subs.isEmpty)
+      if (batches.isEmpty)
         const Text('لا توجد طلبات دفع بعد', style: TextStyle(color: Eps.muted)),
     ];
   }

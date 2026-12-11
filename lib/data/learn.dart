@@ -1082,11 +1082,23 @@ class LearnRepository {
         .eq('student_id', studentId)
         .inFilter('subject_id', [for (final s in subjects) s.id])
         .inFilter('status', ['pending', 'rejected']);
-    final rows = await client
+    if (payload.isEmpty) return [];
+    // One payment, one request number: the first row gets it, the rest share it.
+    final first = await client
         .from('subject_subscriptions')
-        .insert(payload)
-        .select();
-    return _list(rows).map(EpsSubscription.fromRow).toList();
+        .insert(payload.first)
+        .select()
+        .single();
+    final rest = payload.length < 2
+        ? const []
+        : await client
+              .from('subject_subscriptions')
+              .insert([
+                for (final p in payload.skip(1))
+                  {...p, 'request_ref': first['request_ref']},
+              ])
+              .select();
+    return [first, ..._list(rest)].map(EpsSubscription.fromRow).toList();
   }
 
   /// The section subscriptions of one student, or of everyone (the admin).
@@ -1259,14 +1271,29 @@ class LearnRepository {
     required bool approve,
     String reason = '',
     int months = 1,
+  }) => reviewSubscriptions(
+    subscriptions: [subscription],
+    approve: approve,
+    reason: reason,
+    months: months,
+  );
+
+  /// Reviews every subject of one payment in a single update, so the student
+  /// gets one decision and one notification.
+  Future<void> reviewSubscriptions({
+    required List<EpsSubscription> subscriptions,
+    required bool approve,
+    String reason = '',
+    int months = 1,
   }) async {
+    if (subscriptions.isEmpty) return;
     final now = DateTime.now().toUtc();
     // An accepted payment also activates a paid account that was waiting.
     if (approve) {
       await client
           .from('users')
           .update({'status': 'active'})
-          .eq('id', subscription.studentId)
+          .inFilter('id', {for (final s in subscriptions) s.studentId}.toList())
           .eq('status', 'pending');
     }
     await client
@@ -1283,7 +1310,7 @@ class LearnRepository {
               now.day,
             ).toUtc().toIso8601String(),
         })
-        .eq('id', subscription.id);
+        .inFilter('id', [for (final s in subscriptions) s.id]);
   }
 
   Future<List<EpsLesson>> lessons() async => (await _select(
