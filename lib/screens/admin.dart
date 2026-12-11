@@ -1189,11 +1189,6 @@ class _AdminConsoleState extends State<AdminConsole> {
         ),
       ),
       IconButton(
-        tooltip: 'التمارين',
-        icon: const Icon(Icons.receipt_long_outlined, size: 19),
-        onPressed: () => pushPage(context, _ExercisesAdmin(lesson: l)),
-      ),
-      IconButton(
         tooltip: '${l['pdf_url'] ?? ''}'.isEmpty
             ? 'رفع ملخص الدرس (PDF أو صورة)'
             : 'استبدال ملخص الدرس (PDF أو صورة)',

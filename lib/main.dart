@@ -13680,21 +13680,6 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
     super.dispose();
   }
 
-  void _openFile(String url, String fileName) {
-    if (url.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('هذا الملف غير متوفر حالياً')),
-      );
-      return;
-    }
-    _launchUrl(url);
-  }
-
-  Future<void> _launchUrl(String url) async {
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

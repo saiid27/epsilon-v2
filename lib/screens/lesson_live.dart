@@ -268,16 +268,11 @@ class _LessonScreenState extends State<LessonScreen> {
                       ],
                     ),
                     child: GestureDetector(
-                      // In-app exercises (listed below) count as filled too.
-                      onTap:
-                          lesson.exercisesUrl.isEmpty &&
-                              learn.exercisesFor(lesson.id).isNotEmpty
-                          ? null
-                          : () => openLessonFile(
-                              context,
-                              '${lesson.title} - Exercices',
-                              lesson.exercisesUrl,
-                            ),
+                      onTap: () => openLessonFile(
+                        context,
+                        '${lesson.title} - Exercices',
+                        lesson.exercisesUrl,
+                      ),
                       child: Row(
                         children: [
                           Container(
@@ -309,10 +304,8 @@ class _LessonScreenState extends State<LessonScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   lesson.exercisesUrl.isNotEmpty
-                                      ? 'تمارين مختارة محلولة بصيغة PDF'
-                                      : learn.exercisesFor(lesson.id).isEmpty
-                                      ? 'لم يُرفع بعد'
-                                      : '${learn.exercisesFor(lesson.id).length} تمارين مع الحل',
+                                      ? 'تمارين مختارة محلولة'
+                                      : 'لم يُرفع بعد',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF8794A8),
@@ -402,10 +395,6 @@ class _LessonScreenState extends State<LessonScreen> {
                       ),
                     ),
                   ),
-                ],
-                for (final ex in learn.exercisesFor(lesson.id)) ...[
-                  const SizedBox(height: 10),
-                  ExerciseCard(exercise: ex),
                 ],
                 const SizedBox(height: 10),
                 AskLessonCard(
