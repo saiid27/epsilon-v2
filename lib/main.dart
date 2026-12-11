@@ -14014,7 +14014,6 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
   // Phone PDFs from our storage render natively from a cache, not through
   // the slow Google viewer.
   late final bool nativePdf =
-      !kIsWeb &&
       widget.kind == SecureContentKind.pdf &&
       !isImage &&
       widget.url.trim().startsWith('http') &&

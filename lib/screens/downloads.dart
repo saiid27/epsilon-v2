@@ -911,6 +911,37 @@ class PdfCache {
     ).whenComplete(() => _inFlight.remove(url));
   }
 
+  /// On the web the files stay in memory for this visit.
+  static final Map<String, Uint8List> _memory = {};
+
+  static Future<Uint8List> fetchBytes(
+    String url, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final hit = _memory[url];
+    if (hit != null) return hit;
+    final client = http.Client();
+    try {
+      final res = await client
+          .send(http.Request('GET', Uri.parse(url)))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode != 200) throw StateError('HTTP ${res.statusCode}');
+      final total = res.contentLength ?? 0;
+      final out = BytesBuilder(copy: false);
+      await for (final chunk in res.stream.timeout(
+        const Duration(seconds: 30),
+      )) {
+        out.add(chunk);
+        if (total > 0) onProgress?.call(out.length / total);
+      }
+      final data = out.takeBytes();
+      if (_memory.length > 12) _memory.remove(_memory.keys.first);
+      return _memory[url] = data;
+    } finally {
+      client.close();
+    }
+  }
+
   /// Warms the cache in the background (lesson page → its files).
   static void prefetch(String url) {
     if (kIsWeb || url.trim().isEmpty || isImageFileUrl(url)) return;
@@ -984,6 +1015,21 @@ class _CachedPdfViewState extends State<CachedPdfView> {
       progress = null;
     });
     try {
+      if (kIsWeb) {
+        final data = await PdfCache.fetchBytes(
+          widget.url,
+          onProgress: (p) {
+            if (mounted) setState(() => progress = p);
+          },
+        );
+        if (!mounted) return;
+        setState(
+          () => controller = pdfx.PdfControllerPinch(
+            document: pdfx.PdfDocument.openData(data),
+          ),
+        );
+        return;
+      }
       final local = await AppDownloads.localFor(widget.url);
       final path =
           local?.path ??
