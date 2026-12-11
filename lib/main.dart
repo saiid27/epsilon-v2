@@ -1741,6 +1741,7 @@ class SchoolStore extends ChangeNotifier {
     String referral = '',
     String faculty = '',
     String courseId = '',
+    String whatsapp = '',
     bool pending = false,
   }) async {
     if (backendEnabled) {
@@ -1748,6 +1749,7 @@ class SchoolStore extends ChangeNotifier {
         name: name,
         phone: phone,
         password: password,
+        whatsapp: whatsapp,
         pending: pending,
         referral: referral,
         faculty: faculty,

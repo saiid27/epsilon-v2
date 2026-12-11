@@ -1937,6 +1937,18 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
   String? error;
 
   @override
+  void initState() {
+    super.initState();
+    // The number typed at signup fills the field.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final draft = LearnScope.read(context).signupDraft;
+      if (mounted && draft != null && whatsappController.text.isEmpty) {
+        setState(() => whatsappController.text = draft.whatsapp);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     refController.dispose();
     whatsappController.dispose();
@@ -2023,6 +2035,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           phone: pendingDraft.phone,
           password: pendingDraft.password,
           referral: pendingDraft.referral,
+          whatsapp: pendingDraft.whatsapp,
           pending: true,
         );
         if (!mounted) {
@@ -2131,6 +2144,7 @@ class _ReceiptUploadScreenState extends State<ReceiptUploadScreen> {
           phone: draft.phone,
           password: draft.password,
           referral: draft.referral,
+          whatsapp: draft.whatsapp,
           pending: true,
         );
         if (!mounted) {

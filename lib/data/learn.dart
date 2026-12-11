@@ -3144,7 +3144,14 @@ class LearnStore extends ChangeNotifier {
 
   /// Paid signup in progress: the details typed in the signup form. The
   /// account itself is created when the payment receipt is sent.
-  ({String name, String phone, String password, String referral})? signupDraft;
+  ({
+    String name,
+    String phone,
+    String password,
+    String referral,
+    String whatsapp,
+  })?
+  signupDraft;
 
   /// Subjects, teachers and plans for someone not signed in yet (paid
   /// signup goes through the catalog before the account exists).
