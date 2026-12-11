@@ -171,6 +171,7 @@ class SupabaseRepository {
     String referral = '',
     String faculty = '',
     String courseId = '',
+    String whatsapp = '',
     // A paid account waits in 'pending' until the admin accepts the payment.
     bool pending = false,
   }) async {
@@ -194,6 +195,7 @@ class SupabaseRepository {
               'faculty': faculty,
               'course_id': courseId.isEmpty ? null : courseId,
               'profile_completed': true,
+              if (whatsapp.trim().isNotEmpty) 'whatsapp': whatsapp.trim(),
               if (referral.trim().isNotEmpty)
                 'referred_by': referral.trim().toUpperCase(),
             })
@@ -211,6 +213,7 @@ class SupabaseRepository {
       'faculty': faculty,
       'course_id': courseId.isEmpty ? null : courseId,
       'profile_completed': true,
+      if (whatsapp.trim().isNotEmpty) 'whatsapp': whatsapp.trim(),
       if (referral.trim().isNotEmpty)
         'referred_by': referral.trim().toUpperCase(),
     });

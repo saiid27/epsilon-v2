@@ -574,6 +574,7 @@ class _LoginCardState extends State<LoginCard> {
   }
 
   bool get phoneInvalid => phoneController.text.trim().length != 8;
+
   bool get passwordInvalid => passwordController.text.length < 6;
 
   Future<void> submit() async {
@@ -851,6 +852,7 @@ class RegisterCard extends StatefulWidget {
 class _RegisterCardState extends State<RegisterCard> {
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
+  final whatsappController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final referralController = TextEditingController();
@@ -909,6 +911,7 @@ class _RegisterCardState extends State<RegisterCard> {
   void dispose() {
     nameController.dispose();
     phoneController.dispose();
+    whatsappController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     referralController.dispose();
@@ -921,6 +924,11 @@ class _RegisterCardState extends State<RegisterCard> {
   }
 
   bool get phoneInvalid => phoneController.text.trim().length != 8;
+
+  /// WhatsApp is required: at least 8 digits so the admin can reach the
+  /// student.
+  bool get whatsappInvalid =>
+      whatsappController.text.replaceAll(RegExp(r'\D'), '').length < 8;
   bool get passwordInvalid => passwordController.text.length < 6;
   bool get confirmInvalid =>
       confirmPasswordController.text != passwordController.text;
@@ -933,7 +941,11 @@ class _RegisterCardState extends State<RegisterCard> {
       submitted = true;
       error = null;
     });
-    if (nameInvalid || phoneInvalid || passwordInvalid || confirmInvalid) {
+    if (nameInvalid ||
+        phoneInvalid ||
+        whatsappInvalid ||
+        passwordInvalid ||
+        confirmInvalid) {
       return;
     }
     if (widget.free && (facultyName == null || courseId == null)) {
@@ -962,6 +974,7 @@ class _RegisterCardState extends State<RegisterCard> {
           phone: phone,
           password: passwordController.text,
           referral: referralController.text.trim(),
+          whatsapp: whatsappController.text.trim(),
         );
         learn.cart.clear();
         unawaited(learn.loadCatalog());
@@ -975,6 +988,7 @@ class _RegisterCardState extends State<RegisterCard> {
         phone: phoneController.text.trim(),
         password: passwordController.text,
         referral: referralController.text.trim(),
+        whatsapp: whatsappController.text.trim(),
         faculty: facultyName ?? '',
         // tr('أخرى', 'Autre') keeps the student on the whole app, locked until paid.
         courseId: courseId == 'other' ? '' : (courseId ?? ''),
@@ -1045,6 +1059,22 @@ class _RegisterCardState extends State<RegisterCard> {
                 )
               : submitted && phoneInvalid
               ? tr('رقم الهاتف غير مكتمل', 'Numéro de téléphone incomplet')
+              : null,
+        ),
+        AuthLabel(tr('رقم الواتساب', 'Numéro WhatsApp'), top: 7),
+        AuthField(
+          controller: whatsappController,
+          height: 44,
+          hint: tr('مثال: 22012345', 'Exemple : 22012345'),
+          keyboardType: TextInputType.phone,
+          textInputAction: TextInputAction.next,
+          ltr: true,
+          leading: const Icon(Icons.chat_rounded),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
+          ],
+          error: submitted && whatsappInvalid
+              ? tr('رقم الواتساب مطلوب', 'Le numéro WhatsApp est requis')
               : null,
         ),
         AuthLabel(tr('كلمة المرور', 'Mot de passe'), top: 11),
