@@ -167,18 +167,19 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
         )
         .toList();
 
-    return EpsPage(
-      title: 'طلبات الدفع',
-      children: [
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.all(30),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (error.isNotEmpty)
-          Text(error, style: const TextStyle(color: Eps.red, fontSize: 10))
-        else
-          Column(
+    // The tabs need a bounded height, so this page is not a scrolling
+    // EpsPage: inside a list the tab contents never laid out and only the
+    // counts in the tab titles showed.
+    final Widget body;
+    if (loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (error.isNotEmpty) {
+      body = Padding(
+        padding: const EdgeInsets.all(18),
+        child: Text(error, style: const TextStyle(color: Eps.red, fontSize: 10)),
+      );
+    } else {
+      body = Column(
             children: [
               Theme(
                 data: Theme.of(context).copyWith(
@@ -284,8 +285,21 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
                 ),
               ),
             ],
-          ),
-      ],
+          );
+    }
+    return Scaffold(
+      backgroundColor: Eps.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18),
+              child: EpsPageHeader(title: 'طلبات الدفع'),
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      ),
     );
   }
 }
