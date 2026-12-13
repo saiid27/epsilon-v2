@@ -933,6 +933,8 @@ class PdfCache {
       )) {
         out.add(chunk);
         if (total > 0) onProgress?.call(out.length / total);
+        // Some servers keep the connection open after the last byte.
+        if (total > 0 && out.length >= total) break;
       }
       final data = out.takeBytes();
       if (_memory.length > 12) _memory.remove(_memory.keys.first);
@@ -972,6 +974,8 @@ class PdfCache {
           sink.add(chunk);
           got += chunk.length;
           if (total > 0) onProgress?.call(got / total);
+          // Some servers keep the connection open after the last byte.
+          if (total > 0 && got >= total) break;
         }
       } finally {
         await sink.close();
