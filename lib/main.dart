@@ -73,6 +73,8 @@ part 'screens/admin_group_requests.dart';
 part 'screens/admin_feature_requests.dart';
 part 'screens/admin_payment_requests.dart';
 part 'screens/admin_overview.dart';
+part 'screens/admin_online_students.dart';
+part 'screens/force_update.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -3089,10 +3091,25 @@ class _EpsilonAppState extends State<EpsilonApp> {
     enabled: widget.backendStatus.isReady,
   );
   late final AppLifecycleListener _life;
+  Timer? _presence;
+
+  /// Tells the admin this student has the app open (counted as online).
+  void _markOnline() {
+    final id = learn.userId;
+    if (id == null || !widget.backendStatus.isReady) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    unawaited(learn.repo.markAppOnline(id).catchError((Object _) {}));
+  }
 
   @override
   void initState() {
     super.initState();
+    _presence = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _markOnline(),
+    );
+    learn.addListener(_markOnlineOnSignIn);
     store.onSessionEnded = () {
       learn.clear();
       epsilonNavigatorKey.currentState?.popUntil((r) => r.isFirst);
@@ -3105,6 +3122,7 @@ class _EpsilonAppState extends State<EpsilonApp> {
     };
     _life = AppLifecycleListener(
       onResume: () {
+        _markOnline();
         unawaited(store.checkSession());
         // A load that failed on a bad connection is tried again.
         if (learn.userId != null &&
@@ -3116,8 +3134,19 @@ class _EpsilonAppState extends State<EpsilonApp> {
     );
   }
 
+  String? _seenUser;
+
+  /// Marks the student online right after sign-in, not a minute later.
+  void _markOnlineOnSignIn() {
+    if (learn.userId == _seenUser) return;
+    _seenUser = learn.userId;
+    _markOnline();
+  }
+
   @override
   void dispose() {
+    _presence?.cancel();
+    learn.removeListener(_markOnlineOnSignIn);
     _life.dispose();
     super.dispose();
   }
@@ -3205,7 +3234,9 @@ class _StartupSplashGateState extends State<StartupSplashGate> {
       );
     }
 
-    return OnboardingGate(backendStatus: widget.backendStatus);
+    return ForceUpdateGate(
+      child: OnboardingGate(backendStatus: widget.backendStatus),
+    );
   }
 }
 

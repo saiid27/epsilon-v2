@@ -974,6 +974,23 @@ class LearnRepository {
 
   final SupabaseClient client;
 
+  /// Marks the student as online now (the app calls this every minute).
+  Future<void> markAppOnline(String userId) =>
+      client.rpc<dynamic>('touch_presence', params: {'p_user': userId});
+
+  /// Students seen in the last [minutes], the last hour and today.
+  Future<({int now, int hour, int today})> onlineStudents({
+    int minutes = 5,
+  }) async {
+    final v = await client.rpc<dynamic>(
+      'online_students',
+      params: {'p_minutes': minutes},
+    );
+    final m = v is Map ? v : const {};
+    int n(Object? x) => x is num ? x.toInt() : int.tryParse('$x') ?? 0;
+    return (now: n(m['now']), hour: n(m['hour']), today: n(m['today']));
+  }
+
   List<Map<String, dynamic>> _list(Object? value) => value is List
       ? value.whereType<Map>().map(Map<String, dynamic>.from).toList()
       : const [];
@@ -1127,12 +1144,20 @@ class LearnRepository {
     required EpsSectionFeatureSub sub,
     required bool approve,
     String reason = '',
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', sub.studentId)
+          .eq('status', 'pending');
+    }
     final months = sub.feature == 'videos' || sub.feature == 'pkg_videos'
         ? 12
         : 1;
-    return client
+    await client
         .from('section_feature_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
@@ -2471,9 +2496,17 @@ class LearnRepository {
     required EpsGroupSub sub,
     required bool approve,
     String reason = '',
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
-    return client
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', sub.studentId)
+          .eq('status', 'pending');
+    }
+    await client
         .from('group_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
