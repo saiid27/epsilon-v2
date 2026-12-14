@@ -308,7 +308,8 @@ class _GroupChatScreenState extends State<_GroupChatBody> {
                   itemBuilder: (_, i) => _attachTile(c, options[i]),
                 ),
                 SizedBox(height: 12),
-                _RecentMediaStrip(
+                if (defaultTargetPlatform != TargetPlatform.android)
+                  _RecentMediaStrip(
                   onPick: (bytes, name) {
                     Navigator.pop(c);
                     sendPickedImage(bytes, name);

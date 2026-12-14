@@ -1,7 +1,7 @@
 name: epsilon
 description: A Flutter mobile application.
 publish_to: 'none'
-version: 1.0.6+10
+version: 1.0.10+14
 
 environment:
   sdk: ^3.11.0
@@ -76,3 +76,7 @@ flutter:
           weight: 700
         - asset: assets/fonts/Inter-ExtraBold.ttf
           weight: 800
+
+dependency_overrides:
+  flutter_contacts:
+    path: vendor/flutter_contacts
