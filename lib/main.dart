@@ -74,6 +74,7 @@ part 'screens/admin_feature_requests.dart';
 part 'screens/admin_payment_requests.dart';
 part 'screens/admin_overview.dart';
 part 'screens/admin_online_students.dart';
+part 'screens/force_update.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -3233,7 +3234,9 @@ class _StartupSplashGateState extends State<StartupSplashGate> {
       );
     }
 
-    return OnboardingGate(backendStatus: widget.backendStatus);
+    return ForceUpdateGate(
+      child: OnboardingGate(backendStatus: widget.backendStatus),
+    );
   }
 }
 
