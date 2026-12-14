@@ -974,6 +974,23 @@ class LearnRepository {
 
   final SupabaseClient client;
 
+  /// Marks the student as online now (the app calls this every minute).
+  Future<void> markAppOnline(String userId) =>
+      client.rpc<dynamic>('touch_presence', params: {'p_user': userId});
+
+  /// Students seen in the last [minutes], the last hour and today.
+  Future<({int now, int hour, int today})> onlineStudents({
+    int minutes = 5,
+  }) async {
+    final v = await client.rpc<dynamic>(
+      'online_students',
+      params: {'p_minutes': minutes},
+    );
+    final m = v is Map ? v : const {};
+    int n(Object? x) => x is num ? x.toInt() : int.tryParse('$x') ?? 0;
+    return (now: n(m['now']), hour: n(m['hour']), today: n(m['today']));
+  }
+
   List<Map<String, dynamic>> _list(Object? value) => value is List
       ? value.whereType<Map>().map(Map<String, dynamic>.from).toList()
       : const [];

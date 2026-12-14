@@ -771,6 +771,7 @@ class _AdminConsoleState extends State<AdminConsole> {
   );
 
   List<Widget> overview(bool wide) => [
+    const AdminOnlineStudents(),
     AdminOverview(rows: rows, wide: wide, onAddExpense: addExpense),
     // The other admin tools, grouped, on the first screen.
     const SizedBox(height: 22),
