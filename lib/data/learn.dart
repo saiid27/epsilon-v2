@@ -1127,12 +1127,20 @@ class LearnRepository {
     required EpsSectionFeatureSub sub,
     required bool approve,
     String reason = '',
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', sub.studentId)
+          .eq('status', 'pending');
+    }
     final months = sub.feature == 'videos' || sub.feature == 'pkg_videos'
         ? 12
         : 1;
-    return client
+    await client
         .from('section_feature_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
@@ -2471,9 +2479,17 @@ class LearnRepository {
     required EpsGroupSub sub,
     required bool approve,
     String reason = '',
-  }) {
+  }) async {
     final now = DateTime.now().toUtc();
-    return client
+    // An accepted payment also activates a paid account that was waiting.
+    if (approve) {
+      await client
+          .from('users')
+          .update({'status': 'active'})
+          .eq('id', sub.studentId)
+          .eq('status', 'pending');
+    }
+    await client
         .from('group_subscriptions')
         .update({
           'status': approve ? 'active' : 'rejected',
