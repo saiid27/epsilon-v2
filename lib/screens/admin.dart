@@ -297,6 +297,12 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   static int indexOf(String label) => sections.indexWhere((s) => s.$1 == label);
 
+  /// The only pages a marketer (sales team) account sees.
+  static const marketerSections = {'طلبات الدفع', 'طلبات الخدمات'};
+
+  bool get isMarketer =>
+      StoreScope.of(context).currentUser?.adminType == AdminType.marketer;
+
   LearnRepository get repo => LearnScope.read(context).repo;
 
   @override
@@ -624,10 +630,16 @@ class _AdminConsoleState extends State<AdminConsole> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    final marketer = isMarketer;
+    // A marketer never reaches any other page.
+    if (marketer && !marketerSections.contains(sections[section].$1)) {
+      section = indexOf('طلبات الدفع');
+    }
     final pending = rows('subs').where((s) => s['status'] == 'pending').length;
     final sidebar = _Sidebar(
       index: section,
       pending: pending,
+      marketer: marketer,
       onSelect: (i) {
         setState(() => section = i);
         if (!wide) {
@@ -643,7 +655,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           child: Row(
             children: [
               // Back to the dashboard (overview) from any other section.
-              if (section != 0)
+              if (section != 0 && !marketer)
                 IconButton(
                   tooltip: 'رجوع',
                   icon: const Icon(Icons.arrow_back_rounded),
@@ -1658,14 +1670,15 @@ class _AdminConsoleState extends State<AdminConsole> {
       (batches[key] ??= []).add(sub);
     }
     return [
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-          label: const Text('نقل صور الوصولات القديمة إلى التخزين'),
-          onPressed: moveReceipts,
+      if (!isMarketer)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+            label: const Text('نقل صور الوصولات القديمة إلى التخزين'),
+            onPressed: moveReceipts,
+          ),
         ),
-      ),
       for (final batch in batches.values)
         Builder(
           builder: (context) {
@@ -2056,11 +2069,15 @@ class _Sidebar extends StatefulWidget {
     required this.index,
     required this.pending,
     required this.onSelect,
+    this.marketer = false,
   });
 
   final int index;
   final int pending;
   final ValueChanged<int> onSelect;
+
+  /// A marketer sees only the payment pages.
+  final bool marketer;
 
   /// The menu groups: a title, an icon and the section indexes inside.
   static const groups = <(String, IconData, List<String>)>[
@@ -2173,10 +2190,13 @@ class _SidebarState extends State<_Sidebar> {
       final (title, icon, labels) = _Sidebar.groups[g];
       final items = [
         for (final l in labels)
-          if (l != 'صلاحيات الإدارة' ||
-              StoreScope.of(context).currentAdminIsDeveloper)
+          if ((l != 'صلاحيات الإدارة' ||
+                  StoreScope.of(context).currentAdminIsDeveloper) &&
+              (!widget.marketer ||
+                  _AdminConsoleState.marketerSections.contains(l)))
             _AdminConsoleState.indexOf(l),
       ];
+      if (items.isEmpty) continue;
       if (items.length == 1) {
         children.add(item(items.first, nested: false));
         continue;
