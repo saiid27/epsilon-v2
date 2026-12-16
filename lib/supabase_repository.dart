@@ -262,7 +262,9 @@ class SupabaseRepository {
     );
     if (existing.isNotEmpty) {
       final row = existing.first;
-      // An earlier signup that never got its code verified: start again.
+      // An earlier signup that did not finish (no code verified, or a paid
+      // signup whose receipt failed to send): start again. A paid signup
+      // stays pending for the admin; it must not turn into a free account.
       if (row['status'] == 'pending' && row['role'] == 'student') {
         await _withoutMissingWhatsapp(
           (withWhatsapp) => client
@@ -270,7 +272,7 @@ class SupabaseRepository {
               .update({
                 'name': name.trim(),
                 'password': password,
-                'status': 'active',
+                'status': pending ? 'pending' : 'active',
                 'faculty': faculty,
                 'course_id': courseId.isEmpty ? null : courseId,
                 'profile_completed': true,

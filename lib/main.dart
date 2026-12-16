@@ -75,6 +75,7 @@ part 'screens/admin_payment_requests.dart';
 part 'screens/admin_overview.dart';
 part 'screens/admin_online_students.dart';
 part 'screens/force_update.dart';
+part 'ui/keyboard_dismiss.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -408,7 +409,8 @@ String friendlyApiError(Object error) {
 
 enum UserRole { admin, teacher, student }
 
-enum AdminType { developer, generalManager, schoolManager }
+/// marketer: a sales team member who only sees and reviews payment requests.
+enum AdminType { developer, generalManager, schoolManager, marketer }
 
 enum AccountStatus { pending, active, blocked, rejected }
 
@@ -1490,6 +1492,7 @@ class SchoolStore extends ChangeNotifier {
     return switch (value) {
       'developer' => AdminType.developer,
       'general_manager' => AdminType.generalManager,
+      'marketer' => AdminType.marketer,
       _ => AdminType.schoolManager,
     };
   }
@@ -2042,7 +2045,9 @@ class SchoolStore extends ChangeNotifier {
         .where((id) => id.isNotEmpty)
         .toSet()
         .toList();
-    if (adminType != AdminType.developer && cleanCourseIds.isEmpty) {
+    if (adminType != AdminType.developer &&
+        adminType != AdminType.marketer &&
+        cleanCourseIds.isEmpty) {
       lastError = 'اختر قسما واحدا على الأقل لهذا الأدمن.';
       notifyListeners();
       return;
@@ -3179,7 +3184,9 @@ class _EpsilonAppState extends State<EpsilonApp> {
                   ),
                   child: Directionality(
                     textDirection: TextDirection.rtl,
-                    child: child ?? const SizedBox.shrink(),
+                    child: KeyboardDismissArea(
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
                 );
               },
@@ -7835,7 +7842,12 @@ class _CreateAdminFormState extends State<CreateAdminForm> {
             },
           ),
           const SizedBox(height: 10),
-          store.courses.isEmpty
+          adminType == AdminType.marketer
+              ? const EmptyState(
+                  text:
+                      'المسوّق يرى فقط طلبات الدفع وطلبات الخدمات، ويقبلها أو يرفضها.',
+                )
+              : store.courses.isEmpty
               ? const EmptyState(text: 'أنشئ أقساما قبل إنشاء أدمن محدود.')
               : Wrap(
                   spacing: 8,
@@ -7886,7 +7898,8 @@ class _CreateAdminFormState extends State<CreateAdminForm> {
                         );
                         return;
                       }
-                      if (selectedCourseIds.isEmpty) {
+                      if (selectedCourseIds.isEmpty &&
+                          adminType != AdminType.marketer) {
                         setState(() => message = 'اختر قسما واحدا على الأقل.');
                         return;
                       }
@@ -7993,6 +8006,10 @@ class _AdminAccessTileState extends State<AdminAccessTile> {
           const SizedBox(height: 10),
           if (adminType == AdminType.developer)
             const EmptyState(text: 'الدفلوبر يرى كل المداخيل تلقائيا.')
+          else if (adminType == AdminType.marketer)
+            const EmptyState(
+              text: 'المسوّق يرى فقط طلبات الدفع وطلبات الخدمات.',
+            )
           else if (store.courses.isEmpty)
             const EmptyState(text: 'لا توجد أقسام للربط.')
           else
@@ -12736,6 +12753,7 @@ class AdminTypeBadge extends StatelessWidget {
       AdminType.developer => const Color(0xFF334155),
       AdminType.generalManager => const Color(0xFF2457E6),
       AdminType.schoolManager => const Color(0xFF0F766E),
+      AdminType.marketer => const Color(0xFFB45309),
     };
   }
 
@@ -14419,6 +14437,7 @@ String adminTypeLabel(AdminType type) {
     AdminType.developer => 'دفلوبر',
     AdminType.generalManager => 'مدير عام',
     AdminType.schoolManager => 'مدير الثانوية',
+    AdminType.marketer => 'مسوّق (طلبات الدفع فقط)',
   };
 }
 
@@ -14427,6 +14446,7 @@ String adminTypeValue(AdminType type) {
     AdminType.developer => 'developer',
     AdminType.generalManager => 'general_manager',
     AdminType.schoolManager => 'school_manager',
+    AdminType.marketer => 'marketer',
   };
 }
 
