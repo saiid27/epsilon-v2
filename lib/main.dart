@@ -3146,6 +3146,27 @@ class _EpsilonAppState extends State<EpsilonApp> {
     if (learn.userId == _seenUser) return;
     _seenUser = learn.userId;
     _markOnline();
+    _reportDevice();
+  }
+
+  /// android, ios, or web-android / web-ios / web-desktop for the browser.
+  static String get _platformName {
+    final os = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => 'desktop',
+    };
+    return kIsWeb ? 'web-$os' : os;
+  }
+
+  void _reportDevice() {
+    final id = learn.userId;
+    if (id == null || !widget.backendStatus.isReady) return;
+    unawaited(
+      learn.repo
+          .reportDevice(id, _platformName, kAppRelease)
+          .catchError((Object _) {}),
+    );
   }
 
   @override

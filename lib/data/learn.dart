@@ -978,6 +978,13 @@ class LearnRepository {
   Future<void> markAppOnline(String userId) =>
       client.rpc<dynamic>('touch_presence', params: {'p_user': userId});
 
+  /// Which kind of phone (and app release) the student uses, for the admin.
+  Future<void> reportDevice(String userId, String platform, int release) =>
+      client
+          .from('users')
+          .update({'device_platform': platform, 'app_release': release})
+          .eq('id', userId);
+
   /// Students seen in the last [minutes], the last hour and today.
   Future<({int now, int hour, int today})> onlineStudents({
     int minutes = 5,
