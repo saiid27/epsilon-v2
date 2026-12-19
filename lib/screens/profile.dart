@@ -4735,7 +4735,7 @@ class _ArchiveViewerScreen extends StatelessWidget {
                               child: Image.network(url, fit: BoxFit.contain),
                             ),
                           )
-                        : CachedPdfView(url: url),
+                        : StudentWatermark(child: CachedPdfView(url: url)),
                   ),
                 ),
               ),

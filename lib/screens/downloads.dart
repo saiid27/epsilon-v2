@@ -264,7 +264,7 @@ class _LocalFileViewerState extends State<_LocalFileViewer> {
         foregroundColor: Colors.white,
         title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: body,
+      body: StudentWatermark(child: body),
     );
   }
 }
@@ -314,7 +314,9 @@ class _OfflineVideoPage extends StatelessWidget {
         foregroundColor: Colors.white,
         title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      body: NativeVideoPlayer(url: '', localPath: path),
+      body: StudentWatermark(
+        child: NativeVideoPlayer(url: '', localPath: path),
+      ),
     );
   }
 }

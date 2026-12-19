@@ -76,6 +76,7 @@ part 'screens/admin_overview.dart';
 part 'screens/admin_online_students.dart';
 part 'screens/force_update.dart';
 part 'ui/keyboard_dismiss.dart';
+part 'ui/student_watermark.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -14289,7 +14290,7 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
       ),
       body: Stack(
         children: [
-          player,
+          StudentWatermark(child: player),
           if (isVideo)
             const Positioned(
               bottom: 14,

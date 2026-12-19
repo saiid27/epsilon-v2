@@ -1741,8 +1741,12 @@ class _InlineLessonVideoState extends State<_InlineLessonVideo> {
 
   @override
   Widget build(BuildContext context) {
-    if (direct) return NativeVideoPlayer(url: viewerUrl);
-    if (kIsWeb) return webIframe(viewerUrl);
-    return WebViewWidget(controller: controller!);
+    return StudentWatermark(
+      child: direct
+          ? NativeVideoPlayer(url: viewerUrl)
+          : kIsWeb
+          ? webIframe(viewerUrl)
+          : WebViewWidget(controller: controller!),
+    );
   }
 }
