@@ -77,6 +77,7 @@ part 'screens/admin_online_students.dart';
 part 'screens/force_update.dart';
 part 'ui/keyboard_dismiss.dart';
 part 'ui/student_watermark.dart';
+part 'ui/capture_guard.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -3116,6 +3117,7 @@ class _EpsilonAppState extends State<EpsilonApp> {
       (_) => _markOnline(),
     );
     learn.addListener(_markOnlineOnSignIn);
+    CaptureGuard.attach(store);
     store.onSessionEnded = () {
       learn.clear();
       epsilonNavigatorKey.currentState?.popUntil((r) => r.isFirst);

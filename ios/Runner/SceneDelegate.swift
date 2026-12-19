@@ -44,7 +44,7 @@ class SceneDelegate: FlutterSceneDelegate {
   override func sceneDidBecomeActive(_ scene: UIScene) {
     super.sceneDidBecomeActive(scene)
     if UIScreen.main.isCaptured {
-      showPrivacyOverlay(in: scene, text: "تم حجب المحتوى أثناء تسجيل الشاشة")
+      showPrivacyOverlay(in: scene, text: CaptureGuard.warning)
     } else {
       hidePrivacyOverlay(in: scene)
     }
@@ -52,6 +52,9 @@ class SceneDelegate: FlutterSceneDelegate {
 
   @objc private func screenCaptureChanged() {
     applyScreenCaptureProtection()
+    if UIScreen.main.isCaptured {
+      CaptureGuard.channel?.invokeMethod("violation", arguments: "recording")
+    }
   }
 
   @objc private func userDidTakeScreenshot() {
@@ -59,13 +62,18 @@ class SceneDelegate: FlutterSceneDelegate {
       return
     }
     showScreenshotOverlay(in: scene)
-    showScreenshotWarning(in: scene)
+    if let channel = CaptureGuard.channel {
+      // The app shows the big warning with the student's name and saves it.
+      channel.invokeMethod("violation", arguments: "screenshot")
+    } else {
+      showScreenshotWarning(in: scene)
+    }
   }
 
   private func applyScreenCaptureProtection() {
     for scene in UIApplication.shared.connectedScenes {
       if UIScreen.main.isCaptured {
-        showPrivacyOverlay(in: scene, text: "تم حجب المحتوى أثناء تسجيل الشاشة")
+        showPrivacyOverlay(in: scene, text: CaptureGuard.warning)
       } else if scene.activationState == .foregroundActive {
         hidePrivacyOverlay(in: scene)
       }
@@ -83,7 +91,9 @@ class SceneDelegate: FlutterSceneDelegate {
       return
     }
     for window in windowScene.windows {
-      guard window.viewWithTag(privacyOverlayTag) == nil else {
+      if let existing = window.viewWithTag(privacyOverlayTag) {
+        // Already covered (e.g. by the app switcher cover): update the text.
+        (existing.subviews.first as? UILabel)?.text = text
         continue
       }
       let overlay = UIView(frame: window.bounds)
@@ -102,7 +112,8 @@ class SceneDelegate: FlutterSceneDelegate {
 
       NSLayoutConstraint.activate([
         label.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
-        label.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)
+        label.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+        label.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, constant: -48)
       ])
 
       window.addSubview(overlay)
@@ -131,7 +142,8 @@ class SceneDelegate: FlutterSceneDelegate {
       overlay.backgroundColor = UIColor(red: 0.05, green: 0.07, blue: 0.12, alpha: 0.96)
 
       let label = UILabel()
-      label.text = "لقطات الشاشة غير مسموحة"
+      label.text = CaptureGuard.warning
+      label.numberOfLines = 0
       label.textColor = .white
       label.font = .boldSystemFont(ofSize: 22)
       label.textAlignment = .center
@@ -140,7 +152,8 @@ class SceneDelegate: FlutterSceneDelegate {
 
       NSLayoutConstraint.activate([
         label.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
-        label.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)
+        label.centerYAnchor.constraint(equalTo: overlay.centerYAnchor),
+        label.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, constant: -48)
       ])
 
       window.addSubview(overlay)
@@ -159,7 +172,7 @@ class SceneDelegate: FlutterSceneDelegate {
     }
     let alert = UIAlertController(
       title: "تنبيه",
-      message: "لقطات الشاشة غير مسموحة داخل التطبيق.",
+      message: CaptureGuard.warning,
       preferredStyle: .alert
     )
     alert.addAction(UIAlertAction(title: "حسنًا", style: .default))
