@@ -18,6 +18,23 @@ import UniformTypeIdentifiers
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let guardRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "EpsilonCaptureGuard") {
+      let guardChannel = FlutterMethodChannel(
+        name: "epsilon/capture_guard",
+        binaryMessenger: guardRegistrar.messenger()
+      )
+      guardChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
+        guard call.method == "setIdentity" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        let args = call.arguments as? [String: Any]
+        CaptureGuard.name = args?["name"] as? String ?? ""
+        CaptureGuard.phone = args?["phone"] as? String ?? ""
+        result(nil)
+      }
+      CaptureGuard.channel = guardChannel
+    }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "EpsilonNativeFilePicker") else {
       return
     }
@@ -147,5 +164,19 @@ import UniformTypeIdentifiers
       return topViewController(from: presented)
     }
     return controller
+  }
+}
+
+/// Who is signed in, so the screen shown during a screenshot or a recording
+/// names the student, and the channel that tells the app about it.
+enum CaptureGuard {
+  static var channel: FlutterMethodChannel?
+  static var name = ""
+  static var phone = ""
+
+  static var warning: String {
+    let who = [name, phone].filter { !$0.isEmpty }.joined(separator: " · ")
+    let lines = ["⚠️ إنذار", who, "أنتم تقومون بعمل مخالف لشروط التطبيق"]
+    return lines.filter { !$0.isEmpty }.joined(separator: "\n\n")
   }
 }

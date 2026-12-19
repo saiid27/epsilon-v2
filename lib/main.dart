@@ -76,6 +76,8 @@ part 'screens/admin_overview.dart';
 part 'screens/admin_online_students.dart';
 part 'screens/force_update.dart';
 part 'ui/keyboard_dismiss.dart';
+part 'ui/student_watermark.dart';
+part 'ui/capture_guard.dart';
 part 'screens/student_avatar.dart';
 part 'screens/animated_avatars.dart';
 part 'screens/admin_details.dart';
@@ -3115,6 +3117,7 @@ class _EpsilonAppState extends State<EpsilonApp> {
       (_) => _markOnline(),
     );
     learn.addListener(_markOnlineOnSignIn);
+    CaptureGuard.attach(store);
     store.onSessionEnded = () {
       learn.clear();
       epsilonNavigatorKey.currentState?.popUntil((r) => r.isFirst);
@@ -3146,6 +3149,27 @@ class _EpsilonAppState extends State<EpsilonApp> {
     if (learn.userId == _seenUser) return;
     _seenUser = learn.userId;
     _markOnline();
+    _reportDevice();
+  }
+
+  /// android, ios, or web-android / web-ios / web-desktop for the browser.
+  static String get _platformName {
+    final os = switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => 'desktop',
+    };
+    return kIsWeb ? 'web-$os' : os;
+  }
+
+  void _reportDevice() {
+    final id = learn.userId;
+    if (id == null || !widget.backendStatus.isReady) return;
+    unawaited(
+      learn.repo
+          .reportDevice(id, _platformName, kAppRelease)
+          .catchError((Object _) {}),
+    );
   }
 
   @override
@@ -3169,7 +3193,7 @@ class _EpsilonAppState extends State<EpsilonApp> {
               navigatorKey: epsilonNavigatorKey,
               scaffoldMessengerKey: epsilonMessengerKey,
               debugShowCheckedModeBanner: false,
-              title: 'Epsilon Academy',
+              title: 'Epsilon Education',
               locale: Locale(store.languageCode),
               themeMode: store.themeMode,
               builder: (context, child) {
@@ -14268,7 +14292,7 @@ class _SecureContentViewerPageState extends State<SecureContentViewerPage> {
       ),
       body: Stack(
         children: [
-          player,
+          StudentWatermark(child: player),
           if (isVideo)
             const Positioned(
               bottom: 14,
