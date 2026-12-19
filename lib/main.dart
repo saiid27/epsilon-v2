@@ -3190,7 +3190,7 @@ class _EpsilonAppState extends State<EpsilonApp> {
               navigatorKey: epsilonNavigatorKey,
               scaffoldMessengerKey: epsilonMessengerKey,
               debugShowCheckedModeBanner: false,
-              title: 'Epsilon Academy',
+              title: 'Epsilon Education',
               locale: Locale(store.languageCode),
               themeMode: store.themeMode,
               builder: (context, child) {
