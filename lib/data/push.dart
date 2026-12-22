@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +14,11 @@ Future<void> epsilonBackgroundMessage(RemoteMessage message) async {}
 class FirebasePush {
   static bool ready = false;
   static String? token;
+
+  /// The signed-in student. The app usually loads the account before Firebase
+  /// has its token (it waits for the permission dialog and the network), so
+  /// the token is saved as soon as both are known, whichever comes last.
+  static String? _userId;
 
   /// Shows a message that arrives while the app is open (Firebase shows
   /// nothing by itself then). Set by main.dart to a local notification.
@@ -30,6 +37,7 @@ class FirebasePush {
       token = await messaging.getToken();
       messaging.onTokenRefresh.listen((t) {
         token = t;
+        unawaited(_save());
       });
       await messaging.setForegroundNotificationPresentationOptions(
         alert: true,
@@ -46,6 +54,7 @@ class FirebasePush {
         showInApp?.call(id, n.title ?? 'Epsilon', n.body ?? '');
       });
       ready = true;
+      unawaited(_save());
     } on Object catch (e) {
       debugPrint('Push notifications are off: $e');
     }
@@ -53,8 +62,14 @@ class FirebasePush {
 
   /// Saves this device's token on the user's row, so the server can send to it.
   static Future<void> saveFor(String userId) async {
+    _userId = userId;
+    await _save();
+  }
+
+  static Future<void> _save() async {
+    final userId = _userId;
     final t = token;
-    if (!ready || t == null || t.isEmpty) return;
+    if (userId == null || !ready || t == null || t.isEmpty) return;
     try {
       await Supabase.instance.client
           .from('users')
