@@ -45,6 +45,8 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const ids: string[] = Array.isArray(body.user_ids) ? body.user_ids : [];
+    // A topic (e.g. "all") reaches every installed app, signed in or not.
+    const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
     const title = String(body.title ?? '');
     const text = String(body.body ?? '');
     // Optional extra data for the app (all values must be strings for FCM).
@@ -54,8 +56,49 @@ Deno.serve(async (req) => {
     }
     // {name} in the title or text becomes the student's first name.
     const personal = title.includes('{name}') || text.includes('{name}');
-    if (ids.length === 0 || !title) {
+    if ((ids.length === 0 && !topic) || !title) {
       return Response.json({ sent: 0, failed: 0 });
+    }
+    const tagOf = (a: string, b: string) => {
+      let h = 0;
+      for (const c of a + '|' + b) h = (h * 31 + c.charCodeAt(0)) | 0;
+      return 'eps' + (h >>> 0).toString(36);
+    };
+    const sa: ServiceAccount = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
+    const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+    // One message for a device, a topic, or both; the same tag on Android
+    // shows a message once even if a phone gets it both ways.
+    const message = (target: Record<string, string>, t: string, b: string) => ({
+      message: {
+        ...target,
+        notification: { title: t, body: b },
+        ...(Object.keys(data).length ? { data } : {}),
+        android: {
+          priority: 'high',
+          notification: {
+            channel_id: 'epsilon_notifications',
+            notification_priority: 'PRIORITY_HIGH',
+            default_sound: true,
+            tag: data.tag || tagOf(title, text),
+          },
+        },
+        apns: {
+          headers: { 'apns-priority': '10' },
+          payload: { aps: { sound: 'default' } },
+        },
+      },
+    });
+
+    if (topic) {
+      const access = await googleAccessToken(sa);
+      const plain = (v: string) => v.replaceAll('{name}', 'بطل').replace(/\s+([،,!؟?])/g, '$1');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
+        body: JSON.stringify(message({ topic }, plain(title), plain(text))),
+      });
+      const err = res.ok ? '' : `${res.status} ${(await res.text()).slice(0, 300)}`;
+      return Response.json({ topic, sent: res.ok ? 1 : 0, failed: res.ok ? 0 : 1, project: sa.project_id, ...(err ? { error: err } : {}) });
     }
 
     const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
@@ -75,17 +118,10 @@ Deno.serve(async (req) => {
     }
     const tokens = [...byToken.keys()];
     if (tokens.length === 0) return Response.json({ sent: 0, failed: 0 });
-    const tagOf = (a: string, b: string) => {
-      let h = 0;
-      for (const c of a + '|' + b) h = (h * 31 + c.charCodeAt(0)) | 0;
-      return 'eps' + (h >>> 0).toString(36);
-    };
     const fill = (v: string, name: string) =>
       personal ? v.replaceAll('{name}', name || 'بطل').replace(/\s+([،,!؟?])/g, '$1') : v;
 
-    const sa: ServiceAccount = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
     const access = await googleAccessToken(sa);
-    const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
 
     let sent = 0;
     let failed = 0;
@@ -98,34 +134,17 @@ Deno.serve(async (req) => {
           authorization: `Bearer ${access}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({
-          message: {
-            token,
-            notification: { title: fill(title, name), body: fill(text, name) },
-            ...(Object.keys(data).length ? { data } : {}),
-            // The app's high-importance channel, so the message drops down
-            // at the top of the screen (heads-up) with sound. The tag keeps
-            // one copy if the same message arrives twice.
-            android: {
-              priority: 'high',
-              notification: {
-                channel_id: 'epsilon_notifications',
-                notification_priority: 'PRIORITY_HIGH',
-                default_sound: true,
-                tag: data.tag || tagOf(title, text),
-              },
-            },
-            apns: {
-              headers: { 'apns-priority': '10' },
-              payload: { aps: { sound: 'default' } },
-            },
-          },
-        }),
+        body: JSON.stringify(message({ token }, fill(title, name), fill(text, name))),
       });
       if (res.ok) sent++;
       else {
         failed++;
-        if (!firstError) firstError = `${res.status} ${(await res.text()).slice(0, 300)}`;
+        const detail = await res.text();
+        if (!firstError) firstError = `${res.status} ${detail.slice(0, 300)}`;
+        // The app was removed or reinstalled: forget this dead token.
+        if (detail.includes('UNREGISTERED')) {
+          await supabase.from('users').update({ push_token: '' }).eq('push_token', token);
+        }
       }
     };
     // 25 at a time: fast enough to finish well within the caller's wait.

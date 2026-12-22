@@ -35,6 +35,13 @@ class FirebasePush {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       token = await messaging.getToken();
+      // Every installed app joins the topic «all», signed in or not, so the
+      // daily messages and the admin's announcements reach everyone.
+      try {
+        await messaging.subscribeToTopic('all');
+      } on Object catch (e) {
+        debugPrint('Push topic not joined: $e');
+      }
       messaging.onTokenRefresh.listen((t) {
         token = t;
         unawaited(_save());
