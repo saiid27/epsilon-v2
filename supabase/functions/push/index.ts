@@ -128,9 +128,9 @@ Deno.serve(async (req) => {
         if (!firstError) firstError = `${res.status} ${(await res.text()).slice(0, 300)}`;
       }
     };
-    // A few at a time, so a large class does not hit the time limit.
-    for (let i = 0; i < tokens.length; i += 10) {
-      await Promise.all(tokens.slice(i, i + 10).map(sendOne));
+    // 25 at a time: fast enough to finish well within the caller's wait.
+    for (let i = 0; i < tokens.length; i += 25) {
+      await Promise.all(tokens.slice(i, i + 25).map(sendOne));
     }
     return Response.json({ sent, failed, project: sa.project_id, ...(firstError ? { error: firstError } : {}) });
   } catch (e) {
