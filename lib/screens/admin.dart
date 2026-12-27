@@ -256,8 +256,85 @@ class AdminConsole extends StatefulWidget {
 class _AdminConsoleState extends State<AdminConsole> {
   int section = 0;
   bool loading = true;
+
+  /// Fresh data is loading while the saved copy is already on screen.
+  bool refreshing = false;
+
+  /// The search box on top of every list page: rows whose title or details
+  /// do not contain it are hidden.
+  String query = '';
+  final _search = TextEditingController();
+
+  bool _matches(String text) {
+    final q = query.trim().toLowerCase();
+    return q.isEmpty || text.toLowerCase().contains(q);
+  }
+
   String? error;
   final data = <String, List<Map<String, dynamic>>>{};
+
+  static const _cacheKey = 'admin_console_cache_v1';
+
+  /// The last loaded data, so the panel opens at once and refreshes behind.
+  Future<void> _restoreCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null || raw.isEmpty || !mounted) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map || data.isNotEmpty) return;
+      setState(() {
+        for (final e in decoded.entries) {
+          final v = e.value;
+          if (v is List) {
+            data['${e.key}'] = v
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList();
+          }
+        }
+        if (data.isNotEmpty) loading = false;
+      });
+    } on Object {
+      // No saved copy: the panel loads as before.
+    }
+  }
+
+  /// Saves what was loaded, without big values (receipt photos, files), so
+  /// the copy stays small enough for the phone and the browser.
+  Future<void> _saveCache() async {
+    try {
+      Object? slim(Object? v) {
+        if (v is String) return v.length > 1500 ? '' : v;
+        if (v is Map) {
+          return {
+            for (final e in v.entries)
+              // Never keep passwords or device secrets on the device.
+              if (!const {
+                'password',
+                'password_reset_code',
+                'push_token',
+                'active_device_id',
+              }.contains('${e.key}'))
+                '${e.key}': slim(e.value),
+          };
+        }
+        if (v is List) return [for (final x in v) slim(x)];
+        return v;
+      }
+
+      final copy = <String, Object?>{
+        for (final e in data.entries) e.key: slim(e.value),
+      };
+      final text = jsonEncode(copy);
+      // Browsers keep about 5 MB per site: skip a copy that would not fit.
+      if (text.length > 3500000) return;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey, text);
+    } on Object {
+      // A missing copy only means a slower next start.
+    }
+  }
 
   /// Every page of the admin menu, once each. The menu groups below and the
   /// page switch use these labels, so the order can change freely.
@@ -305,12 +382,21 @@ class _AdminConsoleState extends State<AdminConsole> {
   bool get isMarketer =>
       StoreScope.of(context).currentUser?.adminType == AdminType.marketer;
 
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   LearnRepository get repo => LearnScope.read(context).repo;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => load());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _restoreCache();
+      await load();
+    });
   }
 
   Future<void> load() async {
@@ -321,7 +407,14 @@ class _AdminConsoleState extends State<AdminConsole> {
       });
       return;
     }
-    setState(() => loading = true);
+    // With the saved copy on screen, refresh behind it instead of a spinner.
+    setState(() {
+      if (data.isEmpty) {
+        loading = true;
+      } else {
+        refreshing = true;
+      }
+    });
     try {
       final c = repo.client;
       List<Map<String, dynamic>> list(Object? v) => v is List
@@ -377,20 +470,26 @@ class _AdminConsoleState extends State<AdminConsole> {
           ..['student_files'] = list(r[11])
           ..['faculties'] = list(r[12]);
         loading = false;
+        refreshing = false;
         error = null;
       });
-      unawaited(loadOverviewExtras());
+      unawaited(loadOverviewExtras().then((_) => _saveCache()));
     } on TimeoutException {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = 'تأخر الخادم في الرد. تحقق من الإنترنت ثم أعد المحاولة.';
+        refreshing = false;
+        // The saved copy stays on screen when the refresh fails.
+        if (data.isEmpty) {
+          error = 'تأخر الخادم في الرد. تحقق من الإنترنت ثم أعد المحاولة.';
+        }
       });
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         loading = false;
-        error = friendlyApiError(e);
+        refreshing = false;
+        if (data.isEmpty) error = friendlyApiError(e);
       });
     }
   }
@@ -405,13 +504,37 @@ class _AdminConsoleState extends State<AdminConsole> {
   );
 
   /// A list of rows from this console's data, with pull to refresh.
-  Widget listPage(List<Widget> children) => RefreshIndicator(
-    onRefresh: load,
-    child: ListView(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-      children: children,
-    ),
-  );
+  Widget listPage(List<Widget> children, {bool search = true}) =>
+      RefreshIndicator(
+        onRefresh: load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+          children: [
+            if (search)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'ابحث بالاسم أو الهاتف أو أي معلومة',
+                    suffixIcon: query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => setState(() {
+                              query = '';
+                              _search.clear();
+                            }),
+                          ),
+                  ),
+                  onChanged: (v) => setState(() => query = v),
+                ),
+              ),
+            ...children,
+          ],
+        ),
+      );
 
   /// Several parts of one menu item, as tabs.
   Widget tabs(String key, List<(String, Widget)> parts) => DefaultTabController(
@@ -436,7 +559,7 @@ class _AdminConsoleState extends State<AdminConsole> {
   /// fits the item pressed whatever the menu order. Items that are a page of
   /// their own open directly, with no extra button to press.
   Widget sectionBody(String label, bool wide) => switch (label) {
-    'نظرة عامة' => listPage(overview(wide)),
+    'نظرة عامة' => listPage(overview(wide), search: false),
     'المواد' => listPage(subjects()),
     'الأساتذة' => tabs(label, [
       ('حسابات الأساتذة', embedded('teachers', const AdminTeachersPage())),
@@ -474,7 +597,17 @@ class _AdminConsoleState extends State<AdminConsole> {
                 style: TextStyle(color: Eps.muted),
               ),
             ]),
-    'حسابات الطلاب' => listPage(students()),
+    'حسابات الطلاب' => tabs(label, [
+      ('الحسابات', listPage(students())),
+      (
+        'الأرصدة والاشتراكات',
+        AdminStudentBalances(
+          students: rows('students'),
+          subs: rows('subs'),
+          embedded: true,
+        ),
+      ),
+    ]),
     'الاختبارات' => listPage(quizzes()),
     'ملفات المواد' => tabs(label, [
       ('المرفقات', embedded('attachments', const AdminAttachments())),
@@ -490,7 +623,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     'إدارة المجموعات' => embedded(label, const AdminGroups()),
     'تسجيل الطلاب' => embedded(label, const AdminRegistrationsPage()),
     'الطلاب الحضوريون' => embedded(label, const AdminCenterStudentsPage()),
-    _ => listPage(overview(wide)),
+    _ => listPage(overview(wide), search: false),
   };
 
   List<Map<String, dynamic>> rows(String key) => data[key] ?? const [];
@@ -645,7 +778,12 @@ class _AdminConsoleState extends State<AdminConsole> {
       pending: pending,
       marketer: marketer,
       onSelect: (i) {
-        setState(() => section = i);
+        setState(() {
+          section = i;
+          // Each page starts with an empty search.
+          query = '';
+          _search.clear();
+        });
         if (!wide) {
           Navigator.of(context).maybePop();
         }
@@ -663,7 +801,11 @@ class _AdminConsoleState extends State<AdminConsole> {
                 IconButton(
                   tooltip: 'رجوع',
                   icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => setState(() => section = 0),
+                  onPressed: () => setState(() {
+                    section = 0;
+                    query = '';
+                    _search.clear();
+                  }),
                 ),
               if (!wide)
                 Builder(
@@ -682,6 +824,8 @@ class _AdminConsoleState extends State<AdminConsole> {
                     ),
                     Text(
                       sections[section].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 21, color: Eps.ink),
                     ),
                   ],
@@ -693,22 +837,23 @@ class _AdminConsoleState extends State<AdminConsole> {
                 icon: const Icon(Icons.refresh_rounded),
               ),
               const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    user.name,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
+              if (wide)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      user.name,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  Text(
-                    user.phone,
-                    style: const TextStyle(fontSize: 8, color: Eps.muted),
-                  ),
-                ],
-              ),
+                    Text(
+                      user.phone,
+                      style: const TextStyle(fontSize: 8, color: Eps.muted),
+                    ),
+                  ],
+                ),
               const SizedBox(width: 8),
               Container(
                 width: 38,
@@ -729,9 +874,11 @@ class _AdminConsoleState extends State<AdminConsole> {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: refreshing
+              ? const LinearProgressIndicator(minHeight: 2)
+              : const Divider(height: 1),
         ),
         Expanded(
           child: loading
@@ -839,61 +986,66 @@ class _AdminConsoleState extends State<AdminConsole> {
     VoidCallback? onEdit,
     VoidCallback? onDelete,
     List<Widget> extra = const [],
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: FlatCard(
-      shadow: false,
-      radius: 14,
-      child: Row(
-        children: [
-          if (leading != null) ...[leading, const SizedBox(width: 10)],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  }) => !_matches('$title $subtitle')
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: FlatCard(
+            shadow: false,
+            radius: 14,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
+                if (leading != null) ...[leading, const SizedBox(width: 10)],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          for (final b in badges) ...[
+                            const SizedBox(width: 6),
+                            b,
+                          ],
+                        ],
                       ),
-                    ),
-                    for (final b in badges) ...[const SizedBox(width: 6), b],
-                  ],
+                      if (subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: const TextStyle(fontSize: 8, color: Eps.muted),
+                        ),
+                    ],
+                  ),
                 ),
-                if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 8, color: Eps.muted),
+                ...extra,
+                if (onEdit != null)
+                  IconButton(
+                    tooltip: 'تعديل',
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 19),
+                  ),
+                if (onDelete != null)
+                  IconButton(
+                    tooltip: 'حذف',
+                    onPressed: onDelete,
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 19,
+                      color: Eps.red,
+                    ),
                   ),
               ],
             ),
           ),
-          ...extra,
-          if (onEdit != null)
-            IconButton(
-              tooltip: 'تعديل',
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 19),
-            ),
-          if (onDelete != null)
-            IconButton(
-              tooltip: 'حذف',
-              onPressed: onDelete,
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                size: 19,
-                color: Eps.red,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+        );
 
   List<_Field> get subjectFields => [
     const _Field('name', 'اسم المادة', required: true),
@@ -1765,11 +1917,6 @@ class _AdminConsoleState extends State<AdminConsole> {
   List<Widget> students() {
     final subs = rows('subs');
     return [
-      _openPage(
-        context,
-        'أرصدة الطلاب والاشتراكات',
-        AdminStudentBalances(students: rows('students'), subs: rows('subs')),
-      ),
       for (final u in rows('students'))
         rowTile(
           leading: CircleAvatar(
@@ -2600,14 +2747,6 @@ class _QuestionsAdminState extends State<_QuestionsAdmin> {
 }
 
 /// A full admin screen opened from the console's list (it cannot be embedded).
-Widget _openPage(BuildContext context, String label, Widget page) {
-  return EpsPrimaryButton(
-    label: label,
-    icon: Icons.open_in_new_rounded,
-    onPressed: () => pushPage(context, page),
-  );
-}
-
 /// The admin previews a lesson video as students see it (no subscription check).
 class _AdminLessonViewer extends StatelessWidget {
   const _AdminLessonViewer({required this.lesson});
@@ -2658,17 +2797,22 @@ class AdminStudentBalances extends StatefulWidget {
   const AdminStudentBalances({
     required this.students,
     required this.subs,
+    this.embedded = false,
     super.key,
   });
 
   final List<Map<String, dynamic>> students;
   final List<Map<String, dynamic>> subs;
 
+  /// Shown inside the admin page (a tab), without its own page header.
+  final bool embedded;
+
   @override
   State<AdminStudentBalances> createState() => _AdminStudentBalancesState();
 }
 
 class _AdminStudentBalancesState extends State<AdminStudentBalances> {
+  String query = '';
   final balances = <String, ({int dailyLeftPct, int monthlyLeftPct})?>{};
   bool checking = false;
   int done = 0;
@@ -2711,54 +2855,71 @@ class _AdminStudentBalancesState extends State<AdminStudentBalances> {
 
   @override
   Widget build(BuildContext context) {
-    final students = [...widget.students]
-      ..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
-    return EpsPage(
-      title: 'أرصدة الطلاب والاشتراكات',
-      children: [
-        EpsPrimaryButton(
-          label: checking
-              ? 'جارٍ التحديث ($done/${widget.students.length})'
-              : 'تحديث الأرصدة',
-          icon: Icons.refresh_rounded,
-          loading: checking,
-          onPressed: checking ? () {} : checkBalances,
+    final q = query.trim().toLowerCase();
+    final students = [
+      for (final u in widget.students)
+        if (q.isEmpty ||
+            '${u['name'] ?? ''} ${u['phone'] ?? ''}'.toLowerCase().contains(q))
+          u,
+    ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    final children = <Widget>[
+      TextField(
+        decoration: const InputDecoration(
+          prefixIcon: Icon(Icons.search_rounded),
+          hintText: 'ابحث بالاسم أو الهاتف',
         ),
-        const SizedBox(height: 12),
-        if (students.isEmpty)
-          const Text(
-            'لا يوجد طلاب بعد.',
-            style: TextStyle(fontSize: 10, color: Eps.muted),
-          ),
-        for (final u in students)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: FlatCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${u['name'] ?? 'طالب'} • ${u['phone'] ?? ''}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
+        onChanged: (v) => setState(() => query = v),
+      ),
+      const SizedBox(height: 12),
+      EpsPrimaryButton(
+        label: checking
+            ? 'جارٍ التحديث ($done/${widget.students.length})'
+            : 'تحديث الأرصدة',
+        icon: Icons.refresh_rounded,
+        loading: checking,
+        onPressed: checking ? () {} : checkBalances,
+      ),
+      const SizedBox(height: 12),
+      if (students.isEmpty)
+        const Text(
+          'لا يوجد طلاب بعد.',
+          style: TextStyle(fontSize: 10, color: Eps.muted),
+        ),
+      for (final u in students)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: FlatCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${u['name'] ?? 'طالب'} • ${u['phone'] ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    statusOf('${u['id']}'),
-                    style: const TextStyle(fontSize: 10, color: Eps.muted),
-                  ),
-                  Text(
-                    _balanceText('${u['id']}'),
-                    style: const TextStyle(fontSize: 10, color: Eps.muted),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  statusOf('${u['id']}'),
+                  style: const TextStyle(fontSize: 10, color: Eps.muted),
+                ),
+                Text(
+                  _balanceText('${u['id']}'),
+                  style: const TextStyle(fontSize: 10, color: Eps.muted),
+                ),
+              ],
             ),
           ),
-      ],
-    );
+        ),
+    ];
+    if (widget.embedded) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+        children: children,
+      );
+    }
+    return EpsPage(title: 'أرصدة الطلاب والاشتراكات', children: children);
   }
 
   String _balanceText(String id) {
