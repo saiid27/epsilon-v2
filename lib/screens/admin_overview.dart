@@ -121,8 +121,12 @@ class _OvData {
     // Money in: accepted requests (by review date) and center payments.
     void income(String key, String Function(Map<String, dynamic>) label) {
       for (final s in rows(key)) {
-        if (s['status'] != 'active') continue;
-        final at = _ovDate(s['reviewed_at']);
+        // Accepted payments count as income even after the access ended.
+        if (s['status'] != 'active' && s['status'] != 'expired') continue;
+        final at =
+            _ovDate(s['reviewed_at']) ??
+            _ovDate(s['starts_at']) ??
+            _ovDate(s['created_at']);
         if (at == null) continue;
         incomes.add(_OvMoney(at, _ovInt(s['amount']), label(s)));
       }
