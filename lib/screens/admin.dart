@@ -265,6 +265,24 @@ class _AdminConsoleState extends State<AdminConsole> {
   String query = '';
   final _search = TextEditingController();
 
+  /// New (pending) requests of one table loaded by the console.
+  int pendingOf(String key) =>
+      rows(key).where((r) => r['status'] == 'pending').length;
+
+  /// Subject payments (one per receipt) and section packages waiting.
+  int pendingLectures() {
+    final batches = {
+      for (final s in rows('subs'))
+        if (s['status'] == 'pending')
+          '${s['student_id']}|${'${s['request_ref'] ?? ''}'.startsWith('EPS-') ? '${s['created_at']}'.split('.').first : s['request_ref']}',
+    };
+    return batches.length + pendingOf('feature_subs');
+  }
+
+  /// Everything waiting for the admin, for the menu badge.
+  int get pendingAll =>
+      pendingLectures() + pendingOf('group_subs') + pendingOf('assistant_subs');
+
   bool _matches(String text) {
     final q = query.trim().toLowerCase();
     return q.isEmpty || text.toLowerCase().contains(q);
@@ -342,7 +360,6 @@ class _AdminConsoleState extends State<AdminConsole> {
     ('نظرة عامة', Icons.dashboard_outlined),
     // الدفع والاشتراكات
     ('طلبات الدفع', Icons.credit_card_outlined),
-    ('طلبات الخدمات', Icons.receipt_rounded),
     ('المشتركون', Icons.card_membership_rounded),
     ('المواد والمشتركون', Icons.menu_book_rounded),
     ('التقارير المالية', Icons.query_stats_rounded),
@@ -377,7 +394,7 @@ class _AdminConsoleState extends State<AdminConsole> {
   static int indexOf(String label) => sections.indexWhere((s) => s.$1 == label);
 
   /// The only pages a marketer (sales team) account sees.
-  static const marketerSections = {'طلبات الدفع', 'طلبات الخدمات'};
+  static const marketerSections = {'طلبات الدفع'};
 
   bool get isMarketer =>
       StoreScope.of(context).currentUser?.adminType == AdminType.marketer;
@@ -567,14 +584,17 @@ class _AdminConsoleState extends State<AdminConsole> {
     ]),
     'الدروس' => listPage(lessons()),
     'البث المباشر' => listPage(live()),
-    'طلبات الدفع' => listPage(payments()),
-    'طلبات الخدمات' => tabs(label, [
+    'طلبات الدفع' => tabs(label, [
       (
-        'المجموعات والباقات',
-        embedded('payment-requests', const AdminPaymentRequests()),
+        'دفع المحاضرات (${pendingLectures()})',
+        listPage([...payments(), const AdminPaymentRequests(only: 'features')]),
       ),
       (
-        'المساعد الذكي',
+        'دفع المجموعات (${pendingOf('group_subs')})',
+        embedded('group-requests', const AdminPaymentRequests(only: 'groups')),
+      ),
+      (
+        'المساعد الذكي (${pendingOf('assistant_subs')})',
         embedded('assistant-requests', const AssistantRequestsAdmin()),
       ),
     ]),
@@ -672,6 +692,7 @@ class _AdminConsoleState extends State<AdminConsole> {
       get(
         () => c.from('expenses').select().order('spent_at', ascending: false),
       ),
+      get(() => c.from('assistant_subscriptions').select('id,status')),
     ]);
     if (!mounted) return;
     setState(() {
@@ -681,7 +702,8 @@ class _AdminConsoleState extends State<AdminConsole> {
         ..['group_subs'] = r[2]
         ..['groups'] = r[3]
         ..['feature_subs'] = r[4]
-        ..['expenses'] = r[5];
+        ..['expenses'] = r[5]
+        ..['assistant_subs'] = r[6];
     });
   }
 
@@ -772,7 +794,7 @@ class _AdminConsoleState extends State<AdminConsole> {
     if (marketer && !marketerSections.contains(sections[section].$1)) {
       section = indexOf('طلبات الدفع');
     }
-    final pending = rows('subs').where((s) => s['status'] == 'pending').length;
+    final pending = pendingAll;
     final sidebar = _Sidebar(
       index: section,
       pending: pending,
@@ -2238,7 +2260,6 @@ class _Sidebar extends StatefulWidget {
       Icons.payments_rounded,
       [
         'طلبات الدفع',
-        'طلبات الخدمات',
         'المشتركون',
         'المواد والمشتركون',
         'التقارير المالية',
