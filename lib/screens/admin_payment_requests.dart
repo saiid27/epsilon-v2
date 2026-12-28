@@ -2,7 +2,12 @@ part of '../main.dart';
 
 /// Unified payment requests with tabs for different types: groups, videos, assistant, etc.
 class AdminPaymentRequests extends StatefulWidget {
-  const AdminPaymentRequests({super.key});
+  const AdminPaymentRequests({this.only, super.key});
+
+  /// 'groups': only the group payments, as a page of its own.
+  /// 'features': only the section packages and videos, inline in a list.
+  /// null: every kind, in tabs.
+  final String? only;
 
   @override
   State<AdminPaymentRequests> createState() => _AdminPaymentRequestsState();
@@ -167,6 +172,83 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
         )
         .toList();
 
+    if (widget.only == 'groups' || widget.only == 'features') {
+      final inline = widget.only == 'features';
+      if (loading) {
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (error.isNotEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(18),
+          child: Text(
+            error,
+            style: const TextStyle(color: Eps.red, fontSize: 10),
+          ),
+        );
+      }
+      String groupTitle(Object item) {
+        final g = item as EpsGroupSub;
+        final group = learn.chatGroups
+            .where((x) => x.id == g.groupId)
+            .firstOrNull;
+        if (group == null) return 'مجموعة';
+        return group.name.isNotEmpty
+            ? group.name
+            : (learn.subjectById(group.subjectId)?.displayName ?? 'مجموعة');
+      }
+
+      String featureTitle(Object item) {
+        final f = item as EpsSectionFeatureSub;
+        final course = learn.sectionById(f.courseId)?.title ?? 'قسم';
+        return '${_featureNames[f.feature] ?? f.feature} · $course';
+      }
+
+      final tab = inline
+          ? _PaymentTab<EpsSectionFeatureSub>(
+              inline: true,
+              pending: featureSubs.where((s) => s.isPending).toList(),
+              done: featureSubs.where((s) => !s.isPending).toList(),
+              people: people,
+              onReview: _reviewFeature,
+              onShowReceipt: _showReceipt,
+              buildTitle: featureTitle,
+              buildSubtitle: (f) =>
+                  'يشمل: ${_featureIncludes[f.feature] ?? ''}',
+            )
+          : _PaymentTab<EpsGroupSub>(
+              pending: groupsPending,
+              done: groupsDone,
+              people: people,
+              onReview: _reviewGroup,
+              onShowReceipt: _showReceipt,
+              buildTitle: groupTitle,
+              buildSubtitle: (_) =>
+                  'نوع الاشتراك: مجموعة · يشمل: محادثة المجموعة، الصور والصوت والاستطلاعات',
+            );
+      if (inline) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 18, 12, 0),
+              child: Text(
+                'باقات الأقسام والفيديوهات المسجلة',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+            ),
+            tab,
+          ],
+        );
+      }
+      return Scaffold(
+        backgroundColor: Eps.bg,
+        body: RefreshIndicator(onRefresh: _load, child: tab),
+      );
+    }
+
     // The tabs need a bounded height, so this page is not a scrolling
     // EpsPage: inside a list the tab contents never laid out and only the
     // counts in the tab titles showed.
@@ -176,116 +258,117 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
     } else if (error.isNotEmpty) {
       body = Padding(
         padding: const EdgeInsets.all(18),
-        child: Text(error, style: const TextStyle(color: Eps.red, fontSize: 10)),
+        child: Text(
+          error,
+          style: const TextStyle(color: Eps.red, fontSize: 10),
+        ),
       );
     } else {
       body = Column(
-            children: [
-              Theme(
-                data: Theme.of(context).copyWith(
-                  splashColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
+        children: [
+          Theme(
+            data: Theme.of(context).copyWith(
+              splashColor: Colors.transparent,
+              highlightColor: Colors.transparent,
+            ),
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'دفع المجموعات (${groupsPending.length})'),
+                Tab(text: 'دفع الفيديوهات (${videoPending.length})'),
+                Tab(text: 'دفع مساعد Epsilon (${assistantPending.length})'),
+                Tab(text: 'طلبات أخرى (${otherPending.length})'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                // Groups Tab
+                _PaymentTab(
+                  pending: groupsPending,
+                  done: groupsDone,
+                  people: people,
+                  onReview: _reviewGroup,
+                  onShowReceipt: _showReceipt,
+                  buildTitle: (item) {
+                    final g = item as EpsGroupSub;
+                    final group = learn.chatGroups
+                        .where((x) => x.id == g.groupId)
+                        .firstOrNull;
+                    if (group == null) return 'مجموعة';
+                    return group.name.isNotEmpty
+                        ? group.name
+                        : (learn.subjectById(group.subjectId)?.displayName ??
+                              'مجموعة');
+                  },
+                  buildSubtitle: (item) {
+                    final g = item as EpsGroupSub;
+                    return 'نوع الاشتراك: مجموعة · يشمل: محادثة المجموعة، الصور والصوت والاستطلاعات';
+                  },
                 ),
-                child: TabBar(
-                  controller: _tabController,
-                  isScrollable: true,
-                  tabs: [
-                    Tab(text: 'دفع المجموعات (${groupsPending.length})'),
-                    Tab(text: 'دفع الفيديوهات (${videoPending.length})'),
-                    Tab(text: 'دفع مساعد Epsilon (${assistantPending.length})'),
-                    Tab(text: 'طلبات أخرى (${otherPending.length})'),
-                  ],
+                // Videos Tab
+                _PaymentTab(
+                  pending: videoPending,
+                  done: videoDone,
+                  people: people,
+                  onReview: _reviewFeature,
+                  onShowReceipt: _showReceipt,
+                  buildTitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    final course =
+                        learn.sectionById(f.courseId)?.title ?? 'قسم';
+                    return '${_featureNames[f.feature] ?? f.feature} · $course';
+                  },
+                  buildSubtitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
+                  },
                 ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    // Groups Tab
-                    _PaymentTab(
-                      pending: groupsPending,
-                      done: groupsDone,
-                      people: people,
-                      onReview: _reviewGroup,
-                      onShowReceipt: _showReceipt,
-                      buildTitle: (item) {
-                        final g = item as EpsGroupSub;
-                        final group = learn.chatGroups
-                            .where((x) => x.id == g.groupId)
-                            .firstOrNull;
-                        if (group == null) return 'مجموعة';
-                        return group.name.isNotEmpty
-                            ? group.name
-                            : (learn
-                                      .subjectById(group.subjectId)
-                                      ?.displayName ??
-                                  'مجموعة');
-                      },
-                      buildSubtitle: (item) {
-                        final g = item as EpsGroupSub;
-                        return 'نوع الاشتراك: مجموعة · يشمل: محادثة المجموعة، الصور والصوت والاستطلاعات';
-                      },
-                    ),
-                    // Videos Tab
-                    _PaymentTab(
-                      pending: videoPending,
-                      done: videoDone,
-                      people: people,
-                      onReview: _reviewFeature,
-                      onShowReceipt: _showReceipt,
-                      buildTitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        final course =
-                            learn.sectionById(f.courseId)?.title ?? 'قسم';
-                        return '${_featureNames[f.feature] ?? f.feature} · $course';
-                      },
-                      buildSubtitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
-                      },
-                    ),
-                    // Assistant Tab
-                    _PaymentTab(
-                      pending: assistantPending,
-                      done: assistantDone,
-                      people: people,
-                      onReview: _reviewFeature,
-                      onShowReceipt: _showReceipt,
-                      buildTitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        final course =
-                            learn.sectionById(f.courseId)?.title ?? 'قسم';
-                        return '${_featureNames[f.feature] ?? f.feature} · $course';
-                      },
-                      buildSubtitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
-                      },
-                    ),
-                    // Other Tab
-                    _PaymentTab(
-                      pending: otherPending,
-                      done: otherDone,
-                      people: people,
-                      onReview: _reviewFeature,
-                      onShowReceipt: _showReceipt,
-                      buildTitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        final course =
-                            learn.sectionById(f.courseId)?.title ?? 'قسم';
-                        return '${_featureNames[f.feature] ?? f.feature} · $course';
-                      },
-                      buildSubtitle: (item) {
-                        final f = item as EpsSectionFeatureSub;
-                        return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
-                      },
-                    ),
-                  ],
+                // Assistant Tab
+                _PaymentTab(
+                  pending: assistantPending,
+                  done: assistantDone,
+                  people: people,
+                  onReview: _reviewFeature,
+                  onShowReceipt: _showReceipt,
+                  buildTitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    final course =
+                        learn.sectionById(f.courseId)?.title ?? 'قسم';
+                    return '${_featureNames[f.feature] ?? f.feature} · $course';
+                  },
+                  buildSubtitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
+                  },
                 ),
-              ),
-            ],
-          );
+                // Other Tab
+                _PaymentTab(
+                  pending: otherPending,
+                  done: otherDone,
+                  people: people,
+                  onReview: _reviewFeature,
+                  onShowReceipt: _showReceipt,
+                  buildTitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    final course =
+                        learn.sectionById(f.courseId)?.title ?? 'قسم';
+                    return '${_featureNames[f.feature] ?? f.feature} · $course';
+                  },
+                  buildSubtitle: (item) {
+                    final f = item as EpsSectionFeatureSub;
+                    return 'يشمل: ${_featureIncludes[f.feature] ?? ''}';
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
     }
     return Scaffold(
       backgroundColor: Eps.bg,
@@ -307,6 +390,7 @@ class _AdminPaymentRequestsState extends State<AdminPaymentRequests>
 /// A tab showing pending and completed payment requests.
 class _PaymentTab<T> extends StatelessWidget {
   const _PaymentTab({
+    this.inline = false,
     required this.pending,
     required this.done,
     required this.people,
@@ -316,6 +400,8 @@ class _PaymentTab<T> extends StatelessWidget {
     required this.buildSubtitle,
   });
 
+  /// Inside another list: no scrolling of its own.
+  final bool inline;
   final List<T> pending;
   final List<T> done;
   final Map<String, EpsStudentInfo> people;
@@ -385,6 +471,8 @@ class _PaymentTab<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
+      shrinkWrap: inline,
+      physics: inline ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(0),
       children: [
         Padding(
