@@ -10,7 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 Future<void> epsilonBackgroundMessage(RemoteMessage message) async {}
 
 /// Push notifications. They start only when Firebase is configured in the app
-/// (android/app/google-services.json); until then nothing happens here.
+/// (google-services.json on Android, GoogleService-Info.plist on iOS).
 class FirebasePush {
   static bool ready = false;
   static String? token;
@@ -34,6 +34,20 @@ class FirebasePush {
       FirebaseMessaging.onBackgroundMessage(epsilonBackgroundMessage);
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
+      await messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      // APNs registration is asynchronous on Apple devices. FCM requests
+      // made before its token arrives fail with apns-token-not-set.
+      if (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS) {
+        while (await messaging.getAPNSToken() == null) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      }
       token = await messaging.getToken();
       // Every installed app joins the topic «all», signed in or not, so the
       // daily messages and the admin's announcements reach everyone.
@@ -46,11 +60,6 @@ class FirebasePush {
         token = t;
         unawaited(_save());
       });
-      await messaging.setForegroundNotificationPresentationOptions(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
       FirebaseMessaging.onMessage.listen((m) {
         final n = m.notification;
         if (n == null) return;
@@ -80,7 +89,10 @@ class FirebasePush {
     try {
       await Supabase.instance.client
           .from('users')
-          .update({'push_token': t})
+          .update({
+            'push_token': t,
+            'push_project_id': Firebase.app().options.projectId,
+          })
           .eq('id', userId);
     } on Object catch (e) {
       debugPrint('Push token not saved: $e');

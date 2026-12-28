@@ -8,8 +8,8 @@
 
 ## Version
 
-- Version name: `1.0.5`
-- Build number: `9`
+- Version name: `1.0.11`
+- Build number: `318`
 - Android package: `com.epsilon.academy.said`
 - iOS bundle id: `com.epsilon.education`
 

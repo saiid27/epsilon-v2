@@ -5,7 +5,6 @@ name: Build iOS (TestFlight)
 # higher than the last build uploaded to App Store Connect.
 #
 # Repository secrets needed:
-#   IOS_GOOGLE_SERVICE_INFO  - content of GoogleService-Info.plist (iOS app in Firebase)
 #   ASC_KEY_ID               - App Store Connect API key id
 #   ASC_ISSUER_ID            - App Store Connect issuer id
 #   ASC_PRIVATE_KEY          - content of the AuthKey_<id>.p8 file
@@ -15,7 +14,7 @@ on:
       build_number:
         description: 'Build number (must be higher than the last uploaded build)'
         required: true
-        default: '10'
+        default: '318'
 
 permissions:
   contents: read
@@ -38,23 +37,23 @@ jobs:
 
       - name: Check secrets
         env:
-          PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
           KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
-          if [ -z "$PLIST" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$KEY" ]; then
-            echo "Add IOS_GOOGLE_SERVICE_INFO, ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY as secrets."
+          if [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$KEY" ]; then
+            echo "Add ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY as secrets."
             exit 1
           fi
 
       - name: Write Firebase iOS config and App Store key
         env:
-          PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: |
-          printf '%s' "$PLIST" > ios/Runner/GoogleService-Info.plist
+          # Use the reviewed config committed with this release. An old CI
+          # secret must not replace it with a different Firebase project.
+          test -f ios/Runner/GoogleService-Info.plist
           mkdir -p "$HOME/private_keys"
           printf '%s' "$KEY" > "$HOME/private_keys/AuthKey_${KEY_ID}.p8"
 

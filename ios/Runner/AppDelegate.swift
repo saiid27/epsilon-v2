@@ -18,6 +18,10 @@ import UniformTypeIdentifiers
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Register again after the messaging plugin is available with UIScene.
+    DispatchQueue.main.async {
+      UIApplication.shared.registerForRemoteNotifications()
+    }
     if let guardRegistrar = engineBridge.pluginRegistry.registrar(forPlugin: "EpsilonCaptureGuard") {
       let guardChannel = FlutterMethodChannel(
         name: "epsilon/capture_guard",

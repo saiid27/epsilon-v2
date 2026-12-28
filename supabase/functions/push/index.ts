@@ -65,7 +65,21 @@ Deno.serve(async (req) => {
       return 'eps' + (h >>> 0).toString(36);
     };
     const sa: ServiceAccount = JSON.parse(env('FIREBASE_SERVICE_ACCOUNT'));
-    const url = `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`;
+    const iosConfig = env('FIREBASE_IOS_SERVICE_ACCOUNT');
+    const ios: ServiceAccount | null = iosConfig ? JSON.parse(iosConfig) : null;
+    const accounts = new Map<string, ServiceAccount>([[sa.project_id, sa]]);
+    if (ios) accounts.set(ios.project_id, ios);
+    const accesses = new Map<string, Promise<string>>();
+    const accessFor = (account: ServiceAccount) => {
+      let access = accesses.get(account.project_id);
+      if (!access) {
+        access = googleAccessToken(account);
+        accesses.set(account.project_id, access);
+      }
+      return access;
+    };
+    const urlFor = (account: ServiceAccount) =>
+      `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`;
     // One message for a device, a topic, or both; the same tag on Android
     // shows a message once even if a phone gets it both ways.
     const message = (target: Record<string, string>, t: string, b: string) => ({
@@ -83,36 +97,46 @@ Deno.serve(async (req) => {
           },
         },
         apns: {
-          headers: { 'apns-priority': '10' },
+          headers: { 'apns-priority': '10', 'apns-push-type': 'alert' },
           payload: { aps: { sound: 'default' } },
         },
       },
     });
 
     if (topic) {
-      const access = await googleAccessToken(sa);
       const plain = (v: string) => v.replaceAll('{name}', 'بطل').replace(/\s+([،,!؟?])/g, '$1');
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
-        body: JSON.stringify(message({ topic }, plain(title), plain(text))),
-      });
-      const err = res.ok ? '' : `${res.status} ${(await res.text()).slice(0, 300)}`;
-      return Response.json({ topic, sent: res.ok ? 1 : 0, failed: res.ok ? 0 : 1, project: sa.project_id, ...(err ? { error: err } : {}) });
+      const results = await Promise.all([...accounts.values()].map(async (account) => {
+        try {
+          const access = await accessFor(account);
+          const res = await fetch(urlFor(account), {
+            method: 'POST',
+            headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' },
+            body: JSON.stringify(message({ topic }, plain(title), plain(text))),
+          });
+          return { project: account.project_id, sent: res.ok ? 1 : 0,
+            error: res.ok ? '' : `${res.status} ${(await res.text()).slice(0, 300)}` };
+        } catch {
+          return { project: account.project_id, sent: 0, error: 'Firebase send failed' };
+        }
+      }));
+      return Response.json({ topic, sent: results.reduce((n, r) => n + r.sent, 0),
+        failed: results.filter(r => !r.sent).length, results });
     }
 
     const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
     const { data: rows, error } = await supabase
       .from('users')
-      .select('push_token, name')
+      .select('push_token, name, push_project_id')
       .in('id', ids)
       .neq('push_token', '');
     if (error) throw error;
     // One message per device, with that student's first name.
     const byToken = new Map<string, string>();
+    const projectByToken = new Map<string, string>();
     for (const r of rows ?? []) {
       const t = String(r.push_token ?? '');
       if (t && !byToken.has(t)) {
+        projectByToken.set(t, String(r.push_project_id || sa.project_id));
         byToken.set(t, String(r.name ?? '').trim().split(/\s+/)[0] ?? '');
       }
     }
@@ -121,30 +145,40 @@ Deno.serve(async (req) => {
     const fill = (v: string, name: string) =>
       personal ? v.replaceAll('{name}', name || 'بطل').replace(/\s+([،,!؟?])/g, '$1') : v;
 
-    const access = await googleAccessToken(sa);
-
     let sent = 0;
     let failed = 0;
     let firstError = '';
     const sendOne = async (token: string) => {
       const name = byToken.get(token) ?? '';
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${access}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(message({ token }, fill(title, name), fill(text, name))),
-      });
-      if (res.ok) sent++;
-      else {
+      const account = accounts.get(projectByToken.get(token) ?? sa.project_id);
+      if (!account) {
         failed++;
-        const detail = await res.text();
-        if (!firstError) firstError = `${res.status} ${detail.slice(0, 300)}`;
-        // The app was removed or reinstalled: forget this dead token.
-        if (detail.includes('UNREGISTERED')) {
-          await supabase.from('users').update({ push_token: '' }).eq('push_token', token);
+        if (!firstError) firstError = 'Firebase project is not configured';
+        return;
+      }
+      try {
+        const access = await accessFor(account);
+        const res = await fetch(urlFor(account), {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${access}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(message({ token }, fill(title, name), fill(text, name))),
+        });
+        if (res.ok) sent++;
+        else {
+          failed++;
+          const detail = await res.text();
+          if (!firstError) firstError = `${res.status} ${detail.slice(0, 300)}`;
+          // The app was removed or reinstalled: forget this dead token.
+          if (detail.includes('UNREGISTERED')) {
+            await supabase.from('users').update({ push_token: '' }).eq('push_token', token);
+          }
         }
+      } catch {
+        failed++;
+        if (!firstError) firstError = 'Firebase send failed';
       }
     };
     // 25 at a time: fast enough to finish well within the caller's wait.

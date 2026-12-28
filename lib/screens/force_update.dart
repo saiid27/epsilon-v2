@@ -3,7 +3,7 @@ part of '../main.dart';
 /// The build number of this app: keep it equal to the number after `+` in
 /// pubspec.yaml's version. When the admin sets `min_app_release` in
 /// app_settings above this number, the app shows only an "update now" screen.
-const int kAppRelease = 14;
+const int kAppRelease = 318;
 
 /// Blocks an outdated app until the student installs the new version.
 /// The web version is always the latest, so it is never blocked.
