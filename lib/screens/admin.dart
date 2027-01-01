@@ -1071,7 +1071,10 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   List<_Field> get subjectFields => [
     const _Field('name', 'اسم المادة', required: true),
-    const _Field('name_fr', 'اسم المادة بالفرنسية (يظهر في المجموعة)'),
+    const _Field(
+      'name_fr',
+      'الاسم الظاهر للطلاب (يتبع اسم المادة عند تغييره)',
+    ),
     const _Field(
       'group_price',
       'سعر المجموعة فقط (MRU / شهر)',
