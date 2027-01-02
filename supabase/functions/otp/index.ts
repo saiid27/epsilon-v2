@@ -49,15 +49,19 @@ Deno.serve(async (req) => {
         );
       }
 
-      const code = `${Math.floor(100000 + Math.random() * 900000)}`;
-      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-      await supabase.from('otp_codes').upsert({
-        phone,
-        code,
-        purpose: SMS_PURPOSE,
-        requested_at: new Date().toISOString(),
-        expires_at: expiresAt,
+      const code = randomCode();
+      const { data: started, error: startError } = await supabase.rpc('epsilon_otp_start', {
+        p_phone: phone,
+        p_purpose: SMS_PURPOSE,
+        p_code: code,
       });
+      if (startError) throw startError;
+      if (started === 'wait') {
+        return json({ message: 'انتظر دقيقة قبل طلب رمز جديد.' }, 429);
+      }
+      if (started !== 'ok') {
+        return json({ message: 'طلبت رموزاً كثيرة. يرجى المحاولة لاحقاً.' }, 429);
+      }
 
       const validationKey = Deno.env.get('CHINGUISOFT_VALIDATION_KEY');
       const validationToken = Deno.env.get('CHINGUISOFT_VALIDATION_TOKEN');
@@ -104,13 +108,16 @@ Deno.serve(async (req) => {
       }
 
       const code = String(body.code ?? '').trim();
-      const { data } = await supabase
-        .from('otp_codes')
-        .select()
-        .eq('phone', phone)
-        .eq('purpose', SMS_PURPOSE)
-        .single();
-      if (!data || data.code !== code || new Date(data.expires_at).getTime() < Date.now()) {
+      const { data: checked, error: checkError } = await supabase.rpc('epsilon_otp_check', {
+        p_phone: phone,
+        p_purpose: SMS_PURPOSE,
+        p_code: code,
+      });
+      if (checkError) throw checkError;
+      if (checked === 'locked') {
+        return json({ message: 'أدخلت رمزاً خاطئاً عدة مرات. اطلب رمزاً جديداً.' }, 429);
+      }
+      if (checked !== 'ok') {
         return json({ message: 'رمز التحقق غير صالح' }, 422);
       }
       return json({ message: 'تم التحقق من الرمز' });
@@ -121,6 +128,17 @@ Deno.serve(async (req) => {
     return json({ message: error instanceof Error ? error.message : 'Erreur' }, 500);
   }
 });
+
+/// Six digits from the cryptographic random source, all equally likely.
+function randomCode() {
+  const range = 900_000;
+  const limit = Math.floor(2 ** 32 / range) * range;
+  const buffer = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buffer);
+  } while (buffer[0] >= limit);
+  return String(100_000 + (buffer[0] % range));
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {

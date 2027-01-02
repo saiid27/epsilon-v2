@@ -120,15 +120,16 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  // Outside the try: the catch below records errors with it.
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+  );
+
   try {
     const body = await req.json();
     const userId = String(body.userId ?? '').trim();
     if (!userId) return json({ message: 'المستخدم غير معروف' }, 401);
-
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
 
     const { data: user } = await supabase
       .from('users')
@@ -278,10 +279,11 @@ Deno.serve(async (req) => {
       console.error('anthropic status:', error.status, error.message);
       // Kept for the admin's AI panel: a failing key or an empty balance shows there.
       try {
-        await supabase.from('assistant_errors').insert({
+        const { error: logError } = await supabase.from('assistant_errors').insert({
           status: error.status ?? 0,
           message: String(error.message ?? '').slice(0, 300),
         });
+        if (logError) console.error('assistant_errors:', logError.message);
       } catch (_) {
         // Logging must never break the answer.
       }
