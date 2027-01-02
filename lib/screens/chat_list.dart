@@ -161,6 +161,21 @@ class _ChatListScreenState extends State<ChatListScreen> {
         teacherCourseId: user?.courseId,
         studentCourseId: user?.courseId,
       );
+      // The app data keeps only the subjects shown to students: a teacher of
+      // a hidden subject (e.g. a general one) saw none of its groups.
+      if (user?.role == UserRole.teacher) {
+        final all = await learn.repo.subjects();
+        final mine = {
+          for (final s in all)
+            if (isTeacherSubject(s, user?.id, user?.subject, user?.courseId))
+              s.id,
+        };
+        final shown = {for (final g in visible) g.id};
+        visible.addAll([
+          for (final g in learn.chatGroups)
+            if (mine.contains(g.subjectId) && !shown.contains(g.id)) g,
+        ]);
+      }
       final openIds = [
         for (final g in visible)
           if (_staff || learn.canOpenGroup(g)) g.id,
