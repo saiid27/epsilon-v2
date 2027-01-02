@@ -278,8 +278,16 @@ class _AdminConsoleState extends State<AdminConsole> {
     }
     _lastRefresh = now;
     if (!loading && !refreshing) unawaited(load());
+    _loadAppData();
+  }
+
+  /// The pages that read the app data (groups, subjects, teachers, request
+  /// titles) need it loaded for the admin account too; it was loaded only
+  /// for students, so those pages showed «مادة», «؟» and empty lists.
+  void _loadAppData() {
     final learn = LearnScope.read(context);
-    if (learn.userId != null && !learn.loading) unawaited(learn.refresh());
+    final id = learn.userId ?? StoreScope.of(context).currentUser?.id;
+    if (id != null && !learn.loading) unawaited(learn.load(id));
   }
 
   /// New (pending) requests of one table loaded by the console.
@@ -428,6 +436,7 @@ class _AdminConsoleState extends State<AdminConsole> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _loadAppData();
       await _restoreCache();
       await load();
     });
