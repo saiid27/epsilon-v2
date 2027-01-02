@@ -12,6 +12,42 @@ class AdminGroups extends StatefulWidget {
 class _AdminGroupsState extends State<AdminGroups> {
   bool busy = false;
 
+  /// The teacher accounts, loaded by this page itself: the app data of an
+  /// admin account may not hold them, which left the teacher lists empty.
+  List<EpsTeacher> _teachers = [];
+
+  List<EpsTeacher> get teachers =>
+      _teachers.isNotEmpty ? _teachers : LearnScope.read(context).teachers;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadTeachers());
+  }
+
+  /// The subjects, loaded here for the same reason (names over each group).
+  List<EpsSubject> _subjects = [];
+
+  EpsSubject? subjectById(String id) =>
+      _subjects.where((s) => s.id == id).firstOrNull ??
+      LearnScope.read(context).subjectById(id);
+
+  Future<void> _loadTeachers() async {
+    final repo = LearnScope.read(context).repo;
+    try {
+      final list = await repo.teachers();
+      if (mounted) setState(() => _teachers = list);
+    } on Object {
+      // The lists fall back to the app data.
+    }
+    try {
+      final list = await repo.subjects();
+      if (mounted) setState(() => _subjects = list);
+    } on Object {
+      // Same.
+    }
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     final learn = LearnScope.read(context);
     setState(() => busy = true);
@@ -20,6 +56,7 @@ class _AdminGroupsState extends State<AdminGroups> {
       final uid = learn.userId;
       if (uid != null) await learn.load(uid);
       learn.chatGroups = await learn.repo.allChatGroups();
+      await _loadTeachers();
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -34,7 +71,8 @@ class _AdminGroupsState extends State<AdminGroups> {
     final learn = LearnScope.read(context);
     final user = StoreScope.of(context).currentUser;
     // The subjects may not be loaded yet for this screen: fetch them.
-    var subjects = learn.subjects;
+    var subjects = _subjects.where((s) => s.isActive).toList();
+    if (subjects.isEmpty) subjects = learn.subjects;
     if (subjects.isEmpty) {
       try {
         subjects = (await learn.repo.subjects())
@@ -163,7 +201,6 @@ class _AdminGroupsState extends State<AdminGroups> {
 
   Future<void> linkTeacher(EpsSubject subject) async {
     final learn = LearnScope.read(context);
-    final teachers = learn.teachers;
     String? teacherId = subject.teacherId;
     final ok = await showDialog<bool>(
       context: context,
@@ -213,7 +250,6 @@ class _AdminGroupsState extends State<AdminGroups> {
   /// to add or remove some at any time.
   Future<void> linkGroupTeachers(EpsChatGroup g) async {
     final learn = LearnScope.read(context);
-    final teachers = learn.teachers;
     final chosen = {...g.teacherIds};
     final ok = await showDialog<bool>(
       context: context,
@@ -355,8 +391,8 @@ class _AdminGroupsState extends State<AdminGroups> {
         for (final entry in bySubject.entries) ...[
           Builder(
             builder: (context) {
-              final subject = learn.subjectById(entry.key);
-              final teacherName = learn.teachers
+              final subject = subjectById(entry.key);
+              final teacherName = teachers
                   .where((t) => t.id == subject?.teacherId)
                   .firstOrNull
                   ?.name;
@@ -439,7 +475,7 @@ class _AdminGroupsState extends State<AdminGroups> {
                   Text(
                     g.teacherIds.isEmpty
                         ? 'الأساتذة: لا أحد بعد'
-                        : 'الأساتذة (${g.teacherIds.length}): ${[for (final id in g.teacherIds) learn.teachers.where((t) => t.id == id).firstOrNull?.name ?? '؟'].join('، ')}',
+                        : 'الأساتذة (${g.teacherIds.length}): ${[for (final id in g.teacherIds) teachers.where((t) => t.id == id).firstOrNull?.name ?? '؟'].join('، ')}',
                     style: const TextStyle(fontSize: 10, color: Eps.blue),
                   ),
                   const SizedBox(height: 6),
