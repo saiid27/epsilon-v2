@@ -24,13 +24,16 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    const { data: otp } = await supabase
-      .from('otp_codes')
-      .select()
-      .eq('phone', phone)
-      .eq('purpose', 'password_reset')
-      .single();
-    if (!otp || otp.code !== code || new Date(otp.expires_at).getTime() < Date.now()) {
+    const { data: checked, error: checkError } = await supabase.rpc('epsilon_otp_check', {
+      p_phone: phone,
+      p_purpose: 'password_reset',
+      p_code: code,
+    });
+    if (checkError) throw checkError;
+    if (checked === 'locked') {
+      return json({ message: 'أدخلت رمزاً خاطئاً عدة مرات. اطلب رمزاً جديداً.' }, 429);
+    }
+    if (checked !== 'ok') {
       return json({ message: 'رمز التحقق غير صالح' }, 422);
     }
 
