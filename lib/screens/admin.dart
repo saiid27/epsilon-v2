@@ -265,6 +265,23 @@ class _AdminConsoleState extends State<AdminConsole> {
   String query = '';
   final _search = TextEditingController();
 
+  DateTime? _lastRefresh;
+
+  /// Another page may have added something (a teacher, a subject…): reload
+  /// behind the screen when the admin moves to another page or tab, at most
+  /// every 15 seconds, so every page shows the same, current data.
+  void refreshOnNavigate() {
+    final now = DateTime.now();
+    if (_lastRefresh != null &&
+        now.difference(_lastRefresh!) < const Duration(seconds: 15)) {
+      return;
+    }
+    _lastRefresh = now;
+    if (!loading && !refreshing) unawaited(load());
+    final learn = LearnScope.read(context);
+    if (learn.userId != null && !learn.loading) unawaited(learn.refresh());
+  }
+
   /// New (pending) requests of one table loaded by the console.
   int pendingOf(String key) =>
       rows(key).where((r) => r['status'] == 'pending').length;
@@ -565,6 +582,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           labelColor: Eps.blue,
           unselectedLabelColor: Eps.muted,
           indicatorColor: Eps.blue,
+          onTap: (_) => refreshOnNavigate(),
           tabs: [for (final p in parts) Tab(text: p.$1)],
         ),
         Expanded(child: TabBarView(children: [for (final p in parts) p.$2])),
@@ -806,6 +824,7 @@ class _AdminConsoleState extends State<AdminConsole> {
           query = '';
           _search.clear();
         });
+        refreshOnNavigate();
         if (!wide) {
           Navigator.of(context).maybePop();
         }
@@ -1071,10 +1090,7 @@ class _AdminConsoleState extends State<AdminConsole> {
 
   List<_Field> get subjectFields => [
     const _Field('name', 'اسم المادة', required: true),
-    const _Field(
-      'name_fr',
-      'الاسم الظاهر للطلاب (يتبع اسم المادة عند تغييره)',
-    ),
+    const _Field('name_fr', 'الاسم الظاهر للطلاب (يتبع اسم المادة عند تغييره)'),
     const _Field(
       'group_price',
       'سعر المجموعة فقط (MRU / شهر)',
